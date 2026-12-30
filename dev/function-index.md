@@ -1266,20 +1266,20 @@
 - `.pex_svg_png()` [L497–596] / `.pex_svg_path()` [L601–633]: A diagram's SVG (rect, circle, line, path of M/L/Q/C/Z, text; class styles) drawn with base graphics into a PNG
 
 **`R/pex_xlsx_f.R`** — Excel workbooks of a model and its results, base R only (D227)
-- `pex_write_xlsx()` [L239–337] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
-- `pex_write_results_json()` [L573–596] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
-- `.pex_results_json()` [L600–621]: the text of the JSON of the results, with the tables' descriptions
-- `.pex_xlsx_workbook()` [L343–371]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
-- `.pex_xlsx_sheets()` [L376–546]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
-- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L625–662]: the types' labels, each type's template sections and the template's sheets (D322)
-- `.pex_xlsx_settings()` [L666–680]: settings and analysis settings, a number where one, else text
-- `.pex_xlsx_fits()` [L683]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
-- `.pex_xlsx_columns()` [L687–697]: column letters (A ... XFD)
-- `.pex_xlsx_text()` [L701–711]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
-- `.pex_xlsx_cells()` [L717–752]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
-- `.pex_xlsx_sheet()` [L757–788]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
-- `.pex_xlsx()` [L795–879]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
-- `.pex_access_xlsx()` [L883–900]: The workbook of an access to care result (pex_access()), as raw bytes: its tables as numbers (D384, stage 4f)
+- `pex_write_xlsx()` [L247–349] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
+- `pex_write_results_json()` [L585–608] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
+- `.pex_results_json()` [L612–633]: the text of the JSON of the results, with the tables' descriptions
+- `.pex_xlsx_workbook()` [L355–383]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
+- `.pex_xlsx_sheets()` [L388–558]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
+- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L637–674]: the types' labels, each type's template sections and the template's sheets (D322)
+- `.pex_xlsx_settings()` [L678–692]: settings and analysis settings, a number where one, else text
+- `.pex_xlsx_fits()` [L695]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
+- `.pex_xlsx_columns()` [L699–709]: column letters (A ... XFD)
+- `.pex_xlsx_text()` [L713–723]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
+- `.pex_xlsx_cells()` [L729–764]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
+- `.pex_xlsx_sheet()` [L769–800]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
+- `.pex_xlsx()` [L807–891]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
+- `.pex_access_xlsx()` [L895–926]: The workbook of an access to care result (pex_access()), as raw bytes: its tables as numbers (D384, stage 4f)
 
 **`R/pex_methods_f.R`** — Methods file in fixed sentences and equations (D84)
 - `pex_methods()` [L102–161] *(exported)*: The methods of a model and of the analyses given, as Markdown with LaTeX equations, a web page or a Word document (format from the file name or `format`, D212); the report's checks; nothing written freely, only the date line changes between runs
@@ -1557,16 +1557,16 @@
 
 **`R/pex_app_sd_f.R`** — The app's pages System dynamics and Access to care
 - `.pex_sd_ui()` [L6–70] / `.pex_sd_server()` [L72–188]: the model as tables, run, plot, values over time, PSA and CEAC
-- `.pex_access_ui()` [L190–239] / `.pex_access_server()` [L241–365]: areas, facilities and roads as tables, access, map, patient data and the sites to open
+- `.pex_access_ui()` [L190–240] / `.pex_access_server()` [L242–391]: areas, facilities and roads as tables, access, map, patient data and the sites to open
 
 **`R/pex_spatial_f.R`** — Access to care (item 145, its spatial part)
 - `pex_road_network()` [L28–64]: links and nodes (faster of parallel links); `print.pex_road_network()` [L67–70]; `.pex_sp_flag()` [L74–84]: yes or no columns
-- `.pex_sp_places()` [L88–116] / `.pex_sp_dist()` [L120–136]: places with x, y or lon, lat and their distances (great circles); `.pex_sp_dijkstra()` [L141–169]: shortest times from a node, stopping at the targets
-- `pex_travel_times()` [L193–234]: minutes along roads (from the fewer side) or straight lines with a detour
-- `pex_assign_facilities()` [L258–290] / `.pex_sp_transport()` [L315–383]: the nearest facility, or the least total time within capacities (successive shortest augmenting paths); `.pex_sp_times()` [L292–299] / `.pex_sp_weights()` [L301–307]
-- `pex_locate_facilities()` [L412–486]: the p-median or coverage sites, every set up to 20,000, else greedy and swaps; `.pex_sp_rowmin()` [L489–492]
-- `pex_regions()` [L521–548] / `.pex_sp_in_polygon()` [L552–572]: regions of points (parts and holes; edges inside)
-- `pex_access()` [L605–661]: access by region and the areas' minutes as patient data; `.pex_sp_area_minutes()` [L496–503]; `print.pex_access()` [L664–674] / `plot.pex_access()` [L677–729]: the map; `pex_access_example()` [L743–774]
+- `.pex_sp_places()` [L88–116] / `.pex_sp_dist()` [L120–137]: places with x, y or lon, lat and their distances (great circles); `.pex_sp_dijkstra()` [L142–170]: shortest times from a node, stopping at the targets
+- `pex_travel_times()` [L194–235]: minutes along roads (from the fewer side) or straight lines with a detour
+- `pex_assign_facilities()` [L259–291] / `.pex_sp_transport()` [L316–384]: the nearest facility, or the least total time within capacities (successive shortest augmenting paths); `.pex_sp_times()` [L293–300] / `.pex_sp_weights()` [L302–308]
+- `pex_locate_facilities()` [L413–487]: the p-median or coverage sites, every set up to 20,000, else greedy and swaps; `.pex_sp_rowmin()` [L490–493]
+- `pex_regions()` [L522–549] / `.pex_sp_in_polygon()` [L553–573]: regions of points (parts and holes; edges inside)
+- `pex_access()` [L607–666]: access by region and the areas' minutes as patient data; `.pex_sp_area_minutes()` [L497–504]; `print.pex_access()` [L669–679] / `plot.pex_access()` [L682–734]: the map; `pex_access_example()` [L748–779]
 
 **`R/pex_continuous_f.R`** — Values that change continuously between a simulation's events (item 145)
 - `level_at()` [L35–48] / `time_to_level()` [L52–69] / `mean_level()` [L73–90]: linear, exponential or logistic levels, the time to a level and the mean over a time; `.pex_law_check()` [L92–98]
@@ -1654,35 +1654,35 @@
 - `.pex_xl_severity()` [L11–104]: Live severity, for a model whose analysis setting general_qalys is a number above 0, as the report gives pex_severity(): NICE's weights at the threshold
 - `.pex_xl_dcea()` [L112–309]: Live DCEA, for the result `dcea` of pex_dcea() without subgroups: its patients, threshold, aversions and groups as inputs, each strategy's net health benefit shared among the groups from its increm..
 
-**`R/pex_xlsx_live_sd_f.R`** — Not described yet
+**`R/pex_xlsx_live_sd_f.R`** — The live workbook of a system dynamics model, solved step by step as pex_sd_run() (D384, stage 4c)
 - `.pex_sd_xlsx()` [L10–49]: The workbook of `model` (a pex_sd_model), as raw bytes
 - `.pex_xl_sd_live()` [L54–175]: The live sheets of a system dynamics model: Live SD parameters (each parameter's value in each strategy), Live SD tables (the lookup tables, sorted), a sheet per strategy and Live SD results
 - `.pex_xl_sd_strategy()` [L181–428]: A strategy's live sheet: the start (delays at 0), then a row for each time of the solver's grid with the state (stocks, delays' stocks, outcomes so far) and each stage of the step: the stage's stat..
 - `.pex_xl_sd_discount()` [L431–431]: The discount rate of a system dynamics model on Settings (its fifth row)
 
-**`R/pex_xlsx_live_net_f.R`** — Not described yet
+**`R/pex_xlsx_live_net_f.R`** — The workbook of a Bayesian network or influence diagram, with its live sheets (D384, stage 4d)
 - `.pex_net_xlsx()` [L16–64]: The workbook of `net` (a pex_network), as raw bytes
 - `.pex_xl_net_live()` [L67–332]: The live sheets of a network
 - `.pex_xl_net_noisy_rows()` [L338–362]: The rows on the probabilities sheet of a noisy node's leak and of each parent's states: for each, its distribution over the node's states as cell formulas (a noisy-OR row gives the second state's c..
 - `.pex_xl_net_tree()` [L372–589]: An influence diagram's equivalent decision tree, as .pex_net_solve_order() rolls it back for the order PExEasy found best: a row per node, depth first, with the probability of what is known (from t..
 
-**`R/pex_xlsx_live_mdp_f.R`** — Not described yet
+**`R/pex_xlsx_live_mdp_f.R`** — Live MDP: a Markov decision process's best policy by backward induction (D384, stage 4e)
 - `.pex_xl_mdp()` [L12–284]: Live MDP for `mdp`, a result of pex_mdp() on this model, when given
 
-**`R/pex_xlsx_vba_f.R`** — Not described yet
-- `.pex_vba_used()` [L361–368]: TRUE when a live sheet calls one of the macro functions
-- `.pex_vba_u16()` [L372–372]: Little-endian integers of 2 and 4 bytes, element by element (4 bytes from doubles, for values up to 2^32 - 1)
-- `.pex_vba_u32()` [L373–377]: Not described yet
-- `.pex_vba_utf16()` [L381–381]: The UTF-16 bytes of a name in ASCII, as the compound file and the dir stream write names
-- `.pex_vba_compress()` [L387–403]: MS-OVBA's compressed container: full chunks of 4096 bytes uncompressed, the last chunk as literal tokens (a flag byte of 0 before every 8 bytes), which fits when it has at most 3640 bytes
-- `.pex_vba_source()` [L406–411]: A module's code with CRLF line ends, padded so that its last chunk fits
-- `.pex_vba_encrypt()` [L415–426]: MS-OVBA's data encryption of the PROJECT stream's protection values, as hexadecimal text, with a fixed seed so that the file is the same each time
-- `.pex_vba_dir()` [L430–453]: The dir stream (MS-OVBA 2.3.4.2): the project's information, a reference to OLE Automation and the modules
-- `.pex_vba_cfb()` [L458–540]: A compound file (MS-CFB, version 3) of `streams`, a named list of raw vectors whose names are paths ("PROJECT", "VBA/dir"): the storages come from the paths
-- `.pex_vba_project()` [L544–573]: The VBA project (vbaProject.bin) of a module named PExEasy with `code`, and the workbook's document module ThisWorkbook
-- `.pex_vba_about()` [L344–358]: The About sheet's note on the macros of the modules `modules` (stage 6: the simulation's module PExEasySim)
+**`R/pex_xlsx_vba_f.R`** — The VBA project written in base R and the macro functions where formulas cannot (D384, stage 5b)
+- `.pex_vba_used()` [L365–372]: TRUE when a live sheet calls one of the macro functions
+- `.pex_vba_u16()` [L376–376]: Little-endian integers of 2 and 4 bytes, element by element (4 bytes from doubles, for values up to 2^32 - 1)
+- `.pex_vba_u32()` [L377–381]: Unsigned 32-bit numbers as little-endian bytes, element by element
+- `.pex_vba_utf16()` [L385–385]: The UTF-16 bytes of a name in ASCII, as the compound file and the dir stream write names
+- `.pex_vba_compress()` [L391–407]: MS-OVBA's compressed container: full chunks of 4096 bytes uncompressed, the last chunk as literal tokens (a flag byte of 0 before every 8 bytes), which fits when it has at most 3640 bytes
+- `.pex_vba_source()` [L410–415]: A module's code with CRLF line ends, padded so that its last chunk fits
+- `.pex_vba_encrypt()` [L419–430]: MS-OVBA's data encryption of the PROJECT stream's protection values, as hexadecimal text, with a fixed seed so that the file is the same each time
+- `.pex_vba_dir()` [L434–457]: The dir stream (MS-OVBA 2.3.4.2): the project's information, a reference to OLE Automation and the modules
+- `.pex_vba_cfb()` [L462–544]: A compound file (MS-CFB, version 3) of `streams`, a named list of raw vectors whose names are paths ("PROJECT", "VBA/dir"): the storages come from the paths
+- `.pex_vba_project()` [L548–577]: The VBA project (vbaProject.bin) of a module named PExEasy with `code`, and the workbook's document module ThisWorkbook
+- `.pex_vba_about()` [L344–362]: The About sheet's note on the macros of the modules `modules` (stage 6: the simulation's module PExEasySim)
 
-**`R/pex_xlsx_sim_f.R`** — Not described yet
+**`R/pex_xlsx_sim_f.R`** — A simulation's live workbook: the recorded random numbers, the Simulation sheet and the macro's model code (D384, stage 6)
 - `.pex_sim_formals()` [L13–20]: The arguments of each function of formulas that draws random numbers
 - `.pex_draws_logged()` [L26–78]: `e` with each draw wrapped in a function with the draw's own arguments, so that they are evaluated as the draw evaluates them: recording, the draw is made and logged with its arguments
 - `.pex_sim_draw()` [L99–117]: A draw made through the recording or the replay, with its run, patient and strategy as WARDEN names them where the draw is made (`where`)
@@ -1692,12 +1692,12 @@
 - `.pex_sim_sample_u()` [L245–262]: The uniforms of a draw of sample.int(n, size, replace): R's draw without replacement takes, for each value, a place among those left (as a partial Fisher-Yates shuffle), and the uniform is the midd..
 - `.pex_sim_rows()` [L295–381]: The sheet of the recorded draws: a row for each value drawn, in the order of the run, with the draw's patient (NA in the run's items), strategy (NA in the items of the run and of patients), number ..
 - `.pex_vb_num()` [L387–396]: A number of a formula in VBA: always with a decimal point or an exponent, so that VBA computes with doubles (R's Inf the macro's PEX_INF, NA its Null)
-- `.pex_vb_str()` [L398–398]: Not described yet
+- `.pex_vb_str()` [L398–398]: Text as a VBA string literal, its quotes doubled
 - `.pex_vb_dist()` [L402–444]: The functions of formulas with a macro function of their name: their R arguments, the macro function, and the arguments passed as TRUE or FALSE
 - `.pex_vb_expr()` [L470–794]: The translation of a formula `e` into VBA in the context `cx`: a list of the statements that come first (`pre`), the value (`val`) and its shape, "s" for one value or "v" for a vector
 - `.pex_vb_call()` [L798–847]: A function of .pex_vb_dist(): its arguments in R's order, with their defaults
 - `.pex_vb_tmp()` [L961–964]: A temporary of the Sub being made
-- `.pex_vb_symbol()` [L966–989]: Not described yet
+- `.pex_vb_symbol()` [L966–989]: A symbol of a simulation formula in VBA: a built-in (time, patient, the discount rates), or the macro's value of a parameter, calculation, item or table
 - `.pex_vb_draw()` [L993–1137]: A draw: its arguments in the order R evaluates them, then the draw into a temporary, so that draws keep R's order
 - `.pex_vb_model()` [L1142–1632]: The model's part of the macro: its names, constants and procedures, which the fixed engine (.pex_vba_sim_engine) calls
 - `.pex_xl_sim_unsupported()` [L1638–1655]: What the macro does not run yet: a message naming the first such feature of the simulation `model`, or NULL
@@ -1708,9 +1708,9 @@
 - `.pex_sim_prob_u()` [L276–289]: The random numbers of m values drawn from 1 to n with probabilities, drawn again from the state before the draw: a uniform for each value, or for Walker's method each value's place k + u, from R_un..
 - `.pex_vb_resource()` [L908–937]: A function of a resource: the name of a resource of its kind, then the macro's function of the resource's number (stage 7)
 - `.pex_vb_group()` [L946–959]: The functions of linked patients (item 252) as the macro's: of the other patients of the group still in the simulation, as PExEasy's .pex_group_value() reads them, their value kept with their items..
-- `.pex_sim_stream_state()` [L125–135]: Not described yet
+- `.pex_sim_stream_state()` [L125–135]: Keeps a patient's L'Ecuyer-CMRG state after a draw of its events, for the macro to go on from (stage 9a)
 
-**`R/pex_xlsx_live_voi_f.R`** — Not described yet
+**`R/pex_xlsx_live_voi_f.R`** — Live EVPPI (binning and linear regression) and Live EVSI (the Gaussian approximation) (D384, stages 8a and 8b)
 - `.pex_xl_evppi()` [L20–264]: The sheet Live EVPPI of a live workbook with a PSA: the EVPPI per person at the threshold of every parameter that varies in the PSA, by binning and by a linear regression, and of each parameter gro..
 - `.pex_xl_evsi_linear()` [L283–306]: The EVSI per person of each study size by the Gaussian approximation (Jalal and Alarid-Escudero 2018) with a linear regression of the incremental net benefits `inb` on the study's parameter `x` (it..
 - `.pex_xl_evsi()` [L316–509]: The sheet Live EVSI of a live workbook given the result `evsi` of pex_evsi() on its PSA: the EVSI per person at the threshold of the same study (its design, parameter, sizes and the standard deviat..
@@ -1737,3 +1737,7 @@
 - `.pex_xl_scenarios()` [L222–232]: Live scenarios and Live subgroups (stage 9d), from the plan on `prep`, after the base case's sheets: each sheet's run cell, changes and results (see .pex_xl_scen_sheet())
 - `.pex_xl_scen_sheet()` [L245–422]: One sheet of scenarios or subgroups (`pt`, a part of the plan
 - `.pex_vb_scen_info()` [L428–439]: The macro's PexScenarioInfo and PexSubgroupInfo (stage 9d): where PEX_RunScenarios and PEX_RunSubgroups find their sheet, runs and run cell and put each strategy's costs, QALYs and life years (`lay..
+
+**`R/pex_xlsx_live_access_f.R`** — The live workbook of access to care: Live places and Live access, and the macro PEX_RunAccess for roads and capacities (D384, stage 10a)
+- `.pex_access_live()` [L14–328]: The live sheets of `a`, a result of pex_access(), after the sheets named `taken`: a list of `sheets`, defined `names`, the `about` of each sheet and the `vba` module (NULL without a road network or..
+- `.pex_vba_access()` [L337–359]: The macro of a live access workbook (module PExEasyAccess

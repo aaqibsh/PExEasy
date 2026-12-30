@@ -55,6 +55,9 @@ try:
             elif (project.hasByName("PExEasyThreshold") and
                   os.environ.get("PEX_MACRO") == "PEX_RunThreshold"):
                 module = "PExEasyThreshold"
+            elif (project.hasByName("PExEasyAccess") and
+                  os.environ.get("PEX_MACRO") == "PEX_RunAccess"):
+                module = "PExEasyAccess"
         if module is not None:
             doc.getScriptProvider().getScript(
                 "vnd.sun.star.script:VBAProject.%s.%s"

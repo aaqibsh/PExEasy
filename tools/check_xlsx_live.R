@@ -623,6 +623,38 @@ psa_reruns <- list(ssd_sim_psarun = list(base = "ssd_sim", patients = 300L, n_si
                                                       patients = 200L, n_sim = 4L))
 # Simulations whose one-way analysis the macro runs again (PEX_RunDSA, stage
 # 9a), against PExEasy's pex_run_dsa(), which runs each with the base seed.
+# Access to care (stage 10a): straight lines and roads, nearest and within
+# capacities, places in km and in longitude and latitude.
+access_cases <- local({
+  ex <- pex_access_example()
+  ll <- data.frame(id = c("p1", "p2", "p3", "p4"), lon = c(-1.2, -1.0, -0.8, -1.4),
+                   lat = c(52.9, 53.1, 52.8, 53.0), people = c(100, 250, 80, 40),
+                   region = c("North", "North", "South", "South"))
+  ll_f <- data.frame(id = c("H1", "H2"), lon = c(-1.15, -0.9), lat = c(52.95, 53.05),
+                     capacity = c(300, 300))
+  list(
+    access_straight = function() pex_access(ex$people, ex$facilities, threshold = 45),
+    access_road = function() pex_access(ex$people, ex$facilities, network = ex$network,
+                                        threshold = 45),
+    access_road_capacity = function() {
+      pex_access(ex$people, ex$facilities, network = ex$network, threshold = 45,
+                 capacity = TRUE)
+    },
+    access_straight_capacity = function() {
+      pex_access(ex$people, ex$facilities, threshold = 45, capacity = TRUE)
+    },
+    access_lonlat = function() pex_access(ll, ll_f, speed = 60, detour = 1.2, threshold = 15),
+    access_lonlat_capacity = function() {
+      pex_access(ll, ll_f, speed = 60, detour = 1.2, threshold = 15, capacity = TRUE)
+    },
+    access_road_capacity_zeroed = function() {
+      pex_access(ex$people, ex$facilities, network = ex$network, threshold = 45,
+                 capacity = TRUE)
+    },
+    access_straight_capacity_zeroed = function() {
+      pex_access(ex$people, ex$facilities, threshold = 45, capacity = TRUE)
+    })
+})
 # Scenarios and subgroups run again (stage 9d): a model (made from an
 # example), with its scenarios or subgroups.
 with_rows <- function(m, slot, rows) {
@@ -762,6 +794,70 @@ check_simulation <- function(cells, patients) {
 }
 
 check <- function(ex) {
+  # Access to care (stage 10a): Live access against pex_access(), its travel
+  # times, each area's minutes and the summary overall and by region; with a
+  # road network or capacities the macro PEX_RunAccess computes them.
+  acs <- access_cases[[ex]]
+  if (!is.null(acs)) {
+    a <- acs()
+    # A case named _zeroed writes 0 for the travel times and the people sent
+    # that the macro computes, so that only the macro's own numbers can pass.
+    w <- a
+    if (grepl("_zeroed$", ex)) {
+      w$times[is.finite(w$times)] <- 0
+      w$assignment$people[] <- 0
+    }
+    orig <- suppressMessages(pex_write_xlsx(w, file.path(work, paste0(ex, ".xlsx")), live = TRUE))
+    macro <- if (grepl("\\.xlsm$", orig)) "PEX_RunAccess" else ""
+    bare <- file.path(work, "bare", basename(orig))
+    strip_values(orig, bare)
+    system(sprintf("env -u LD_LIBRARY_PATH%s python3 %s %s %s %s >/dev/null 2>&1",
+                   if (nzchar(macro)) paste0(" PEX_MACRO=", macro) else "",
+                   shQuote(normalizePath("tools/xlsx_recalc.py")), shQuote(profile),
+                   shQuote(file.path(work, "lo")), shQuote(bare)))
+    lo_file <- file.path(work, "lo", basename(orig))
+    if (!file.exists(lo_file)) {
+      return(data.frame(example = ex, result = "FAILED", detail = "LibreOffice wrote no file"))
+    }
+    cells <- read_cells(lo_file)
+    d <- cells[cells$sheet == "Live access", ]
+    at <- function(row, col) {
+      k <- d$ref == paste0(.pex_xlsx_columns(col), row)
+      if (any(k)) d$num[k][1L] else NA_real_
+    }
+    row_of <- function(text) {
+      k <- d$txt %in% text & grepl("^A[0-9]+$", d$ref)
+      as.integer(sub("^A", "", d$ref[k][1L]))
+    }
+    A <- nrow(a$people)
+    Fn <- nrow(a$facilities)
+    rel <- function(got, want) {
+      ok <- is.finite(want)
+      if (!any(ok)) return(0)
+      max(abs(got[ok] - want[ok]) / pmax(abs(want[ok]), 1))
+    }
+    t0 <- row_of("Travel minutes")
+    got_t <- outer(seq_len(A), seq_len(Fn), Vectorize(\(i, j) at(t0 + i, 1L + j)))
+    worst_t <- rel(as.vector(got_t), as.vector(a$times))
+    f0 <- row_of("People sent")
+    got_m <- vapply(seq_len(A), \(i) at(f0 + i, Fn + 4L), 0)
+    worst_m <- rel(got_m, .pex_sp_area_minutes(a$assignment, a$people$id))
+    s0 <- row_of("Overall")
+    summ <- rbind(cbind(region = "Overall", a$overall, stringsAsFactors = FALSE),
+                  if (!is.null(a$by_region)) a$by_region)
+    worst_s <- 0
+    for (r in seq_len(nrow(summ))) {
+      got <- vapply(c(2L, 4L, 5L, 6L, 7L), \(col) at(s0 + r - 1L, col), 0)
+      want <- unlist(summ[r, c("people", "mean_minutes", "p90_minutes", "within", "unserved")])
+      worst_s <- max(worst_s, rel(got, want), na.rm = FALSE)
+    }
+    status <- d$txt[d$ref == "B4"]
+    ran <- !nzchar(macro) || (length(status) && startsWith(status[1L], "Run by the macro"))
+    ok <- ran && max(worst_t, worst_m, worst_s) <= 1e-9
+    return(data.frame(example = ex, result = if (ok) "passed" else "FAILED", detail = sprintf(
+      "times %.1e, areas' minutes %.1e, summary %.1e%s", worst_t, worst_m, worst_s,
+      if (nzchar(macro)) paste0("; ", if (length(status)) status[1L] else "no status") else "")))
+  }
   # The runs of scenarios and subgroups (stage 9d): by data tables in a
   # cohort model, by the macro in a simulation, against pex_run_scenarios()
   # and pex_run_subgroups(), each run's costs, QALYs and life years (and the
@@ -1211,6 +1307,7 @@ if (!length(examples)) {
                        eval(formals(pex_example)$name)), names(sim_changes), names(extra),
                 paste0(names(runs), "_runs"), names(evsi_cases), names(psa_reruns),
                 names(dsa_reruns), names(twoway_cases), names(threshold_cases), names(scen_cases),
+                names(access_cases),
                 paste0(dceas, "_dcea"), paste0("sd_", eval(formals(pex_sd_example)$name)),
                 names(sd_extra), names(net_extra), paste0(mdps, "_mdp"))
 }

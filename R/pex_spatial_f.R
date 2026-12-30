@@ -129,7 +129,8 @@ print.pex_road_network <- function(x, ...) {
     dlat <- outer(la1, la2, "-")
     dlon <- outer(a$.x * rad, b$.x * rad, "-")
     h <- sin(dlat / 2)^2 + outer(cos(la1), cos(la2)) * sin(dlon / 2)^2
-    2 * 6371.0088 * asin(pmin(1, sqrt(h)))
+    # pmin() keeps the attributes of its first argument: the matrix first.
+    2 * 6371.0088 * asin(pmin(sqrt(h), 1))
   } else {
     sqrt(outer(a$.x, b$.x, "-")^2 + outer(a$.y, b$.y, "-")^2)
   }
@@ -594,7 +595,8 @@ pex_regions <- function(points, regions) {
 #'   and `patient_data`: each area's people and minutes as a simulation's
 #'   patient data (variables `weight` and `travel_minutes`), for a model whose
 #'   patients are drawn from the areas (`patient_rows = "with_replacement"`,
-#'   `patient_weight = "weight"`).
+#'   `patient_weight = "weight"`); with the inputs, and `speed`, `detour` and
+#'   `capacity` for its live workbook ([pex_write_xlsx()] with `live = TRUE`).
 #' @seealso [pex_travel_times()], [pex_locate_facilities()], [pex_access_example()]
 #' @examples
 #' ex <- pex_access_example()
@@ -653,10 +655,13 @@ pex_access <- function(people, facilities, network = NULL, speed = 50, detour = 
     patient = rep(seq_along(k), each = 2L),
     variable = rep(c("weight", "travel_minutes"), length(k)),
     value = as.vector(rbind(w[k], area_min[k])))
+  # The speed, detour and capacity's use rebuild it in the live workbook (D384,
+  # stage 10a).
   structure(list(times = tm, assignment = asg, by_region = by_region,
                  overall = summ(seq_len(nrow(asg))), threshold = threshold,
                  people = pp, facilities = fc, network = network, regions = regions,
-                 patient_data = patient_data),
+                 patient_data = patient_data, speed = speed, detour = detour,
+                 capacity = isTRUE(capacity)),
             class = "pex_access")
 }
 
