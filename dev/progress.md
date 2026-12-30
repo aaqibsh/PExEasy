@@ -215,11 +215,22 @@ Stage 8b: the EVSI in the workbook, an alternative (30 December 2026).
 - Result (30 December 2026): the six studies passed cell by cell (worst relative difference 3.4e-11); test-pex_xlsx_live_runs_f.R 19 passed (one new test). Against PExEasy's own: 17 against 12 at 200 people, 65 against 51 at 1,000 on cancer_psm's hazard ratio (D384).
 - Next: 8c, a simulation's PSA run again by the macro with the base case's random numbers.
 
+Stage 8c: a simulation's PSA run again by the macro, an alternative (30 December 2026).
+- Plan: PEX_RunPSA runs each PSA sample with the base case's random numbers (psa_run sets the sample, the workbook recalculates, draws with changed parameters are made again), puts the means on Live PSA runs and switches Live PSA to them (psa_use); checked against PExEasy run with each sample's parameters and the base case's seed.
+- Built: the macro's run as PexRunAll, shared by PEX_RunSimulation and PEX_RunPSA, and PexWhere for the messages; PexPsaInfo written after the PSA's sheets (.pex_xlsx_live()); for a simulation .pex_xl_psa() writes psa_run, psa_use and Live PSA runs, Live PSA's samples' cells choose by psa_use, and .pex_xl_runs() gives each sampled parameter's value in the run; tools/xlsx_recalc.py runs the macro PEX_MACRO names; the check tool's PSA re-run cases.
+- Result (30 December 2026): ssd_sim_psarun (5 samples, worst relative difference 9.7e-16) and sick_sicker_microsim_psarun (4 samples, 2.1e-15) passed, with the base case after them; ssd_sim_runs and ssd_sim passed again; test-pex_xlsx_sim_f.R 84 passed (one test changed, below), test-pex_xlsx_live_runs_f.R 19, test-pex_xlsx_live_sheets_f.R 21.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+The live Excel model, stage 8c (30 December 2026, D384; the decision's stage 8c changes the
+expected result: the macro runs a simulation's PSA again): tests/testthat/test-pex_xlsx_sim_f.R,
+"a simulation's PSA reaches Live PSA as each sample's results", expected no cell psa_run for a
+simulation; it now expects psa_run and psa_use, the samples' cells choosing by psa_use, and the
+macro PEX_RunPSA with its PexPsaInfo.
 
 The live Excel model, stage 7c (30 December 2026, D384; the decision's stage 7c changes the
 expected result: the macro runs linked patients now): tests/testthat/test-pex_xlsx_sim_f.R, "a

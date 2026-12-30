@@ -44,12 +44,15 @@ try:
                 libraries.loadLibrary(name)
         doc.calculateAll()
         # A simulation's workbook runs its macro (D384, stage 6), which writes
-        # the sheet Simulation; then everything is recalculated again.
+        # the sheet Simulation, or the macro PEX_MACRO names (PEX_RunPSA, stage
+        # 8c); then everything is recalculated again.
         if (libraries.hasByName("VBAProject") and
                 libraries.getByName("VBAProject").hasByName("PExEasySim")):
             doc.getScriptProvider().getScript(
-                "vnd.sun.star.script:VBAProject.PExEasySim.PEX_RunSimulation"
-                "?language=Basic&location=document").invoke((), (), ())
+                "vnd.sun.star.script:VBAProject.PExEasySim.%s"
+                "?language=Basic&location=document" % os.environ.get("PEX_MACRO",
+                                                                      "PEX_RunSimulation")
+            ).invoke((), (), ())
             doc.calculateAll()
         target = os.path.join(os.path.abspath(out_dir), os.path.basename(f))
         doc.storeToURL(uno.systemPathToFileUrl(target), (prop("FilterName", "Calc MS Excel 2007 XML"),))

@@ -161,17 +161,108 @@ Private gGrpKind() As Long
 Private gGrpNum() As Double
 Private gGrpStr() As String
 Private gGrpOthers() As Long
+' Stage 8c: the PSA run again by the macro (PexPsaInfo): the samples, the
+' sheet and first row and column of the results, and the cells psa_run and
+' psa_use on their sheet.
+Private gPsaN As Long
+Private gPsaSheet As String
+Private gPsaRow As Long
+Private gPsaCol As Long
+Private gPsaRunSheet As String
+Private gPsaRunCell As String
+Private gPsaUseCell As String
 )---"
 
 .pex_vba_sim_engine <- r"---(
 ' The run -------------------------------------------------------------------
 
 Public Sub PEX_RunSimulation()
-    Dim res() As Variant, p As Long, s As Long, r As Long, k As Long, t0 As Double
-    Dim msg As String
+    Dim res() As Variant, t0 As Double, msg As String
     On Error GoTo Failed
     t0 = Timer
     PexQuiet True
+    PexRunAll res
+    PexWrite res, Timer - t0
+    PexQuiet False
+    Exit Sub
+Failed:
+    msg = PexWhere(Err.Description)
+    PexQuiet False
+    PexFailed msg
+End Sub
+
+' The PSA run again by the macro (stage 8c): each sample of PExEasy's PSA
+' (Live PSA samples) becomes the parameters' values (psa_run on Live PSA),
+' the workbook is recalculated and the simulation run with the base case's
+' random numbers, made again from their places in the distributions where a
+' sample changes a draw's parameters; each strategy's mean costs and QALYs go
+' to Live PSA runs, and Live PSA then uses them (psa_use 2). PExEasy's PSA
+' gave each sample random numbers of its own, so the two differ by chance.
+Public Sub PEX_RunPSA()
+    Dim res() As Variant, out() As Variant, s As Long, p As Long, r As Long, sample As Long
+    Dim cost As Double, qaly As Double, t0 As Double, msg As String
+    On Error GoTo Failed
+    PexPsaInfo
+    If gPsaN = 0 Then
+        PexFailed "the workbook has no PSA to run again"
+        Exit Sub
+    End If
+    t0 = Timer
+    PexQuiet True
+    ReDim out(1 To gPsaN, 1 To 2 * PEX_N_STRATEGIES)
+    For sample = 1 To gPsaN
+        Worksheets(gPsaRunSheet).Range(gPsaRunCell).Value = sample
+        Application.Calculate
+        PexRunAll res
+        For s = 1 To PEX_N_STRATEGIES
+            cost = 0
+            qaly = 0
+            For p = 1 To PEX_N_PATIENTS
+                r = (s - 1) * PEX_N_PATIENTS + p
+                cost = cost + res(r, 3)
+                qaly = qaly + res(r, 4)
+            Next p
+            out(sample, 2 * s - 1) = cost / PEX_N_PATIENTS
+            out(sample, 2 * s) = qaly / PEX_N_PATIENTS
+        Next s
+    Next sample
+    With Worksheets(gPsaSheet)
+        .Range(.Cells(gPsaRow, gPsaCol), _
+            .Cells(gPsaRow + gPsaN - 1, gPsaCol + 2 * PEX_N_STRATEGIES - 1)).Value = out
+    End With
+    ' The base case again, on the sheet Simulation.
+    sample = 0
+    Worksheets(gPsaRunSheet).Range(gPsaRunCell).Value = 0
+    Application.Calculate
+    PexRunAll res
+    PexWrite res, Timer - t0
+    Worksheets(gPsaRunSheet).Range(gPsaUseCell).Value = 2
+    PexQuiet False
+    Exit Sub
+Failed:
+    msg = PexWhere(Err.Description)
+    If sample > 0 Then msg = msg & " (sample " & sample & " of the PSA)"
+    On Error Resume Next
+    Worksheets(gPsaRunSheet).Range(gPsaRunCell).Value = 0
+    PexQuiet False
+    PexFailed msg
+End Sub
+
+' An error's message with the patient, strategy and time the run stopped at.
+Private Function PexWhere(ByVal msg As String) As String
+    If gPatient > 0 Then
+        msg = msg & " (patient " & gPatient
+        If gStrategy > 0 Then msg = msg & ", strategy " & PexStrategyName(gStrategy)
+        If gNRows > 0 Then msg = msg & ", time " & CStr(gTime)
+        msg = msg & ")"
+    End If
+    PexWhere = msg
+End Function
+
+' The simulation of every strategy from the workbook's inputs: each
+' patient's row of each strategy into res.
+Private Sub PexRunAll(res() As Variant)
+    Dim p As Long, s As Long, k As Long
     PexModelInfo
     PexReadInputs
     PexLoadDraws
@@ -233,19 +324,6 @@ Public Sub PEX_RunSimulation()
             Next s
         Next p
     End If
-    PexWrite res, Timer - t0
-    PexQuiet False
-    Exit Sub
-Failed:
-    msg = Err.Description
-    If gPatient > 0 Then
-        msg = msg & " (patient " & gPatient
-        If gStrategy > 0 Then msg = msg & ", strategy " & PexStrategyName(gStrategy)
-        If gNRows > 0 Then msg = msg & ", time " & CStr(gTime)
-        msg = msg & ")"
-    End If
-    PexQuiet False
-    PexFailed msg
 End Sub
 
 ' One patient in one strategy: the strategy's items, the start, the events in

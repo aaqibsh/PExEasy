@@ -139,10 +139,14 @@ linked patients, whose group functions and signals it runs as PExEasy does
 or draws the macro does not make, are refused with a message (D384, stages
 6 and 7). With
 \code{psa}, Live PSA holds each sample's costs and QALYs as PExEasy's PSA gave
-them, as the workbook does not run a simulation's samples again (each has
-its own random numbers), with the mean net benefits, the probabilities of
-being the most cost-effective, the acceptability curve and the EVPI as
-formulas that follow the threshold.
+them (each sample with random numbers of its own), with the mean net
+benefits, the probabilities of being the most cost-effective, the
+acceptability curve and the EVPI as formulas that follow the threshold;
+the macro PEX_RunPSA runs the samples again (Live PSA runs), each with the
+base case's random numbers made again from their places in the
+distributions, an alternative whose results differ from PExEasy's PSA by
+chance, and Live PSA then uses them (its cell \code{psa_use}, 2; 1 for
+PExEasy's).
 
 A result of \code{\link[=pex_access]{pex_access()}} gets a workbook of numbers: the overall and
 regional access, each area's assigned facility and travel time, the travel
