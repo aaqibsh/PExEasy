@@ -190,11 +190,25 @@ Stage 7a: patients on one clock, resources of units and shared values (30 Decemb
 - For the testing pass: patient-level random streams on one clock are copied at every event (11.5 seconds for 200 patients in LibreOffice); keep a slot per patient if a model needs it faster.
 - Next: 7b (group sessions, units over time, pre-emption), then 7c (linked patients).
 
+Stage 7b: group sessions, units over time and pre-emption (30 December 2026).
+- Plan: the rest of PExEasy's resources in the macro, copying each method of the compiled resource PExEasy calls and PExEasy's layer over them (pex_des_resources_f.R). Checks: the package's own test models (clinic_sim with group sessions, clinic_sim with urgent patients and a pre-emptive resource, beds_sim whose beds fall and rise at set times), and stage 7a's cases again.
+- Built: PexRBlock, PexRFree, PexRFirst, PexRUse and PexRUnuse (the units in use in the order taken), PexRPreempt, PexRGive, PexRLose, PexPlanApply and PexQPeek (the plan's changes before the events at their times), PexBook; PexResInfo made from the model (the event that ends a use of a pre-emptive resource, the event a scheduled resource gives the next in line, the sessions' times, the plan's steps); PexSeats; each strategy's units start from gRSize0. .pex_xl_sim_unsupported() refuses only linked patients and resources in a model that is not constrained.
+- Found: with arrivals, PExEasy books a session on the analysis's clock and gives its time on the patient's (less the arrival).
+- Result (30 December 2026): in LibreOffice, by hand, every patient row and kept value the same as PExEasy's: group sessions (300 patients, 600 rows), pre-emption (400 patients, 6 pre-emptions, 800 rows) and beds that fall and rise (200 patients, 400 rows); tools/check_xlsx_live.R passed for those three (clinic_sim_sessions, clinic_sim_preempt, beds_sim_plan) and again for stage 7a's cases (beds_sim, clinic_sim, ssd_sim_shared, streams_sim_shared, ssd_sim_changes_shared), ssd_sim and carers_sim (not written, as intended); test-pex_xlsx_sim_f.R 80 passed (one test changed, below), test-pex_xlsx_live_sheets_f.R 21 passed.
+- Next: 7c (linked patients).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+The live Excel model, stage 7b (30 December 2026, D384; the decision's stage 7b changes the
+expected result): tests/testthat/test-pex_xlsx_sim_f.R, "resources the patients share reach the
+macro, run on one clock" (added in stage 7a): it expected a pre-emptive resource to be refused,
+which the macro runs now (that line is gone; the new test "group sessions, units over time and
+pre-emption reach the macro" checks it), and the line of a resource's units, which stage 7b
+writes to gRSize0 (the units at the start of each strategy), now expects gRSize0.
 
 The live Excel model, stage 7a (30 December 2026, D384, D385; the decision's stage 7a changes
 the expected result): tests/testthat/test-pex_xlsx_sim_f.R, "a simulation's live workbook is an

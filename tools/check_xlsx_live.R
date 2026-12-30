@@ -376,6 +376,39 @@ live_models <- function() {
     m$settings$constrained <- TRUE
     m
   }
+  # Stage 7b: group sessions booked when a visit ends (with patients who
+  # arrive over time), a pre-emptive resource with urgent patients first, and
+  # beds whose units fall and rise at set times.
+  clinic_sim_sessions <- local({
+    m <- pex_example("clinic_sim")
+    m$resources <- rbind(m$resources, .pex_df(list(name = "groups", kind = "sessions",
+                                                   expression = "3", schedule = "0.002; 0.001"),
+                                              "resources"))
+    m$items <- rbind(m$items, .pex_df(list(name = "t_group", level = "patient_strategy",
+                                           expression = "0", output = TRUE), "items"))
+    rx <- m$reactions
+    k <- which(rx$event == "done")[1L]
+    new <- .pex_df(list(event = "done", action = "set", target = "t_group",
+                        expression = "book_session(groups)"), "reactions")
+    m$reactions <- rbind(rx[seq_len(k - 1L), ], new, rx[k:nrow(rx), ])
+    m
+  })
+  clinic_sim_preempt <- local({
+    x <- unclass(pex_example("clinic_sim"))
+    x$items <- rbind(data.frame(name = "urgent", description = "Urgent", level = "patient",
+                                expression = "ifelse(runif(1) < 0.2, 1, 0)", output = TRUE),
+                     x$items)
+    k <- x$reactions$action == "set" & x$reactions$target == "got"
+    x$reactions$expression[k] <- "seize(doctors, ifelse(urgent == 1, 1, 2))"
+    x$resources$preempt <- TRUE
+    .pex_as_model(x)
+  })
+  beds_sim_plan <- local({
+    m <- pex_example("beds_sim")
+    m$resources$expression[1L] <- "60"
+    m$resources$schedule[1L] <- "1: 30; 3: 80; 6: 50"
+    m
+  })
   # Stage 6d: patients who arrive over time (D330), at random and in turn
   # (with outcomes counted per cycle, whose cycles start at the arrival).
   arriving <- function(ex, arrival) {
@@ -443,7 +476,10 @@ live_models <- function() {
     ssd_sim_changes_backward = ssd_sim_changes_backward,
     ssd_sim_shared = shared(pex_example("ssd_sim")),
     streams_sim_shared = shared(pex_example("ssd_streams_sim")),
-    ssd_sim_changes_shared = shared(ssd_sim_changes)
+    ssd_sim_changes_shared = shared(ssd_sim_changes),
+    clinic_sim_sessions = clinic_sim_sessions,
+    clinic_sim_preempt = clinic_sim_preempt,
+    beds_sim_plan = beds_sim_plan
   )
 }
 extra <- live_models()
@@ -535,7 +571,7 @@ sim_patients <- 1000L
 # Slow macros run fewer patients: the Scottish CVD model's adj_val() steps
 # through each month (LibreOffice takes about 1.4 seconds a patient), and on
 # one clock each patient's random streams are kept between its events.
-sim_patients_at_most <- list(scotcvd_sim = 150L, streams_sim_shared = 200L)
+sim_patients_at_most <- list(scotcvd_sim = 150L, streams_sim_shared = 200L, beds_sim_plan = 200L)
 sim_changes <- list(ssd_sim_changed = list(base = "ssd_sim", parameter = "HR_int", value = 0.6),
                     sick_sicker_microsim_changed = list(base = "sick_sicker_microsim",
                                                         parameter = "p_HS1", value = 0.25))

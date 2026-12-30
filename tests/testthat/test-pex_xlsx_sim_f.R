@@ -269,7 +269,7 @@ test_that("resources the patients share reach the macro, run on one clock", {
   expect_length(.pex_xl_sim_unsupported(m), 0L)
   code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
   expect_true(all(c("Private Const PEX_SHARED As Boolean = True",
-                    "    gRSize(1) = PexUnits(650.0, \"beds\")", "    gSV(2) = 0.0",
+                    "    gRSize0(1) = PexUnits(650.0, \"beds\")", "    gSV(2) = 0.0",
                     "        v_acquired = PexSeize(1, 1.0, \"beds\")",
                     "        PexRelease 1, EV_sicker", "        v_time_in_queue = PexQTime(1)",
                     "        v_value_accum = PexSharedAdd(2, 1.0)", "    gPt(p, 2) = v_time_death")
@@ -278,9 +278,33 @@ test_that("resources the patients share reach the macro, run on one clock", {
   expect_length(.pex_xl_sim_unsupported(clinic), 0L)
   clinic$settings$constrained <- FALSE
   expect_match(.pex_xl_sim_unsupported(clinic), "do not share")
-  m$resources$preempt[1L] <- TRUE
-  expect_match(.pex_xl_sim_unsupported(m), "pre-emptive")
   expect_match(.pex_xl_sim_unsupported(pex_example("carers_sim")), "linked patients")
+})
+
+test_that("group sessions, units over time and pre-emption reach the macro", {
+  m <- pex_example("clinic_sim")
+  m$settings$patients <- 4L
+  m$resources <- rbind(m$resources, .pex_df(list(name = "groups", kind = "sessions",
+                                                 expression = "3", schedule = "0.002; 0.001"),
+                                            "resources"))
+  m$items <- rbind(m$items, .pex_df(list(name = "t_group", level = "patient_strategy",
+                                         expression = "0"), "items"))
+  m$reactions <- rbind(m$reactions, .pex_df(list(event = "done", action = "set",
+                                                 target = "t_group",
+                                                 expression = "book_session(groups)"),
+                                            "reactions"))
+  m$resources$preempt[1L] <- TRUE
+  expect_length(.pex_xl_sim_unsupported(m), 0L)
+  code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
+  expect_true(all(c("    gRPreEnd(1) = EV_done", "    gSSeats(2) = PexSeats(3.0, \"groups\")",
+                    "    gSInt(2) = 0.002", "    gSFirst(2) = 0.001",
+                    "        v_t_group = (PexBook(2) - gArrival)") %in% code))
+  b <- pex_example("beds_sim")
+  b$settings$patients <- 4L
+  b$resources$schedule[1L] <- "1: 30; 3: 80"
+  code <- .pex_xlsx_live(b, "About", .pex_xlsx_settings(b))$vba$PExEasySim
+  expect_true(all(c("    gRResume(1) = EV_sicker", "    gPlN = 2", "    gPlNT = 2",
+                    "    gPlT(2) = 3.0: gPlR(2) = 1: gPlU(2) = 80") %in% code))
 })
 
 test_that("a simulation's PSA reaches Live PSA as each sample's results", {

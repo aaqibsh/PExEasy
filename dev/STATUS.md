@@ -13,9 +13,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   IPEN.Page (D383), one pull request.
 - Now: the live Excel model (MASTER item 72) built completely where
   feasible, as the owner asked on 30 December (D385): simulations with
-  resources and linked patients in the macro (stage 7; 7a, 30 December:
-  patients on one clock with resources of units and shared values, beds_sim
-  and clinic_sim matching PExEasy patient by patient), then a simulation's
+  resources and linked patients in the macro (stage 7; 7a and 7b, 30
+  December: patients on one clock with every kind of resource, pre-emption
+  and units over time included, beds_sim and clinic_sim and their variants
+  matching PExEasy patient by patient; next 7c, linked patients), then a simulation's
   DSA, the population tables with a second key, access to care, the two-way
   DSA and threshold analysis, subgroups and scenarios, POMDPs and
   reinforcement learning, and where PExEasy's method cannot be copied (a
