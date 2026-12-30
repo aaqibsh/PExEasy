@@ -1,6 +1,8 @@
 <div class="pex-hero">
 <div class="pex-hero-text">
 
+<p class="ipen-pill"><a href="https://www.ipen.page/"><img src="img/ipen-mark.svg" width="26" height="26" alt=""><span>A tool of <b>Indian PharmacoEcoNomics (IPEN)</b></span></a></p>
+
 <p class="pex-eyebrow">PExEasy · Health economic models without code</p>
 
 <h1 class="pex-hero-title">The hard part should be the health economics, not the code.</h1>
@@ -541,6 +543,18 @@
 <h2>Try it with a published model</h2>
 <p>Open the app, pick an example such as the HIV model of Chancellor and colleagues, and run its probabilistic analysis. The first visit downloads about 65 MB; after that it works offline.</p>
 <a class="btn btn-primary btn-lg" href="app/index.html">Open PExEasy</a>
+</section>
+
+<section class="ipen-band" aria-label="Indian PharmacoEcoNomics (IPEN)">
+<a class="ipen-band-logo" href="https://www.ipen.page/"><img src="img/ipen-logo.svg" width="241" height="64" alt="IPEN.Page, Indian PharmacoEcoNomics"></a>
+<div class="ipen-band-text">
+<p class="ipen-band-line">PExEasy is a tool of <b>Indian PharmacoEcoNomics (IPEN)</b>.</p>
+<p class="ipen-motto"><span class="visually-hidden">Developed in India, for the World.</span><span class="ipen-motto-word" aria-hidden="true">Developed</span><span class="ipen-motto-lines" aria-hidden="true"><span>in India</span><span>for the World</span></span></p>
+</div>
+<div class="ipen-band-more">
+<p class="ipen-band-label">Also from IPEN</p>
+<p class="ipen-band-tool"><a href="https://www.ipen.page/ESEasy"><b>ESEasy</b><br>Evidence Synthesis Made Easy</a></p>
+</div>
 </section>
 
 <p class="pex-fineprint">PExEasy comes with no warranty: its results are only as good as the model and its inputs, so have them checked by someone who knows the methods before they inform a decision. <a href="articles/about.html#report-a-problem">Report a problem</a> · <a href="articles/about.html#cite-pexeasy">Cite PExEasy</a> · <a href="articles/about.html#license">License</a> · <a href="articles/about.html#who-made-pexeasy">Who made PExEasy</a></p>

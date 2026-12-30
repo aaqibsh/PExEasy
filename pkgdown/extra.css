@@ -9,6 +9,12 @@
   --pex-muted: #5b6876;
   --pex-line: #e3e8ee;
   --pex-radius: 14px;
+  /* IPEN's colours (www.IPEN.Page), for the parts that say whose tool this is. */
+  --ipen-navy: #1f2a44;
+  --ipen-saffron: #ff9933;
+  --ipen-green: #138808;
+  --ipen-line: #dfe3ea;
+  --ipen-tint: #f4f6f9;
 }
 
 /* The app's link in the menu reads as a button. */
@@ -49,7 +55,7 @@
   letter-spacing: 0.08em;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--pex-blue);
+  color: var(--ipen-navy);
   margin-bottom: 0.75rem;
 }
 .pex-hero-title {
@@ -226,7 +232,7 @@
   letter-spacing: 0.08em;
   font-size: 0.8rem;
   font-weight: 700;
-  color: var(--pex-blue-dark);
+  color: var(--ipen-navy);
   text-align: center;
   margin: 0 0 0.6rem;
 }
@@ -581,4 +587,110 @@
 @media (max-width: 575.98px) {
   .pex-sheet { font-size: 0.76rem; }
   .pex-sheet-tabs span:nth-child(-n+2) { display: none; }
+}
+
+/* PExEasy as a tool of Indian PharmacoEcoNomics (IPEN), www.IPEN.Page. On
+   every page: IPEN's logo before the site's title (the link itself comes
+   from _pkgdown.yml) and a line in the footer. On the home page: a line above
+   the headline, a closing band with IPEN's motto, and IPEN's two-colour bar
+   at the section headings. PExEasy's blue stays for buttons and links, as in
+   the app. */
+.navbar { border-bottom: 1px solid var(--ipen-line); }
+.ipen-brand {
+  flex: none;
+  align-self: center;
+  display: block;
+  box-sizing: content-box;
+  width: 34px;
+  height: 34px;
+  margin-right: 10px;
+  padding-right: 10px;
+  border-right: 1px solid #d5dce6;
+  background: url("img/ipen-mark.svg") left center / 34px 34px no-repeat;
+}
+/* The full logo where the menu leaves room for it. */
+@media (min-width: 576px) and (max-width: 991.98px), (min-width: 1400px) {
+  .ipen-brand {
+    width: 151px;
+    height: 40px;
+    margin-right: 14px;
+    padding-right: 14px;
+    background-image: url("img/ipen-logo.svg");
+    background-size: 151px 40px;
+  }
+}
+footer .pkgdown-footer-left a { color: inherit; }
+
+.ipen-pill { margin: 0 0 1.1rem; }
+.ipen-pill a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.9rem 0.3rem 0.45rem;
+  border: 1px solid #d5dce6;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ipen-navy);
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+.ipen-pill a:hover { border-color: var(--ipen-navy); }
+.ipen-pill img { width: 26px; height: 26px; }
+
+.ipen-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2.2rem;
+  margin: 2.5rem 0 1rem;
+  padding: 1.6rem 2rem;
+  border: 1px solid var(--ipen-line);
+  border-radius: var(--pex-radius);
+  background: var(--ipen-tint);
+  color: var(--ipen-navy);
+}
+.ipen-band-logo img { display: block; width: auto; height: 64px; }
+.ipen-band p { margin: 0; }
+.ipen-band .ipen-band-line { margin-bottom: 0.35rem; font-size: 1.05rem; }
+.ipen-motto { display: flex; align-items: center; gap: 0.7rem; font-size: 1.15rem; }
+.ipen-motto-word { font-weight: 700; }
+.ipen-motto-lines {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  padding-left: 0.7rem;
+  border-left: 4px solid;
+  border-image: linear-gradient(var(--ipen-saffron) 50%, var(--ipen-green) 50%) 1;
+}
+.ipen-band-more { padding-left: 2.2rem; border-left: 1px solid var(--ipen-line); font-size: 0.95rem; }
+.ipen-band .ipen-band-label {
+  margin-bottom: 0.2rem;
+  color: #5a6476;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.ipen-band-tool a { color: var(--ipen-navy); text-decoration: none; }
+.ipen-band-tool a:hover b { text-decoration: underline; }
+@media (max-width: 767.98px) {
+  .ipen-band { gap: 1.2rem; padding: 1.3rem 1rem; }
+  .ipen-band-text, .ipen-band-more { text-align: center; }
+  .ipen-motto { justify-content: center; text-align: left; }
+  .ipen-band-more { padding-left: 0; border-left: 0; }
+}
+
+.pex-section-title::after, .pex-cta h2::after, .pex-hero-strength::before {
+  content: "";
+  display: block;
+  width: 56px;
+  height: 4px;
+  border-radius: 2px;
+  margin: 0.7rem auto 0;
+  background: linear-gradient(90deg, var(--ipen-saffron) 50%, var(--ipen-green) 50%);
+}
+.pex-hero-strength::before { margin: 0 auto 1rem; }
+/* On the dark grounds, IPEN's lighter pair. */
+.pex-inside .pex-section-title::after, .pex-cta h2::after {
+  background: linear-gradient(90deg, #ffa94d 50%, #4cc25a 50%);
 }
