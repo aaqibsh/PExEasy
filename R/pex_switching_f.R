@@ -511,9 +511,15 @@ pex_ipcw <- function(data, time, event, arm, experimental, switch_time, covariat
     if (length(rows_g) == 0L || sum(y[rows_g]) == 0L) next
     sel <- match(rows_g, which(can))
     parts <- list()
-    if (time_df >= 2L && length(unique(stop[rows_g])) > time_df + 1L) {
-      tt <- unclass(splines::ns(stop[rows_g], df = time_df))[, seq_len(time_df), drop = FALSE]
-      colnames(tt) <- paste0("time_", seq_len(time_df))
+    # A natural cubic spline of time with knots at its quantiles, in the basis
+    # of the Royston-Parmar fits (the web version has no splines package).
+    knots <- if (time_df >= 2L) {
+      unique(stats::quantile(stop[rows_g], seq(0, 1, length.out = time_df + 1L), names = FALSE))
+    }
+    if (length(knots) >= 3L) {
+      scale <- max(knots)
+      tt <- .pex_spline_basis(stop[rows_g] / scale, knots / scale)$B[, -1L, drop = FALSE]
+      colnames(tt) <- paste0("time_", seq_len(ncol(tt)))
       parts$time <- tt
     } else if (time_df >= 1L && length(unique(stop[rows_g])) > 2L) {
       parts$time <- cbind(time = stop[rows_g])
