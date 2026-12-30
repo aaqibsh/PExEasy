@@ -6268,7 +6268,8 @@
                                call. = FALSE)
         .pex_xlsx_workbook(full_model(), res, dsa = fresh(dsa_res()), psa = fresh(psa_res()),
                            extra = list(dcea = fresh(dcea_res()), mdp = mdp_now(),
-                                        evsi = evsi_current()),
+                                        evsi = evsi_current(), twoway = fresh(tw_res()),
+                                        threshold = fresh(th_res())),
                            live = TRUE)
       }, error = function(e) {
         shiny::showNotification(conditionMessage(e), type = "error", duration = 10)

@@ -69,6 +69,16 @@ Private gRowEnd As Long
 Private gReplayed As Long
 Private gChanged As Long
 Private gOwn As Long
+' Stage 9a: draws past the recorded ones made from the patient's own stream
+' as R makes them (gCont); the stream's state (gMrg), whether it is still in
+' step with R's (gMrgOn); each patient and strategy's row of the streams (gSt);
+' the function of the draw being made (gDrawFn).
+Private gCont As Long
+Private gMrg(0 To 5) As Double
+Private gMrgOn As Boolean
+Private gContAt() As Long
+Private gSt As Variant
+Private gDrawFn As String
 Private gWH1 As Long
 Private gWH2 As Long
 Private gWH3 As Long
@@ -171,6 +181,43 @@ Private gPsaCol As Long
 Private gPsaRunSheet As String
 Private gPsaRunCell As String
 Private gPsaUseCell As String
+' Stage 9a: the one-way analysis run by the macro (PexDsaInfo): its runs, its
+' sheet, the row of run 0 (the base case) and the first strategy's column of
+' costs (each strategy's costs and QALYs three columns on), and dsa_run.
+Private gDsaN As Long
+Private gDsaSheet As String
+Private gDsaRow As Long
+Private gDsaCol As Long
+Private gDsaRunCell As String
+' Stage 9b: the two-way analysis run by the macro (PexTwowayInfo): the grid's
+' size and sheet, the row of the first block's values of x (each block a step
+' further down), the comparator, and the cells tw_x, tw_y and tw_wtp.
+Private gTwN As Long
+Private gTwSheet As String
+Private gTwCorner As Long
+Private gTwStep As Long
+Private gTwComp As Long
+Private gTwXCell As String
+Private gTwYCell As String
+Private gTwWtpCell As String
+Private gTwXFormula As String
+Private gTwYFormula As String
+' Stage 9c: the threshold analysis run by the macro (PexThresholdInfo): the
+' grid's size, sheet and first row, the first row of the thresholds, the cell
+' of the status, the tolerance as a share of the range, the intervention and
+' comparator, and the cells thr_x, the net benefit and thr_wtp.
+Private gThrN As Long
+Private gThrSheet As String
+Private gThrGrid As Long
+Private gThrOut As Long
+Private gThrStatus As String
+Private gThrTolF As Double
+Private gThrI As Long
+Private gThrC As Long
+Private gThrXCell As String
+Private gThrFCell As String
+Private gThrWtpCell As String
+Private gThrXFormula As String
 )---"
 
 .pex_vba_sim_engine <- r"---(
@@ -248,6 +295,127 @@ Failed:
     PexFailed msg
 End Sub
 
+' The one-way analysis run by the macro (stage 9a): each run of PExEasy's
+' analysis (Live DSA) sets its parameter (dsa_run), the workbook is
+' recalculated and the simulation run with the base case's random numbers,
+' as PExEasy's analysis runs each with the base case's seed; each strategy's
+' mean costs and QALYs go to the run's row on Live DSA. The base case (run 0)
+' runs last, for the sheet Simulation.
+Public Sub PEX_RunDSA()
+    Dim res() As Variant, s As Long, p As Long, r As Long, run As Long, t0 As Double
+    Dim cost As Double, qaly As Double, msg As String, k As Long
+    On Error GoTo Failed
+    PexDsaInfo
+    If gDsaN = 0 Then
+        PexFailed "the workbook has no one-way analysis to run again"
+        Exit Sub
+    End If
+    t0 = Timer
+    PexQuiet True
+    For k = 1 To gDsaN + 1
+        If k > gDsaN Then run = 0 Else run = k
+        Worksheets(gDsaSheet).Range(gDsaRunCell).Value = run
+        Application.Calculate
+        PexRunAll res
+        For s = 1 To PEX_N_STRATEGIES
+            cost = 0
+            qaly = 0
+            For p = 1 To PEX_N_PATIENTS
+                r = (s - 1) * PEX_N_PATIENTS + p
+                cost = cost + res(r, 3)
+                qaly = qaly + res(r, 4)
+            Next p
+            With Worksheets(gDsaSheet)
+                .Cells(gDsaRow + run, gDsaCol + 3 * (s - 1)).Value = cost / PEX_N_PATIENTS
+                .Cells(gDsaRow + run, gDsaCol + 3 * (s - 1) + 1).Value = qaly / PEX_N_PATIENTS
+            End With
+        Next s
+    Next k
+    PexWrite res, Timer - t0
+    PexQuiet False
+    Exit Sub
+Failed:
+    msg = PexWhere(Err.Description)
+    If run > 0 Then msg = msg & " (run " & run & " of the one-way analysis)"
+    On Error Resume Next
+    Worksheets(gDsaSheet).Range(gDsaRunCell).Value = 0
+    PexQuiet False
+    PexFailed msg
+End Sub
+
+' The two-way analysis run by the macro (stage 9b): each point of the grid on
+' Live two-way sets its two parameters (tw_x from the values along the top,
+' tw_y from those down the side), the workbook is recalculated and the
+' simulation run with the base case's random numbers, as pex_twoway() runs
+' each point; the first block gets the best strategy's number (the first of
+' the largest net benefits at the analysis's threshold) and each next block a
+' strategy's net benefit against the comparator. The base case runs last, for
+' the sheet Simulation.
+Public Sub PEX_RunTwoway()
+    Dim res() As Variant, ix As Long, iy As Long, s As Long, p As Long, r As Long
+    Dim b As Long, best As Long, t0 As Double, msg As String, wtp As Double
+    Dim nb() As Double, cost As Double, qaly As Double, running As Boolean
+    On Error GoTo Failed
+    PexTwowayInfo
+    If gTwN = 0 Then
+        PexFailed "the workbook has no two-way analysis to run again"
+        Exit Sub
+    End If
+    t0 = Timer
+    PexQuiet True
+    ReDim nb(1 To PEX_N_STRATEGIES)
+    With Worksheets(gTwSheet)
+        wtp = CDbl(.Range(gTwWtpCell).Value)
+        running = True
+        For iy = 1 To gTwN
+            For ix = 1 To gTwN
+                .Range(gTwXCell).Value = .Cells(gTwCorner, 2 + ix).Value
+                .Range(gTwYCell).Value = .Cells(gTwCorner + iy, 2).Value
+                Application.Calculate
+                PexRunAll res
+                For s = 1 To PEX_N_STRATEGIES
+                    cost = 0
+                    qaly = 0
+                    For p = 1 To PEX_N_PATIENTS
+                        r = (s - 1) * PEX_N_PATIENTS + p
+                        cost = cost + res(r, 3)
+                        qaly = qaly + res(r, 4)
+                    Next p
+                    nb(s) = wtp * (qaly / PEX_N_PATIENTS) - cost / PEX_N_PATIENTS
+                Next s
+                best = 1
+                For s = 2 To PEX_N_STRATEGIES
+                    If nb(s) > nb(best) Then best = s
+                Next s
+                .Cells(gTwCorner + iy, 2 + ix).Value = best
+                b = 0
+                For s = 1 To PEX_N_STRATEGIES
+                    If s <> gTwComp Then
+                        b = b + 1
+                        .Cells(gTwCorner + b * gTwStep + iy, 2 + ix).Value = nb(s) - nb(gTwComp)
+                    End If
+                Next s
+            Next ix
+        Next iy
+        .Range(gTwXCell).Formula = gTwXFormula
+        .Range(gTwYCell).Formula = gTwYFormula
+        running = False
+    End With
+    Application.Calculate
+    PexRunAll res
+    PexWrite res, Timer - t0
+    PexQuiet False
+    Exit Sub
+Failed:
+    msg = PexWhere(Err.Description)
+    If running Then msg = msg & " (point " & ix & ", " & iy & " of the two-way grid)"
+    On Error Resume Next
+    Worksheets(gTwSheet).Range(gTwXCell).Formula = gTwXFormula
+    Worksheets(gTwSheet).Range(gTwYCell).Formula = gTwYFormula
+    PexQuiet False
+    PexFailed msg
+End Sub
+
 ' An error's message with the patient, strategy and time the run stopped at.
 Private Function PexWhere(ByVal msg As String) As String
     If gPatient > 0 Then
@@ -269,6 +437,7 @@ Private Sub PexRunAll(res() As Variant)
     gReplayed = 0
     gChanged = 0
     gOwn = 0
+    gCont = 0
     ReDim res(1 To PEX_N_PATIENTS * PEX_N_STRATEGIES, 1 To 8 + PEX_N_KEPT)
     ReDim gEvTime(1 To PEX_N_EVENTS)
     ReDim gEvOn(1 To PEX_N_EVENTS)
@@ -1118,7 +1287,19 @@ Private Sub PexLoadDraws()
             gLast(p, s) = 0
         Next s
     Next p
+    ReDim gContAt(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES)
     If PEX_N_DRAWS = 0 Then Exit Sub
+    If PEX_N_CONT > 0 Then
+        gSt = Worksheets(PEX_DRAW_SHEET).Range("M" & PEX_DRAW_ROW & ":T" & _
+            (PEX_DRAW_ROW + PEX_N_CONT - 1)).Value
+        For r = 1 To PEX_N_CONT
+            If Not IsEmpty(gSt(r, 1)) And Not IsEmpty(gSt(r, 2)) Then
+                p = CLng(gSt(r, 1))
+                s = PexStrategyIndex(CStr(gSt(r, 2)))
+                If p >= 1 And p <= PEX_N_PATIENTS And s >= 1 Then gContAt(p, s) = r
+            End If
+        Next r
+    End If
     gD = Worksheets(PEX_DRAW_SHEET).Range("A" & PEX_DRAW_ROW & ":K" & _
         (PEX_DRAW_ROW + PEX_N_DRAWS - 1)).Value
     For r = 1 To PEX_N_DRAWS
@@ -1136,12 +1317,181 @@ End Sub
 ' The draws of patient p (0 for the run) in strategy s (0 for the patient's
 ' items) come next; the macro's own generator starts from the pair.
 Private Sub PexGroup(ByVal p As Long, ByVal s As Long)
+    Dim k As Long, j As Long
     gRow = gFirst(p, s)
     gRowEnd = gLast(p, s)
     gWH1 = 1 + (7 * p + 13 * s) Mod 30268
     gWH2 = 1 + (11 * p + 17 * s + 101) Mod 30306
     gWH3 = 1 + (19 * p + 23 * s + 1009) Mod 30322
+    ' The patient's stream past its recorded draws, where the sheet has it.
+    k = 0
+    If p > 0 And s > 0 Then k = gContAt(p, s)
+    gMrgOn = k > 0
+    If gMrgOn Then
+        For j = 0 To 5
+            gMrg(j) = CDbl(gSt(k, 3 + j))
+        Next j
+    End If
 End Sub
+
+' The next uniform of the patient's stream: R's L'Ecuyer-CMRG generator
+' (MRG32k3a) stepped as R's RNG.c steps it, exact in doubles (every product
+' is below 2^53), and unif_rand()'s guard against 0 and 1.
+Private Function PexMrgUniform() As Double
+    Const M1 As Double = 4294967087#
+    Const M2 As Double = 4294944443#
+    Dim p1 As Double, p2 As Double, k As Double, u As Double
+    p1 = 1403580# * gMrg(1) - 810728# * gMrg(0)
+    k = Fix(p1 / M1)
+    p1 = p1 - k * M1
+    If p1 < 0 Then p1 = p1 + M1
+    If p1 >= M1 Then p1 = p1 - M1
+    gMrg(0) = gMrg(1)
+    gMrg(1) = gMrg(2)
+    gMrg(2) = p1
+    p2 = 527612# * gMrg(5) - 1370589# * gMrg(3)
+    k = Fix(p2 / M2)
+    p2 = p2 - k * M2
+    If p2 < 0 Then p2 = p2 + M2
+    If p2 >= M2 Then p2 = p2 - M2
+    gMrg(3) = gMrg(4)
+    gMrg(4) = gMrg(5)
+    gMrg(5) = p2
+    If p1 > p2 Then
+        u = (p1 - p2) * 2.328306549295727688E-10
+    Else
+        u = (p1 - p2 + M1) * 2.328306549295727688E-10
+    End If
+    If u <= 0 Then u = 0.5 * 2.328306437080797E-10
+    If 1 - u <= 0 Then u = 1 - 0.5 * 2.328306437080797E-10
+    PexMrgUniform = u
+End Function
+
+' R's exp_rand() (Ahrens and Dieter, 1972) from the patient's stream.
+Private Function PexExpRand() As Double
+    Dim q(0 To 15) As Double, a As Double, u As Double, ustar As Double, umin As Double
+    Dim i As Long
+    q(0) = 0.6931471805599453
+    q(1) = 0.9333736875190459
+    q(2) = 0.9888777961838675
+    q(3) = 0.998495925291496
+    q(4) = 0.9998292811061389
+    q(5) = 0.9999833164100727
+    q(6) = 0.9999985508245044
+    q(7) = 0.9999998906925558
+    q(8) = 0.9999999924734159
+    q(9) = 0.9999999995283275
+    q(10) = 0.9999999999728814
+    q(11) = 0.9999999999985598
+    q(12) = 0.9999999999999289
+    q(13) = 0.9999999999999968
+    q(14) = 0.9999999999999999
+    q(15) = 1
+    a = 0
+    u = PexMrgUniform()
+    Do While u <= 0 Or u >= 1
+        u = PexMrgUniform()
+    Loop
+    Do
+        u = u + u
+        If u > 1 Then Exit Do
+        a = a + q(0)
+    Loop
+    u = u - 1
+    If u <= q(0) Then
+        PexExpRand = a + u
+        Exit Function
+    End If
+    i = 0
+    ustar = PexMrgUniform()
+    umin = ustar
+    Do
+        ustar = PexMrgUniform()
+        If umin > ustar Then umin = ustar
+        i = i + 1
+    Loop While u > q(i)
+    PexExpRand = a + umin * q(0)
+End Function
+
+' R's R_unif_index() (sample.kind "Rejection"): a whole number below dn from
+' the patient's stream, by rejection from the next power of two, its bits 16
+' at a time.
+Private Function PexUnifIndex(ByVal dn As Double) As Double
+    Dim bits As Long, n As Long, v As Double, pw As Double
+    If dn <= 0 Then
+        PexUnifIndex = 0
+        Exit Function
+    End If
+    bits = 0
+    Do While 2 ^ bits < dn
+        bits = bits + 1
+    Loop
+    pw = 2 ^ bits
+    Do
+        v = 0
+        For n = 0 To bits Step 16
+            v = 65536 * v + Int(PexMrgUniform() * 65536)
+        Next n
+        v = v - Int(v / pw) * pw
+    Loop While dn <= v
+    PexUnifIndex = v
+End Function
+
+' Whether R makes a draw by fn from a fixed number of uniforms that the
+' parameters do not change (by inversion, or R's exp_rand()), so that the
+' macro can go on with the patient's stream after it.
+Private Function PexStreamExact(ByVal fn As String) As Boolean
+    Select Case fn
+        Case "runif", "random_stream", "sample.int prob", "rnorm", "rlnorm", "draw_tte norm", _
+                "draw_tte lnorm", "rlogis", "rexp", "draw_tte exp", "rweibull", "rweibullPH", _
+                "draw_tte weibull", "draw_tte weibullPH", "rcond_gompertz", "rgompertz", _
+                "draw_tte gompertz", "rllogis", "draw_tte llogis"
+            PexStreamExact = True
+        Case Else
+            PexStreamExact = False
+    End Select
+End Function
+
+' The standard value of the next draw by fn from the patient's stream, as R
+' makes it: a normal value by inversion (R's norm_rand()), R's exp_rand(),
+' -log(u) (R's rweibull() and WARDEN's conditional Gompertz draw), -log(1 - u)
+' (the inverse distribution functions of the Gompertz and log-logistic),
+' log(u / (1 - u)) (R's rlogis()), else a uniform.
+Private Function PexStreamStandard(ByVal fn As String) As Double
+    Dim u As Double
+    Select Case fn
+        Case "rnorm", "rlnorm", "draw_tte norm", "draw_tte lnorm"
+            u = PexMrgUniform()
+            u = Int(134217728# * u) + PexMrgUniform()
+            PexStreamStandard = PexQnorm(u / 134217728#, 0, 1, 1, 0)
+        Case "rexp", "draw_tte exp"
+            PexStreamStandard = PexExpRand()
+        Case "rweibull", "rweibullPH", "draw_tte weibull", "draw_tte weibullPH", "rcond_gompertz"
+            PexStreamStandard = -Log(PexMrgUniform())
+        Case "rgompertz", "draw_tte gompertz", "rllogis", "draw_tte llogis"
+            PexStreamStandard = -PexLog1p(-PexMrgUniform())
+        Case "rlogis"
+            u = PexMrgUniform()
+            PexStreamStandard = Log(u / (1 - u))
+        Case Else
+            PexStreamStandard = PexMrgUniform()
+    End Select
+End Function
+
+' A place below m for sample.int(): R's R_unif_index() from the patient's
+' stream past its recorded draws, else a standard value's uniform times m.
+Private Function PexIndexDraw(ByVal m As Double) As Long
+    Dim u As Double, j As Double
+    If gRow > gRowEnd And gMrgOn Then
+        PexIndexDraw = CLng(PexUnifIndex(m))
+        gCont = gCont + 1
+    Else
+        u = PexNextStandard("u")
+        j = Int(u * m)
+        If j >= m Then j = m - 1
+        PexIndexDraw = CLng(j)
+    End If
+End Function
 
 ' A draw of n values by fn with the parameters a1 to a3 (each one value, or one
 ' for each value).
@@ -1149,6 +1499,7 @@ Private Function PexDraw(ByVal fn As String, ByVal kind As String, ByVal n As Va
         ByVal a1 As Variant, ByVal a2 As Variant, ByVal a3 As Variant) As Variant
     Dim cnt As Long, k As Long, row As Long, same As Boolean, out() As Variant
     Dim p1 As Double, p2 As Double, p3 As Double
+    gDrawFn = fn
     cnt = PexCount(n, fn)
     If cnt = 0 Then
         PexDraw = PexNone()
@@ -1169,6 +1520,8 @@ Private Function PexDraw(ByVal fn As String, ByVal kind As String, ByVal n As Va
             Else
                 out(k) = PexValue(fn, CDbl(gD(row, 10)), p1, p2)
                 gChanged = gChanged + 1
+                ' R makes such a draw from other uniforms than these.
+                If Not PexStreamExact(fn) Then gMrgOn = False
             End If
         Else
             out(k) = PexValue(fn, PexNextStandard(kind), p1, p2)
@@ -1184,7 +1537,8 @@ End Function
 Private Function PexSampleInt(ByVal n As Variant, ByVal size As Variant, _
         ByVal repl As Variant) As Variant
     Dim nn As Long, cnt As Long, k As Long, j As Long, m As Long, same As Boolean
-    Dim r As Boolean, out() As Variant, x() As Long, u As Double
+    Dim r As Boolean, out() As Variant, x() As Long
+    gDrawFn = "sample.int"
     nn = PexCount(n, "sample.int")
     If IsMissing(size) Then cnt = nn Else cnt = PexCount(size, "sample.int")
     r = PexIsTrue(repl)
@@ -1213,9 +1567,7 @@ Private Function PexSampleInt(ByVal n As Variant, ByVal size As Variant, _
         ' one already drawn.
         For k = 1 To cnt
             Do
-                u = PexNextStandard("u")
-                j = Int(u * nn)
-                If j >= nn Then j = nn - 1
+                j = PexIndexDraw(nn)
                 out(k) = CDbl(j + 1)
                 For m = 1 To k - 1
                     If out(m) = out(k) Then Exit For
@@ -1231,9 +1583,7 @@ Private Function PexSampleInt(ByVal n As Variant, ByVal size As Variant, _
         End If
         m = nn
         For k = 1 To cnt
-            u = PexNextStandard("u")
-            j = Int(u * m)
-            If j >= m Then j = m - 1
+            j = PexIndexDraw(m)
             If r Then
                 out(k) = CDbl(j + 1)
             Else
@@ -1257,6 +1607,7 @@ Private Function PexSampleProb(ByVal n As Variant, ByVal size As Variant, _
     Dim i As Long, n1 As Long, npos As Long, nc As Long, total As Double, mass As Double
     Dim tot As Double, u As Double, v As Variant, p() As Double, perm() As Long, out() As Variant
     Dim walker As Boolean
+    gDrawFn = "sample.int prob"
     nn = PexCount(n, "sample.int")
     cnt = PexCount(size, "sample.int")
     r = PexIsTrue(repl)
@@ -1653,7 +2004,9 @@ Private Function PexSame(ByVal recorded As Variant, ByVal v As Double) As Boolea
 End Function
 
 ' The next standard value of the group, as one of kind `kind`: the next
-' recorded row's, else the macro's own.
+' recorded row's (the replay is then out of step with R's draws), else the
+' next from the patient's stream as R makes it (stage 9a), else the macro's
+' own.
 Private Function PexNextStandard(ByVal kind As String) As Double
     Dim k0 As String
     If gRow <= gRowEnd Then
@@ -1667,7 +2020,12 @@ Private Function PexNextStandard(ByVal kind As String) As Double
         End If
         gRow = gRow + 1
         gChanged = gChanged + 1
+        gMrgOn = False
+    ElseIf gMrgOn And PexStreamExact(gDrawFn) Then
+        PexNextStandard = PexStreamStandard(gDrawFn)
+        gCont = gCont + 1
     Else
+        gMrgOn = False
         PexNextStandard = PexFromUniform(kind, PexOwnUniform())
         gOwn = gOwn + 1
     End If
@@ -2004,7 +2362,8 @@ Private Sub PexWrite(res As Variant, ByVal seconds As Double)
     sh.Cells(PEX_STATUS_ROW, 2).Value = "Run by the macro on " & CStr(Now) & " in " & _
         CStr(Int(seconds * 10 + 0.5) / 10) & " seconds: " & gReplayed & _
         " random numbers as PExEasy drew them, " & gChanged & _
-        " made again from their standard values, " & gOwn & " from the macro's own generator."
+        " made again from their standard values, " & gCont & _
+        " from the patients' streams as R makes them, " & gOwn & " from the macro's own generator."
 End Sub
 
 Private Sub PexFailed(ByVal msg As String)

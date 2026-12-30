@@ -198,12 +198,23 @@
     }
     return(invisible())
   }
+  # A table with a second key (such as sex) has no one value per age for the
+  # whole cohort.
+  two_keys <- function(tn) {
+    by <- model$tables$by[model$tables$name == tn]
+    length(by) > 0L && any(!is.na(suppressWarnings(as.numeric(by))))
+  }
   if (has_mt) {
     y <- model$tables$y[model$tables$name == mt]
     if (length(y) == 0L) {
       log$add("error", "Settings", "mortality_table", "There is no lookup table ",
               .pex_q(mt), " for the general population's risk of death: add a country's ",
               "life table (5. Parameters, Lookup tables) or choose another table.")
+    } else if (two_keys(mt)) {
+      log$add("error", "Settings", "mortality_table", "The table ", .pex_q(mt),
+              " has a second key; the general population's risk of death takes a table ",
+              "with one key, the age: give the cohort's own table (for a mix of men and ",
+              "women, each age's probability weighted by their shares).")
     } else if (any(!is.finite(y) | y < 0 | y > 1)) {
       log$add("error", "Settings", "mortality_table", "The table ", .pex_q(mt),
               " must hold yearly probabilities of death, from 0 to 1.")
@@ -219,6 +230,11 @@
       log$add("error", "Settings", "utility_norms", "There is no lookup table ",
               .pex_q(un), " for the general population's utilities: add utility norms ",
               "(5. Parameters, Lookup tables) or choose another table.")
+    } else if (two_keys(un)) {
+      log$add("error", "Settings", "utility_norms", "The table ", .pex_q(un),
+              " has a second key; the general population's utilities take a table with ",
+              "one key, the age: give the cohort's own table (for a mix of men and women, ",
+              "each age's utility weighted by their shares).")
     } else if (any(!is.finite(y) | y <= 0 | y > 1)) {
       log$add("error", "Settings", "utility_norms", "The table ", .pex_q(un),
               " must hold the general population's utilities, above 0 and at most 1.")

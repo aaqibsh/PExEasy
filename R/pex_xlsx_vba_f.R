@@ -348,6 +348,9 @@
       "The simulation runs by the macro PEX_RunSimulation of this workbook's VBA module",
       "PExEasySim (an .xlsm), which replays the random numbers of PExEasy's run (the sheets",
       "Random numbers and Simulation)."),
+    if ("PExEasyThreshold" %in% modules) paste(
+      "The threshold analysis's macro PEX_RunThreshold (module PExEasyThreshold) finds the",
+      "thresholds on Live threshold again, as pex_threshold() finds them."),
     "Excel runs the macros once they are enabled for the file; a file from the internet must",
     "first be unblocked (its Properties, Unblock). Where the modules do not load, paste the",
     "code of the sheet Macro code into a new module each (Alt+F11, Insert, Module) and save",

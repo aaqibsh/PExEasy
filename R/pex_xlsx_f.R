@@ -72,7 +72,11 @@
 #' totals, PExEasy's until the macro runs. With the inputs as written the
 #' macro gives PExEasy's results; when an input changes a draw's parameters,
 #' it makes the draw from the number's place in its distribution, as R does
-#' for most draws. Patients who share resources run on one clock, as the
+#' for most draws, and the draws a patient makes past those of PExEasy's run
+#' (a patient who lives longer) come from the patient's own stream of random
+#' numbers, kept on Random numbers, as R makes them (stage 9a): for draws by
+#' inversion and R's exponential ones, with any input, the macro gives what
+#' PExEasy gives. Patients who share resources run on one clock, as the
 #' constrained engine runs them, with resources of units (pre-emptive ones and
 #' units that change at set times included), group sessions, shared values and
 #' linked patients, whose group functions and signals it runs as PExEasy does
@@ -87,7 +91,23 @@
 #' base case's random numbers made again from their places in the
 #' distributions, an alternative whose results differ from PExEasy's PSA by
 #' chance, and Live PSA then uses them (its cell `psa_use`, 2; 1 for
-#' PExEasy's).
+#' PExEasy's). With `dsa`, Live DSA lists the runs of the one-way analysis and
+#' the macro PEX_RunDSA runs each again with the base case's random numbers, as
+#' PExEasy's analysis does, so that it gives PExEasy's results (D384, stage
+#' 9a).
+#'
+#' With `twoway`, Live two-way runs [pex_twoway()]'s grid again: two cells
+#' give the two parameters their values (each its input, which the grid
+#' replaces), and the best strategy and each strategy's net benefit against
+#' the comparator at each point are two-way data tables, or in a simulation
+#' the macro PEX_RunTwoway's runs with the base case's random numbers; a
+#' two-way PSA's samples are left to PExEasy's numbers, which follow. With
+#' `threshold`, Live threshold holds [pex_threshold()]'s curve, a data table
+#' (in a simulation, the macro's runs), with where a straight line between two
+#' values crosses 0, and the macro PEX_RunThreshold finds the thresholds as
+#' pex_threshold() does, refining each change of sign as R's uniroot() does
+#' (its Brent's method, step for step); a cohort model's workbook then has
+#' the module PExEasyThreshold and is an .xlsm (D384, stages 9b and 9c).
 #'
 #' A result of [pex_access()] gets a workbook of numbers: the overall and
 #' regional access, each area's assigned facility and travel time, the travel
@@ -188,6 +208,9 @@
 #'   formulas (see Details).
 #' @param evsi Optional result of [pex_evsi()] on `psa`, for the live
 #'   workbook: its study, as Live EVSI computes it (see Details).
+#' @param twoway,threshold Optional results of [pex_twoway()] and
+#'   [pex_threshold()] on this model, for the live workbook: run again on Live
+#'   two-way and Live threshold (see Details).
 #' @return `file`, invisibly: the name it was written to, an .xlsm for a
 #'   workbook with macros.
 #' @seealso [pex_report()] for a report of the model and its analyses,
@@ -200,7 +223,8 @@
 pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL,
                            psa_scenarios = NULL, psa_subgroups = NULL, dcea = NULL,
                            template = FALSE, price_curve = NULL, headroom = NULL,
-                           implementation = NULL, mdp = NULL, live = FALSE, evsi = NULL) {
+                           implementation = NULL, mdp = NULL, live = FALSE, evsi = NULL,
+                           twoway = NULL, threshold = NULL) {
   if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
     stop("pex_write_xlsx(): 'file' must be the path of a file, as one piece of text.",
          call. = FALSE)
@@ -212,7 +236,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   if (inherits(model, "pex_sd_model")) {
     if (isTRUE(template) || !all(vapply(list(dsa, scenarios, psa, psa_scenarios, psa_subgroups,
                                              dcea, price_curve, headroom, implementation, mdp,
-                                             evsi),
+                                             evsi, twoway, threshold),
                                         is.null, logical(1)))) {
       stop("pex_write_xlsx(): a system dynamics model's workbook takes only 'model', 'file' ",
            "and 'live'.", call. = FALSE)
@@ -233,7 +257,7 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   if (inherits(model, "pex_network")) {
     if (isTRUE(template) || !all(vapply(list(dsa, scenarios, psa, psa_scenarios, psa_subgroups,
                                              dcea, price_curve, headroom, implementation, mdp,
-                                             evsi),
+                                             evsi, twoway, threshold),
                                         is.null, logical(1)))) {
       stop("pex_write_xlsx(): a network's workbook takes only 'model', 'file' and 'live'.",
            call. = FALSE)
@@ -261,13 +285,27 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
     stop("pex_write_xlsx(): 'evsi' must be a result of pex_evsi() on 'psa', given too.",
          call. = FALSE)
   }
+  if (!is.null(twoway) && !(inherits(twoway, "pex_twoway") &&
+                            all(c(twoway$x, twoway$y) %in% model$parameters$name) &&
+                            identical(twoway$model$strategies$name, model$strategies$name))) {
+    stop("pex_write_xlsx(): 'twoway' must be a result of pex_twoway() on this model.",
+         call. = FALSE)
+  }
+  if (!is.null(threshold) &&
+      !(inherits(threshold, "pex_threshold") &&
+        threshold$parameter %in% model$parameters$name &&
+        all(c(threshold$intervention, threshold$comparator) %in% model$strategies$name))) {
+    stop("pex_write_xlsx(): 'threshold' must be a result of pex_threshold() on this model.",
+         call. = FALSE)
+  }
   res <- pex_run(model)
   bytes <- .pex_xlsx_workbook(model, res, dsa, scenarios, psa,
                               extra = list(psa_scenarios = psa_scenarios,
                                            psa_subgroups = psa_subgroups, dcea = dcea,
                                            price_curve = price_curve, headroom = headroom,
                                            implementation = implementation, mdp = mdp,
-                                           evsi = evsi),
+                                           evsi = evsi, twoway = twoway,
+                                           threshold = threshold),
                               live = live)
   # A workbook with macro functions is an .xlsm, which Excel opens only by
   # that extension.
@@ -292,7 +330,8 @@ pex_write_xlsx <- function(model, file, dsa = NULL, scenarios = NULL, psa = NULL
   # The live sheets (D384) compute the model of the analyses, after the
   # sheets of values; About says what each holds.
   x <- .pex_xlsx_live(.pex_without_excluded(model, "pex_write_xlsx"), names(sheets),
-                      sheets$Settings, dsa, psa, extra$dcea, extra$mdp, extra$evsi)
+                      sheets$Settings, dsa, psa, extra$dcea, extra$mdp, extra$evsi,
+                      extra$twoway, extra$threshold)
   sheets$About <- rbind(sheets$About, data.frame(
     Item = c("Live sheets", names(x$about)),
     Value = c(paste("The sheets whose names start with Live compute the base case with Excel",

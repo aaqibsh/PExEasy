@@ -21,7 +21,15 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   DSA and threshold analysis, subgroups and scenarios, POMDPs and
   reinforcement learning, and where PExEasy's method cannot be copied (a
   simulation's PSA re-run, the EVSI: stages 8b and 8c, 30 December, the macro PEX_RunPSA running each sample with the base case's random numbers and Live EVSI by the Gaussian approximation with a linear regression) an alternative whose numbers differ, as
-  the owner allowed on 30 December; the EVPPI needed none (stage 8a, 30
+  the owner allowed on 30 December. A simulation's DSA needed none: the
+  macro PEX_RunDSA gives PExEasy's own results, each patient's random
+  numbers going on from its stream as R's past the recorded draws (stage
+  9a, 30 December; a general population's table with a second key, found
+  to stop pex_run(), is now refused in plain words). Nor did the two-way
+  and threshold analyses (stages 9b and 9c, 30 December: two-way data
+  tables, the threshold's curve by a data table and its thresholds by the
+  macro PEX_RunThreshold, R's uniroot() ported; in a simulation, the
+  macro's runs). Nor did the EVPPI (stage 8a, 30
   December: Live EVPPI by two of pex_evppi()'s own methods, binning and the
   linear regression, matching cell by cell). After it, the work before
   the testing pass that Claude listed (the owner, 30 December: "work on the

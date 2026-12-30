@@ -19,7 +19,9 @@ pex_write_xlsx(
   implementation = NULL,
   mdp = NULL,
   live = FALSE,
-  evsi = NULL
+  evsi = NULL,
+  twoway = NULL,
+  threshold = NULL
 )
 }
 \arguments{
@@ -55,6 +57,10 @@ formulas (see Details).}
 
 \item{evsi}{Optional result of \code{\link[=pex_evsi]{pex_evsi()}} on \code{psa}, for the live
 workbook: its study, as Live EVSI computes it (see Details).}
+
+\item{twoway, threshold}{Optional results of \code{\link[=pex_twoway]{pex_twoway()}} and
+\code{\link[=pex_threshold]{pex_threshold()}} on this model, for the live workbook: run again on Live
+two-way and Live threshold (see Details).}
 }
 \value{
 \code{file}, invisibly: the name it was written to, an .xlsm for a
@@ -131,7 +137,11 @@ distribution, and Simulation the means, the comparison and each patient's
 totals, PExEasy's until the macro runs. With the inputs as written the
 macro gives PExEasy's results; when an input changes a draw's parameters,
 it makes the draw from the number's place in its distribution, as R does
-for most draws. Patients who share resources run on one clock, as the
+for most draws, and the draws a patient makes past those of PExEasy's run
+(a patient who lives longer) come from the patient's own stream of random
+numbers, kept on Random numbers, as R makes them (stage 9a): for draws by
+inversion and R's exponential ones, with any input, the macro gives what
+PExEasy gives. Patients who share resources run on one clock, as the
 constrained engine runs them, with resources of units (pre-emptive ones and
 units that change at set times included), group sessions, shared values and
 linked patients, whose group functions and signals it runs as PExEasy does
@@ -146,7 +156,23 @@ the macro PEX_RunPSA runs the samples again (Live PSA runs), each with the
 base case's random numbers made again from their places in the
 distributions, an alternative whose results differ from PExEasy's PSA by
 chance, and Live PSA then uses them (its cell \code{psa_use}, 2; 1 for
-PExEasy's).
+PExEasy's). With \code{dsa}, Live DSA lists the runs of the one-way analysis and
+the macro PEX_RunDSA runs each again with the base case's random numbers, as
+PExEasy's analysis does, so that it gives PExEasy's results (D384, stage
+9a).
+
+With \code{twoway}, Live two-way runs \code{\link[=pex_twoway]{pex_twoway()}}'s grid again: two cells
+give the two parameters their values (each its input, which the grid
+replaces), and the best strategy and each strategy's net benefit against
+the comparator at each point are two-way data tables, or in a simulation
+the macro PEX_RunTwoway's runs with the base case's random numbers; a
+two-way PSA's samples are left to PExEasy's numbers, which follow. With
+\code{threshold}, Live threshold holds \code{\link[=pex_threshold]{pex_threshold()}}'s curve, a data table
+(in a simulation, the macro's runs), with where a straight line between two
+values crosses 0, and the macro PEX_RunThreshold finds the thresholds as
+pex_threshold() does, refining each change of sign as R's uniroot() does
+(its Brent's method, step for step); a cohort model's workbook then has
+the module PExEasyThreshold and is an .xlsm (D384, stages 9b and 9c).
 
 A result of \code{\link[=pex_access]{pex_access()}} gets a workbook of numbers: the overall and
 regional access, each area's assigned facility and travel time, the travel

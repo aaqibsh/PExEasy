@@ -16,27 +16,8 @@
 # results of each sample, with the summary, acceptability curve and EVPI as
 # formulas; nothing is re-run.
 .pex_xl_runs <- function(model, prep, wb, base, dsa = NULL, psa = NULL, fixed = FALSE,
-                         evsi = NULL) {
-  if (is.null(dsa) && is.null(psa)) return(invisible(NULL))
-  if (fixed) {
-    if (!is.null(psa)) {
-      res <- paste0(.pex_xl_sheet_name(base$res_sheet), "!$")
-      part <- .pex_xl_psa(model, prep, wb, base, psa,
-                          list(cost = paste0(res, "B$", base$res_rows),
-                               qaly = paste0(res, "C$", base$res_rows)), fixed = TRUE)
-      .pex_xl_evppi(model, prep, wb, psa, part)
-      .pex_xl_evsi(model, prep, wb, psa, part, evsi)
-      # Each sampled parameter's value in a run: its sample when psa_run
-      # picks one (the macro's PSA, stage 8c), else its input.
-      p <- model$parameters
-      psa_run <- paste0(.pex_xl_sheet_name(part$sheet), "!$B$5")
-      for (k in which(p$name %in% names(part$cols))) {
-        .pex_xl_put(base$par_sheet, base$rows[k], 4L, num = p$value[k],
-                    formula = paste0("IF(", psa_run, ">0,INDEX(", part$cols[[p$name[k]]], ",",
-                                     psa_run, "),C", base$rows[k], ")"))
-      }
-      return(invisible(c(part$runs, list(run_sheet = part$sheet))))
-    }
+                         evsi = NULL, twoway = NULL, threshold = NULL) {
+  if (is.null(dsa) && is.null(psa) && is.null(twoway) && is.null(threshold)) {
     return(invisible(NULL))
   }
   p <- model$parameters
@@ -48,12 +29,20 @@
   groups <- .pex_dirichlet_groups(model)
   group_of <- integer(P)
   for (g in seq_along(groups)) group_of[groups[[g]]$col] <- g
-  psa_part <- if (!is.null(psa)) .pex_xl_psa(model, prep, wb, base, psa, outputs)
+  psa_part <- if (!is.null(psa)) .pex_xl_psa(model, prep, wb, base, psa, outputs, fixed = fixed)
   if (!is.null(psa_part)) {
     .pex_xl_evppi(model, prep, wb, psa, psa_part)
     .pex_xl_evsi(model, prep, wb, psa, psa_part, evsi)
   }
-  dsa_part <- if (!is.null(dsa)) .pex_xl_dsa(model, prep, wb, base, dsa, outputs, group_of)
+  dsa_part <- if (!is.null(dsa)) {
+    .pex_xl_dsa(model, prep, wb, base, dsa, outputs, group_of, fixed = fixed)
+  }
+  tw_part <- if (!is.null(twoway)) {
+    .pex_xl_twoway(model, prep, wb, base, twoway, outputs, fixed = fixed)
+  }
+  thr_part <- if (!is.null(threshold)) {
+    .pex_xl_threshold(model, prep, wb, base, threshold, outputs, fixed = fixed)
+  }
   # Each parameter's value in a run: the PSA's sample, else the DSA's value
   # (or, for another member of the run's Dirichlet group, its share of what
   # the run's parameter leaves), else the input.
@@ -77,8 +66,21 @@
     run_input <- paste0("INDEX(", .pex_xl_sheet_name(sh$name), "!$C$", min(rows), ":$C$", max(rows),
                         ",", run_row, ")")
   }
+  # A parameter of the two-way or threshold analysis falls back on its cell
+  # there (stages 9b and 9c): its input, which their tables replace (a direct
+  # reference, which LibreOffice's tables follow).
+  fallback <- input
+  if (!is.null(tw_part)) fallback[c(tw_part$jx, tw_part$jy)] <- c(tw_part$xref, tw_part$yref)
+  if (!is.null(thr_part)) {
+    j <- thr_part$j
+    # The same parameter in both: the threshold's cell takes the two-way's.
+    if (!is.null(tw_part) && j %in% c(tw_part$jx, tw_part$jy)) {
+      .pex_xl_put(wb$sheets[[thr_part$sheet]], 5L, 2L, num = p$value[j], formula = fallback[j])
+    }
+    fallback[j] <- thr_part$xref
+  }
   for (k in seq_len(P)) {
-    f <- input[k]
+    f <- fallback[k]
     if (!is.null(dsa_part)) {
       in_dsa <- k %in% dsa_part$rows
       g <- group_of[k]
@@ -88,10 +90,10 @@
         shared <- paste0(input[k], "*(MAX(", total, "-", run_value, ",0)/(", total, "-",
                          run_input, "))")
         f <- paste0("IF(", dsa_run, ">0,IF(", run_row, "=", k, ",", run_value, ",IF(", run_group,
-                    "=", g, ",", shared, ",", input[k], ")),", input[k], ")")
+                    "=", g, ",", shared, ",", fallback[k], ")),", fallback[k], ")")
       } else if (in_dsa) {
-        f <- paste0("IF(", dsa_run, ">0,IF(", run_row, "=", k, ",", run_value, ",", input[k],
-                    "),", input[k], ")")
+        f <- paste0("IF(", dsa_run, ">0,IF(", run_row, "=", k, ",", run_value, ",", fallback[k],
+                    "),", fallback[k], ")")
       }
     }
     if (!is.null(psa_part) && p$name[k] %in% names(psa_part$cols)) {
@@ -102,7 +104,10 @@
       .pex_xl_put(sh, rows[k], 4L, num = p$value[k], formula = f)
     }
   }
-  invisible(NULL)
+  # Where a simulation's macro (stages 8c and 9a) finds its PSA's samples
+  # and its DSA's runs and puts their results.
+  invisible(list(psa = if (!is.null(psa_part)) c(psa_part$runs, list(run_sheet = psa_part$sheet)),
+                 dsa = dsa_part, twoway = tw_part, threshold = thr_part))
 }
 
 # The one-way analysis's runs and their data table (Live DSA): each run's
@@ -111,7 +116,7 @@
 # cell dsa_run and the names that the parameters' values use; each strategy's
 # costs and QALYs at each run (the data table, PExEasy's results until it is
 # recalculated) and the net benefit of each strategy against the comparator.
-.pex_xl_dsa <- function(model, prep, wb, base, dsa, outputs, group_of) {
+.pex_xl_dsa <- function(model, prep, wb, base, dsa, outputs, group_of, fixed = FALSE) {
   runs <- dsa$runs
   key <- paste(runs$parameter, runs$bound, sep = "\r")
   first <- !duplicated(key)
@@ -129,12 +134,17 @@
   qaly <- matrix(cell("qaly"), R, K)
   sh <- .pex_xl_new(wb, "Live DSA", paste(
     "Live: the one-way sensitivity analysis, each parameter at its low and high value, re-run",
-    "by a data table."))
+    if (fixed) "by the macro PEX_RunDSA." else "by a data table."))
   .pex_xl_heading(sh, "Live DSA", c(
     paste("Each run sets one parameter to its low or high value from PExEasy's one-way",
           "analysis; set dsa_run (below) to a run's number to see the model at that run."),
-    paste("The data table runs the model for every run: in Excel, press F9 to recalculate it",
-          "after a change; until then it shows PExEasy's results.")))
+    if (fixed) {
+      paste("The macro PEX_RunDSA runs the simulation for every run, each with the base case's",
+            "random numbers as PExEasy's analysis does; until then the runs hold PExEasy's results.")
+    } else {
+      paste("The data table runs the model for every run: in Excel, press F9 to recalculate it",
+            "after a change; until then it shows PExEasy's results.")
+    }))
   bold <- .pex_xl_style[["bold"]]
   .pex_xl_put(sh, 5L, 1L, txt = "Run (0 for the base case)", style = bold)
   .pex_xl_put(sh, 5L, 2L, num = 0, style = .pex_xl_style[["input"]])
@@ -196,11 +206,14 @@
                 formula = paste0("(", qs, rr, "-", qc, rr, ")*pex_threshold-(", cs, rr, "-", cc, rr,
                                  ")"))
   }
-  sh$tables <- lapply(seq_len(K), function(s) {
-    list(row = zrow, col = in_cols[s] + 1L, r1 = "B5",
-         ref = paste0(L(in_cols[s] + 1L), zrow, ":", L(in_cols[s] + 2L), max(rows)))
-  })
-  list(rows = unique(k_row), sheet = sh$name, first = min(rows), last = max(rows))
+  if (!fixed) {
+    sh$tables <- lapply(seq_len(K), function(s) {
+      list(row = zrow, col = in_cols[s] + 1L, r1 = "B5",
+           ref = paste0(L(in_cols[s] + 1L), zrow, ":", L(in_cols[s] + 2L), max(rows)))
+    })
+  }
+  list(rows = unique(k_row), sheet = sh$name, first = min(rows), last = max(rows), zrow = zrow,
+       col = in_cols[1L] + 1L, n = R)
 }
 
 # PExEasy's PSA samples (Live PSA samples) and their data table (Live PSA):
