@@ -113,7 +113,11 @@
 #' every run; a Dirichlet group's other members are rescaled as PExEasy
 #' rescales them. Live PSA also gives each strategy's mean net benefit and
 #' probability of being the most cost-effective, the acceptability curve and
-#' the EVPI from 0 to twice the threshold. The workbook calculates
+#' the EVPI from 0 to twice the threshold, and Live EVPPI the EVPPI at the
+#' threshold of every parameter that varies in the PSA and of each parameter
+#' group, by the two of [pex_evppi()]'s methods that formulas compute:
+#' binning (single parameters) and a linear regression (D384, stage 8; the
+#' default smooth regression gives other numbers). The workbook calculates
 #' automatically except its data tables, which Excel recalculates when F9 is
 #' pressed; until then they hold PExEasy's own results.
 #'

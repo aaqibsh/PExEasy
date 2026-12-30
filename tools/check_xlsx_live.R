@@ -609,7 +609,7 @@ sim_changes <- list(ssd_sim_changed = list(base = "ssd_sim", parameter = "HR_int
 # Models written with their DSA (none for a simulation, whose Live PSA holds
 # each sample's results) and a PSA of `n` samples: name_runs.
 runs <- list(hiv = 30L, tkr = 12L, cancer_psm = 15L, migraine_tree = 40L, hiv_rates_floor = 10L,
-             sick_sicker_time = 5L, ssd_sim = 6L)
+             sick_sicker_time = 5L, ssd_sim = 6L, sick_sicker = 100L, screening_tree = 100L)
 
 # A copy of a workbook with the value of a cell of a sheet of values changed.
 set_value <- function(file, sheet, ref, value) {
@@ -728,7 +728,17 @@ check <- function(ex) {
   b <- read_cells(lo_file)
   b <- b[match(paste(a$sheet, a$ref), paste(b$sheet, b$ref)), ]
   num <- !is.na(a$num)
-  bad_num <- num & (is.na(b$num) | abs(a$num - b$num) > tol_abs + tol_rel * abs(a$num))
+  # The EVPPI's gaps and results are differences of net benefits, rounded as
+  # the net benefits are: on Live EVPPI each cell is compared at the scale of
+  # its column's largest value.
+  scale <- abs(a$num)
+  voi <- num & a$sheet %in% "Live EVPPI"
+  if (any(voi)) {
+    column <- paste(a$sheet, sub("[0-9]+$", "", a$ref))
+    top <- tapply(abs(a$num[voi]), column[voi], max)
+    scale[voi] <- top[column[voi]]
+  }
+  bad_num <- num & (is.na(b$num) | abs(a$num - b$num) > tol_abs + tol_rel * scale)
   bad_txt <- !num & !is.na(a$txt) & (is.na(b$txt) | a$txt != b$txt)
   worst <- max(c(0, abs(a$num - b$num)[num] / pmax(abs(a$num[num]), 1e-300)), na.rm = TRUE)
   # Each strategy's totals on Live results against pex_run().

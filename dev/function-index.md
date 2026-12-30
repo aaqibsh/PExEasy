@@ -1266,20 +1266,20 @@
 - `.pex_svg_png()` [L497–596] / `.pex_svg_path()` [L601–633]: A diagram's SVG (rect, circle, line, path of M/L/Q/C/Z, text; class styles) drawn with base graphics into a PNG
 
 **`R/pex_xlsx_f.R`** — Excel workbooks of a model and its results, base R only (D227)
-- `pex_write_xlsx()` [L182–256] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
-- `pex_write_results_json()` [L487–510] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
-- `.pex_results_json()` [L514–535]: the text of the JSON of the results, with the tables' descriptions
-- `.pex_xlsx_workbook()` [L262–289]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
-- `.pex_xlsx_sheets()` [L294–460]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
-- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L539–576]: the types' labels, each type's template sections and the template's sheets (D322)
-- `.pex_xlsx_settings()` [L580–594]: settings and analysis settings, a number where one, else text
-- `.pex_xlsx_fits()` [L597]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
-- `.pex_xlsx_columns()` [L601–611]: column letters (A ... XFD)
-- `.pex_xlsx_text()` [L615–625]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
-- `.pex_xlsx_cells()` [L631–666]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
-- `.pex_xlsx_sheet()` [L671–702]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
-- `.pex_xlsx()` [L709–793]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
-- `.pex_access_xlsx()` [L797–814]: The workbook of an access to care result (pex_access()), as raw bytes: its tables as numbers (D384, stage 4f)
+- `pex_write_xlsx()` [L186–260] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
+- `pex_write_results_json()` [L491–514] *(exported)*: the workbook's tables as one JSON file for other software (item 235)
+- `.pex_results_json()` [L518–539]: the text of the JSON of the results, with the tables' descriptions
+- `.pex_xlsx_workbook()` [L266–293]: the workbook's bytes from the model, its results (or NULL and a `note`) and analyses (the app's download)
+- `.pex_xlsx_sheets()` [L298–464]: the sheets: About (what each holds, what was left out for its size), Settings, each section with rows, Results, Compared, Incremental, Costs by category, By state, Trace, Cycles, Paths, Patients, Checks, DSA, Scenario results, PSA samples
+- `.pex_type_labels` / `.pex_template_sections` / `.pex_xlsx_template_sheets()` [L543–580]: the types' labels, each type's template sections and the template's sheets (D322)
+- `.pex_xlsx_settings()` [L584–598]: settings and analysis settings, a number where one, else text
+- `.pex_xlsx_fits()` [L601]: whether a data frame fits a sheet (1,048,575 rows, 16,384 columns)
+- `.pex_xlsx_columns()` [L605–615]: column letters (A ... XFD)
+- `.pex_xlsx_text()` [L619–629]: text for a cell: UTF-8, cut at 32,767 characters with a warning, escaped
+- `.pex_xlsx_cells()` [L635–670]: one column's cells: numbers in 17 digits, booleans, inline text, Inf/NaN as text, NA none; list columns by row
+- `.pex_xlsx_sheet()` [L675–706]: a sheet's XML in raw pieces of 5,000 rows, bold frozen header, column widths
+- `.pex_xlsx()` [L713–797]: the package parts (content types, relationships, workbook, styles, sheets) zipped; sheet names checked
+- `.pex_access_xlsx()` [L801–818]: The workbook of an access to care result (pex_access()), as raw bytes: its tables as numbers (D384, stage 4f)
 
 **`R/pex_methods_f.R`** — Methods file in fixed sentences and equations (D84)
 - `pex_methods()` [L102–161] *(exported)*: The methods of a model and of the analyses given, as Markdown with LaTeX equations, a web page or a Word document (format from the file name or `format`, D212); the report's checks; nothing written freely, only the date line changes between runs
@@ -1642,9 +1642,9 @@
 - `.pex_xl_psm_trace()` [L1495–1607]: A partitioned survival model's trace (boundaries 0 to N, a row each): each curve as its formula gives it, held between 0 and 1
 
 **`R/pex_xlsx_live_runs_f.R`** — Live Excel workbooks (D384): the DSA and PSA re-run by Excel's data tables (Live DSA, Live PSA samples, Live PSA) and each parameter's value in a run on Live parameters
-- `.pex_xl_runs()` [L18–89]: The runs' sheets of a live workbook, when `dsa` (a one-way analysis) or `psa` (a PSA) is given, and each parameter's value in a run on Live parameters
-- `.pex_xl_dsa()` [L97–187]: The one-way analysis's runs and their data table (Live DSA): each run's parameter, bound and value (inputs: PExEasy's limits, which can be changed), the row of the parameter on Live parameters and ..
-- `.pex_xl_psa()` [L197–395]: PExEasy's PSA samples (Live PSA samples) and their data table (Live PSA): the cell psa_run
+- `.pex_xl_runs()` [L18–91]: The runs' sheets of a live workbook, when `dsa` (a one-way analysis) or `psa` (a PSA) is given, and each parameter's value in a run on Live parameters
+- `.pex_xl_dsa()` [L99–189]: The one-way analysis's runs and their data table (Live DSA): each run's parameter, bound and value (inputs: PExEasy's limits, which can be changed), the row of the parameter on Live parameters and ..
+- `.pex_xl_psa()` [L199–402]: PExEasy's PSA samples (Live PSA samples) and their data table (Live PSA): the cell psa_run
 
 **`R/pex_xlsx_live_budget_f.R`** — Live Excel workbooks (D384): the budget impact of `pex_budget_impact()` as formulas on Live budget, with its price changes, outcomes, states and scenarios of the budget table
 - `.pex_xl_budget()` [L16–423]: Live budget, for a model whose budget table pex_budget_impact() can use
@@ -1708,3 +1708,6 @@
 - `.pex_sim_prob_u()` [L253–266]: The random numbers of m values drawn from 1 to n with probabilities, drawn again from the state before the draw: a uniform for each value, or for Walker's method each value's place k + u, from R_un..
 - `.pex_vb_resource()` [L885–914]: A function of a resource: the name of a resource of its kind, then the macro's function of the resource's number (stage 7)
 - `.pex_vb_group()` [L923–936]: The functions of linked patients (item 252) as the macro's: of the other patients of the group still in the simulation, as PExEasy's .pex_group_value() reads them, their value kept with their items..
+
+**`R/pex_xlsx_live_voi_f.R`** — Not described yet
+- `.pex_xl_evppi()` [L20–264]: The sheet Live EVPPI of a live workbook with a PSA: the EVPPI per person at the threshold of every parameter that varies in the PSA, by binning and by a linear regression, and of each parameter gro..

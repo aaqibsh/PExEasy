@@ -20,9 +20,10 @@
   if (fixed) {
     if (!is.null(psa)) {
       res <- paste0(.pex_xl_sheet_name(base$res_sheet), "!$")
-      .pex_xl_psa(model, prep, wb, base, psa, list(cost = paste0(res, "B$", base$res_rows),
-                                                   qaly = paste0(res, "C$", base$res_rows)),
-                  fixed = TRUE)
+      part <- .pex_xl_psa(model, prep, wb, base, psa,
+                          list(cost = paste0(res, "B$", base$res_rows),
+                               qaly = paste0(res, "C$", base$res_rows)), fixed = TRUE)
+      .pex_xl_evppi(model, prep, wb, psa, part)
     }
     return(invisible(NULL))
   }
@@ -36,6 +37,7 @@
   group_of <- integer(P)
   for (g in seq_along(groups)) group_of[groups[[g]]$col] <- g
   psa_part <- if (!is.null(psa)) .pex_xl_psa(model, prep, wb, base, psa, outputs)
+  if (!is.null(psa_part)) .pex_xl_evppi(model, prep, wb, psa, psa_part)
   dsa_part <- if (!is.null(dsa)) .pex_xl_dsa(model, prep, wb, base, dsa, outputs, group_of)
   # Each parameter's value in a run: the PSA's sample, else the DSA's value
   # (or, for another member of the run's Dirichlet group, its share of what
@@ -200,16 +202,21 @@
   n <- nrow(samples)
   K <- length(prep$strategies)
   cols <- list()
-  if (!fixed) {
-    used <- intersect(p$name, colnames(samples))
-    used <- used[vapply(used, function(nm) any(samples[, nm] != p$value[p$name == nm]), TRUE)]
+  # The samples of the parameters that vary, which Live PSA re-runs and Live
+  # EVPPI reads (a simulation's PSA is not re-run: the EVPPI alone reads
+  # them).
+  used <- intersect(p$name, colnames(samples))
+  used <- used[vapply(used, function(nm) any(samples[, nm] != p$value[p$name == nm]), TRUE)]
+  shead <- 4L
+  srows <- shead + seq_len(n)
+  if (!fixed || length(used)) {
     ssh <- .pex_xl_new(wb, "Live PSA samples", paste(
-      "Live: PExEasy's PSA samples of the parameters that vary, which Live PSA re-runs."))
+      "Live: PExEasy's PSA samples of the parameters that vary, which",
+      if (fixed) "Live EVPPI reads." else "Live PSA re-runs."))
     .pex_xl_heading(ssh, "Live PSA samples", c(
       "The samples of PExEasy's PSA, one row each, for the parameters that vary in it.",
-      "Live PSA runs the model with each row; a parameter not listed keeps its input."))
-    shead <- 4L
-    srows <- shead + seq_len(n)
+      if (fixed) "Live EVPPI reads them with each sample's results on Live PSA." else
+        "Live PSA runs the model with each row; a parameter not listed keeps its input."))
     .pex_xl_put(ssh, shead, seq_len(length(used) + 1L), txt = c("Sample", used),
                 style = .pex_xl_style[["header"]])
     .pex_xl_put(ssh, srows, 1L, num = seq_len(n))
@@ -391,5 +398,5 @@
   at <- which(mult == 1)
   .pex_xl_put(sh, er, c0 + 3L, num = evpi[at], style = .pex_xl_style[["result_money"]],
               formula = paste0("$", L(c0 + 2L * K + 2L), "$", grows[at]))
-  list(cols = cols, sheet = sh$name)
+  list(cols = cols, sheet = sh$name, rows = rows, nb_cols = nb_cols, srows = srows)
 }
