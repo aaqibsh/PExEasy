@@ -828,7 +828,11 @@ pex_severity_weights <- function(agency = c("nice", "netherlands", "norway")) {
 #' cut-offs. The weight multiplies the QALYs each strategy gains (or loses)
 #' against current care: the weighted ICER is its incremental cost over its
 #' weighted incremental QALYs, and the weighted INMB uses the weighted QALYs.
-#' The weight comes from the base case only.
+#' The weight comes from the base case only. Since December 2026 NICE asks for
+#' every utility of the shortfall, the general population's included, from the
+#' UK's EQ-5D-5L value set of 2026 (manual, section 6.2.17): the general
+#' population's from `pex_general_qalys(utility = "uk_5l")`, and the model's
+#' from [pex_eq5d()]'s `"uk_5l"`.
 #'
 #' `pex_general_qalys()` follows men and women from `age` with the country's
 #' life table of 2023 ([pex_life_table()]; the probability of death at 100

@@ -93,7 +93,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 
 | # | Task | Details | Who | When | Status |
 |---|---|---|---|---|---|
-| T8 | The reference cases and NICE's severity values against the current documents |  | Claude | Before the testing pass | To do |
+| T8 | The reference cases and NICE's severity values against the current documents | Checked on 31 December 2026 (D395): 16 of 20 bodies hold; TLV's and C2H's documents of 2026 cited (C2H's scenarios 0% and 4%); NICE's weights hold. CDA-AMC, HIQA, HITAP and HIRA agree with indirect sources only, their sites refusing automated reading: check by hand at the testing pass. | Claude | Before the testing pass | Done |
 | T9 | The price index snapshot rebuilt | The inflation and currency data. Rebuilt on 31 December 2026: unchanged, as the World Bank's data of 16 December 2026 were already in it. | Claude | Before the testing pass | Done |
 | T10 | The workbook and the Word files opened in LibreOffice |  | Claude | Before release | To do |
 | T11 | One workbook opened in Excel and one report in Word | Claude has neither. The live workbook matters most, as the pages lead with it: a Markov example (change an input, then F9 on Live DSA and Live PSA) and a simulation's .xlsm (allow macros, run the macro); a file Excel offers to repair is Claude's to fix. | You | Before release | Waiting on you |
@@ -199,7 +199,7 @@ and 3; closed gaps are under Done.
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
 | L31 | The inflation and currency data are a snapshot | They age until rebuilt. | Data | T9 |
-| L37 | Ireland's and Poland's thresholds are unsettled | Ireland's 45,000 EUR predates the 2021 agreement, which names none; Poland's is a rule (three times GDP per capita) without its current value. | Data | Check before the testing pass, with T8 (D273; your choice, 31 December 2026) |
+| L37 | Ireland's and Poland's thresholds (settled) | Checked on 31 December 2026 (D395): Poland's is 270,624 PLN per QALY from Statistics Poland's notice of 29 October 2026, until the next one each autumn; Ireland's agreements of 2021 and 2026 name none, and the NCPE still reports at 20,000 and 45,000 EUR. | Data | Done: the values and notes updated (D395) |
 
 ### Code health
 

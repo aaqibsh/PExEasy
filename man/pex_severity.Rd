@@ -98,7 +98,11 @@ shortfall on a cut-off takes the higher weight. \code{weights} gives other
 cut-offs. The weight multiplies the QALYs each strategy gains (or loses)
 against current care: the weighted ICER is its incremental cost over its
 weighted incremental QALYs, and the weighted INMB uses the weighted QALYs.
-The weight comes from the base case only.
+The weight comes from the base case only. Since December 2026 NICE asks for
+every utility of the shortfall, the general population's included, from the
+UK's EQ-5D-5L value set of 2026 (manual, section 6.2.17): the general
+population's from \code{pex_general_qalys(utility = "uk_5l")}, and the model's
+from \code{\link[=pex_eq5d]{pex_eq5d()}}'s \code{"uk_5l"}.
 
 \code{pex_general_qalys()} follows men and women from \code{age} with the country's
 life table of 2023 (\code{\link[=pex_life_table]{pex_life_table()}}; the probability of death at 100
