@@ -88,9 +88,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   pages keep the count of 26 December until the testing pass. The owner's
   answer on L50 (31 December): twelve of the survey's missing features
   before the testing pass, rounds 11 to 20 (MASTER.md, "To build now"):
-  round 11, D19, parameters linked to cells of a workbook, done (D403).
-  Next: round 12 (M14, breakpoints); then the testing pass, on the owner's
-  call. The owner, 31 December: the Lab of
+  round 11, D19, parameters linked to cells of a workbook, done (D403);
+  round 12, M14, breakpoints in step-by-step simulations, done (D404).
+  Next: round 13 (M29, two edited copies merged); then the testing pass,
+  on the owner's call. The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every

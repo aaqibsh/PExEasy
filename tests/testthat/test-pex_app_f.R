@@ -3597,6 +3597,21 @@ test_that("the card Run step by step starts, steps, changes and keeps changes (i
   })
 })
 
+test_that("the card Run step by step stops at a breakpoint (M14)", {
+  skip_if_not_installed("shiny")
+  m <- pex_example("ssd_sim")
+  m$settings$patients <- 40L
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(step_clock = "model", step_patients = 30, step_start = 1)
+    session$setInputs(step_at = "death", step_when = "time < 5", step_break = 1)
+    expect_true(step_run()$breakpoint)
+    expect_identical(step_run()$state$last$event, "death")
+    session$setInputs(step_at = character(0), step_when = "", step_break = 2)
+    expect_true(step_run()$breakpoint)
+  })
+})
+
 test_that("the Networks page solves an influence diagram (item 144)", {
   skip_if_not_installed("shiny")
   shiny::testServer(.pex_server(pex_example("hiv")), {

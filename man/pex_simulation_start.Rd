@@ -17,7 +17,14 @@ pex_simulation_start(
   seed = NULL
 )
 
-pex_simulation_step(run, events = NULL, until = NULL, patient = NULL)
+pex_simulation_step(
+  run,
+  events = NULL,
+  until = NULL,
+  patient = NULL,
+  at = NULL,
+  when = NULL
+)
 
 pex_simulation_state(run, patient = NULL, n = 10)
 
@@ -50,6 +57,11 @@ the simulation's clock; the run also stops where a strategy ends.}
 \item{patient}{In \code{pex_simulation_step()}, with one patient at a time: stop
 before this patient starts. In \code{pex_simulation_state()}: the patient
 whose values to show (by default the patient of the last event).}
+
+\item{at}{Event names: stop after the next event of one of them.}
+
+\item{when}{A formula, as text: stop after the next event at which it is
+true for the patient whose event it was (see Details).}
 
 \item{n}{The number of next events to show.}
 
@@ -102,6 +114,16 @@ Patients and strategies run before the change are not run again: the
 change is kept in the run (the \code{changes} of \code{pex_simulation_state()}), to
 put in the model's \code{timed_changes} and run the model again.
 
+Breakpoints (survey M14): \code{at} stops the run after the next event of the
+names it gives, and \code{when} after the next event at which its formula, of
+the values of the patient whose event it was, is true, such as
+\code{"cost > 5000 & time < 2"}. The formula is a model formula (the
+simulation's items, outcomes, parameters and calculations, \code{time} and
+\code{patient}, and the functions of the formula reference), checked as one;
+a name the patient has no value for yet makes it false. Given together, the
+run stops at the first event of \code{at} at which \code{when} is true. With
+\code{\link[=pex_formula_parts]{pex_formula_parts()}}, a formula's parts can then be looked at.
+
 A saved run is a JSON file of plain values: the model, the changes made,
 the random numbers, each patient's values, the events waiting and the
 resources. Loading it translates the model again, as running it does, and
@@ -113,6 +135,7 @@ it.
 run <- pex_simulation_start(pex_example("ssd_sim"), patients = 50)
 pex_simulation_step(run, events = 20)
 pex_simulation_state(run)
+pex_simulation_step(run, at = "death", when = "time < 5")
 pex_simulation_change(run, "cost.sicker", "cost.sicker * 0.5")
 path <- tempfile(fileext = ".json")
 pex_simulation_save(run, path)
