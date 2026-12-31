@@ -544,6 +544,59 @@ larger than first thought: the builder's simulations take no curves yet).
   One changed test (below). T22: eight drafts, each checked against the
   notes; the book's file name checked in voi 1.0.3.
 
+### Round 4c: R's draws by rejection in the live workbook's macro (item 72, D396)
+
+- Specification: the macro makes R's draws whose uniforms depend on their
+  parameters (gamma, beta, Poisson, binomial, negative binomial,
+  rgamma_mse(), rbeta_mse(), draw_tte()'s gamma and beta, and sample.int()'s
+  R_unif_index()) exactly as R does, (a) past the recorded draws and (b)
+  where an input changes a recorded draw's parameters (a one-way, two-way,
+  threshold or scenario run, a PSA sample on Live PSA), as PExEasy's own
+  run with the base seed does; seeded draws (set.seed() in draw_tte() and
+  WARDEN's seeded draws) from the seed's stream; patients who share
+  resources each keep their stream, as the constrained engine does.
+- Design. The recording: each draw's part, from the engine's stage (1 the
+  patient's items, 2 the strategy's items, 3 its events, 0 the run), each
+  part drawn by R from its own stream (D103); R's L'Ecuyer-CMRG state before
+  each draw of the list above without a seed; each patient's stream after
+  its events also for constrained models. The workbook: column L "Part";
+  the states before draws in columns V to AB. The macro: VBA copies of R
+  4.3's rgamma.c, rbeta.c, rpois.c, rbinom.c and rnbinom.c, their uniforms,
+  normal values (inversion) and exponential values from the patient's
+  stream while it is in step with R's, else from the macro's own generator
+  (no more stops for a changed gamma or beta draw); each part starts at its
+  first recorded draw and ends at its last, so that a part's changed count
+  does not shift the next; a changed draw of the list loads R's state before
+  it (its seed's, if seeded) and skips the rest of its part's recorded
+  draws, the part going on with R's stream (the existing path past the
+  recorded draws, stage 9a); R's set.seed() (RNG_Init) for seeded draws on
+  the stream; on the shared clock, each patient's stream kept between its
+  events. rgamma()'s second recorded parameter becomes the scale (R's own
+  argument, exact), and rnbinom() with mu records mu (R's rnbinom_mu()).
+- Tests: R copies of the four algorithms against R (104 parameter sets, all
+  branches, 2000 draws each: 208,000 draws identical, and the stream's state
+  after each run identical); the macro's copies against R in LibreOffice by a
+  test macro driven from R (tools/check_xlsx_live.R); the recording's parts,
+  states and seeds (test-pex_xlsx_sim_f.R); LibreOffice one-way reruns with
+  the draws' parameters varied (cancer_sim, scotcvd_sim, exacerbations) and
+  a constrained model's (beds_sim), and the earlier cases again.
+- Result (31 December 2026): the R copies matched R on 208,000 draws (104
+  parameter sets, the stream's state after each run identical); the macro's
+  copies matched R in LibreOffice on 53 runs of 300 draws (worst 4.9e-15,
+  states identical). Found and fixed on the way: LibreOffice's ^ gives
+  infinity for the largest double (now made by doublings), VBA stops at a
+  division by an exponential that underflows to 0 and at log(0) (guarded
+  where C goes on), and R's shortcuts that take no uniform (a standard
+  deviation of 0) had to be followed on the stream, with R's state kept before
+  such a draw. One-way reruns against pex_run_dsa(): cancer_sim 3.7e-15,
+  beds_sim 8.5e-16, where main's macro differed by 1.9e-2; ssd_sim and
+  sick_sicker_microsim as before; scotcvd_sim's (main's macro stopped) and
+  the other simulation workbooks' checks running at the commit. Tests run
+  once: test-pex_xlsx_sim_f.R (107). Also added: seeded draws keep their seed
+  as a parameter (the macro makes R's set.seed()); the status line counts the
+  parts of patients' draws out of step with R's. Left: Poisson-gamma event
+  times stay replay-only (D396).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -562,6 +615,13 @@ pex_read_xlsx() and refuses what it cannot write", and tests/testthat/test-pex_x
 simulation's live workbook is an .xlsm with its random numbers and macro", expected the
 workbook's message for the unconstrained clinic and now expect PExEasy's refusal, which comes
 first.
+
+Streams for patients who share resources (31 December 2026, D396; the owner's choice changes
+the expected result): tests/testthat/test-pex_xlsx_sim_f.R, "the Random numbers sheet keeps
+where each patient's stream goes on (D384, stage 9a)", expected no streams for clinic_sim, whose
+patients share resources and kept the macro's own generator; it now expects beds_sim's patients
+on one clock to keep their streams (clinic_sim draws nothing in its events, so it had none to
+keep either way).
 
 Poland's threshold (31 December 2026, D395; the check of L37 changes the expected result):
 tests/testthat/test-pex_model_f.R, "pex_thresholds lists thresholds by country with sources

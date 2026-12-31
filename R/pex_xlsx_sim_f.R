@@ -65,6 +65,16 @@
       .u
     })))
   }
+  # R's state before a draw whose number of uniforms depends on its
+  # parameters, from which the macro draws it again as R does when an input
+  # changes them, and before any other draw that took no uniform (R's
+  # shortcuts, such as a standard deviation of 0), which other parameters can
+  # make take some (D396).
+  always <- fname %in% .pex_sim_before_funs
+  logged <- bquote(c(.(logged), local({
+    .nodraw <- identical(.before, get0(".Random.seed", envir = globalenv()))
+    list(.state = if (.(always) || .nodraw) .before, .nodraw = .nodraw)
+  })))
   body <- bquote({
     if (identical(.pex_sim_state$rec$mode, "replay")) {
       .(as.call(c(list(as.name("list")), values)))
@@ -111,9 +121,28 @@
     return(row$value)
   }
   rec$rows[[length(rec$rows) + 1L]] <- list(fname = fname, key = key, args = args,
-                                            value = value)
+                                            value = value, part = .pex_sim_part())
   if (isTRUE(rec$streams)) .pex_sim_stream_state(rec, key)
   value
+}
+
+# The functions of formulas whose draws take a number of uniforms that depends
+# on their parameters (R's rejection algorithms, and R_unif_index() in
+# sample()), whose state before each draw the recording keeps (D396).
+.pex_sim_before_funs <- c("rgamma", "rbeta", "rpois", "rbinom", "rnbinom", "sample",
+                          "sample.int", "rgamma_mse", "rbeta_mse", "draw_tte")
+.pex_sim_before_names <- c("rgamma", "rbeta", "rpois", "rbinom", "rnbinom", "sample.int",
+                           "rgamma_mse", "rbeta_mse", "draw_tte gamma", "draw_tte beta")
+
+# The part of a patient's draws a draw belongs to, each drawn by R from a
+# stream of its own (D103): 1 the patient's items, 2 the strategy's items, 3
+# its events (the start and the reactions); 0 the run's items.
+.pex_sim_part <- function() {
+  ctx <- dynGet(".warden_ctx", ifnotfound = NULL)
+  stage <- if (is.environment(ctx)) ctx$last$stage
+  if (!is.character(stage) || length(stage) != 1L) return(0L)
+  switch(stage, "Error in setup:common_pt_inputs" = 1L, "Error in setup:unique_pt_inputs" = 2L,
+         "Error in setup:initiate_evt" = , "Error in engine:event reaction" = 3L, 0L)
 }
 
 # Where each patient's random numbers go on past those recorded (stage 9a):
@@ -141,9 +170,9 @@
   rec$rows <- if (is.null(replay)) list() else replay
   rec$mode <- if (is.null(replay)) "record" else "replay"
   rec$next_row <- 1L
-  # Each patient's stream past its draws (not for patients who share
-  # resources, whose engine moves between their streams).
-  rec$streams <- is.null(replay) && !isTRUE(model$settings$constrained)
+  # Each patient's stream past its draws (patients who share resources too,
+  # whose engine keeps each one's stream between its events; D396).
+  rec$streams <- is.null(replay)
   rec$cont <- new.env(parent = emptyenv())
   .pex_sim_state$rec <- rec
   on.exit(rm("rec", envir = .pex_sim_state))
@@ -190,8 +219,10 @@
     # with the rate times exp(shape * lower bound).
     rcond_gompertz = list(a$shape, a$rate * exp(a$shape * a$lower_bound)),
     rlogis = list(a$location, a$scale), rbinom = list(a$size, a$prob), rpois = list(a$lambda),
-    rnbinom = list(a$size, if (is.null(a$mu)) a$prob else a$size / (a$size + a$mu)),
-    rgamma = list(a$shape, 1 / a$scale),
+    # With mu, R draws by rnbinom_mu(), whose mean the macro needs as given.
+    rnbinom = c(list(a$size, if (is.null(a$mu)) a$prob else a$size / (a$size + a$mu)),
+                if (!is.null(a$mu)) list(a$mu)),
+    rgamma = list(a$shape, a$scale),
     # WARDEN's beta and gamma draws from a mean and standard error.
     rbeta_mse = , rgamma_mse = list(a$mean_v, a$se),
     rbeta = list(a$shape1, a$shape2), sample.int = list(a$n, a$size, as.numeric(a$replace)),
@@ -206,6 +237,13 @@
       poisgamma = list(a$coef1, a$coef2, a$obs_time %||% 1),
       beta = list(a$coef1, a$coef2)))
   name <- if (fname == "draw_tte") paste("draw_tte", a$dist) else fname
+  # A seeded draw's seed as its third parameter (none of them has a third),
+  # so that the macro draws again from the seed's stream when it changes
+  # (D396); the seed of event times of a Poisson-gamma process is their
+  # standard value.
+  if (!is.null(a$seed) && name != "draw_tte poisgamma" && length(out) <= 2L) {
+    out <- c(out, rep(list(NA_real_), 2L - length(out)), list(a$seed))
+  }
   list(name = name, kind = if (name %in% names(.pex_sim_kinds)) .pex_sim_kinds[[name]], p = out)
 }
 
@@ -230,7 +268,8 @@
     rpois = (stats::ppois(x - 1, p1) + stats::ppois(x, p1)) / 2,
     rnbinom = (stats::pnbinom(x - 1, p1, p2) + stats::pnbinom(x, p1, p2)) / 2,
     poisgamma = rep(NA_real_, length(x)),
-    rgamma = , gamma = stats::pgamma(x, p1, p2),
+    rgamma = stats::pgamma(x, p1, scale = p2),
+    gamma = stats::pgamma(x, p1, p2),
     rbeta_mse = {
       shape1 <- ((1 - p1) / p2^2 - 1 / p1) * p1^2
       ifelse(p2 == 0, 0.5, stats::pbeta(x, shape1, shape1 * (1 / p1 - 1)))
@@ -313,6 +352,9 @@
   patient <- draw <- count <- rep(NA_integer_, n_rows)
   strategy <- fn <- kind <- rep(NA_character_, n_rows)
   p1 <- p2 <- p3 <- value <- standard <- rep(NA_real_, n_rows)
+  part <- rep(0L, n_rows)
+  before_row <- integer(0)
+  before_state <- list()
   r <- 0L
   group <- ""
   k <- 0L
@@ -341,7 +383,8 @@
         x <- match(d$value, a$x)
       }
       d$fname <- "sample.int"
-      a <- list(n = n, size = a$size %||% n, replace = isTRUE(a$replace), prob = a$prob, .u = a$.u)
+      a <- list(n = n, size = a$size %||% n, replace = isTRUE(a$replace), prob = a$prob, .u = a$.u,
+                .state = a$.state, .nodraw = a$.nodraw)
     }
     # With probabilities: the uniforms R drew, from which the macro draws as
     # R does (R's own algorithms, Walker's alias method included), with the
@@ -357,6 +400,8 @@
       a$.u
     } else if (pp$name == "sample.int") {
       .pex_sim_sample_u(p[[1L]][1L], m, isTRUE(p[[3L]][1L] == 1), x)
+    } else if (pp$name == "draw_tte poisgamma") {
+      rep(if (is.null(a$seed)) NA_real_ else as.numeric(a$seed)[1L], m)
     } else {
       .pex_sim_standard(pp$name, x, p)
     }
@@ -373,11 +418,30 @@
     standard[rows] <- std
     kind[rows] <- if (pp$name == "sample.int prob" &&
                       .pex_sim_walker(p[[1L]][1L], a$prob, a$replace)) "w" else pp$kind
+    part[rows] <- d$part %||% 0L
+    # R's state before the draw, without a seed (a seed's state the macro
+    # makes itself).
+    st <- a$.state
+    if ((pp$name %in% .pex_sim_before_names || isTRUE(a$.nodraw)) && is.null(a$seed) &&
+        length(st) == 7L && identical(st[1L], 10407L)) {
+      before_row <- c(before_row, r + 1L)
+      before_state[[length(before_state) + 1L]] <- .pex_sim_unsigned(st[-1L])
+    }
     r <- r + m
   }
-  data.frame(patient = patient, strategy = strategy, draw = draw, fn = fn, count = count,
-             p1 = p1, p2 = p2, p3 = p3, value = value, standard = standard, kind = kind,
-             stringsAsFactors = FALSE)
+  out <- data.frame(patient = patient, strategy = strategy, draw = draw, fn = fn, count = count,
+                    p1 = p1, p2 = p2, p3 = p3, value = value, standard = standard, kind = kind,
+                    part = part, stringsAsFactors = FALSE)
+  attr(out, "before") <- list(row = before_row, state = before_state)
+  out
+}
+
+# R's L'Ecuyer-CMRG state as unsigned whole numbers, as the macro steps them.
+.pex_sim_unsigned <- function(v) {
+  v <- as.numeric(v)
+  v[is.na(v)] <- 2^31
+  v[v < 0] <- v[v < 0] + 2^32
+  v
 }
 
 # The macro's code made from the model's formulas --------------------------------------
@@ -1072,9 +1136,11 @@
     if (any(vapply(p[-1L], \(x) x$shape == "v", TRUE))) {
       stop("rcond_gompertz() with several shapes, rates or lower bounds has no macro translation yet")
     }
-    pre <- c(seed$pre, unlist(lapply(p, `[[`, "pre"), use.names = FALSE),
-             sprintf("%s = PexDraw(\"rcond_gompertz\", \"h\", %s, %s, (%s * PexExp(%s * %s)), 0.0)",
-                     t, p$n$val, p$shape$val, p$rate$val, p$shape$val, p$lower_bound$val))
+    pre <- c(seed$pre, if (!is.null(seed)) paste0("PexSeed ", seed$val),
+             unlist(lapply(p, `[[`, "pre"), use.names = FALSE),
+             sprintf("%s = PexDraw(\"rcond_gompertz\", \"h\", %s, %s, (%s * PexExp(%s * %s)), %s)",
+                     t, p$n$val, p$shape$val, p$rate$val, p$shape$val, p$lower_bound$val,
+                     if (is.null(seed)) "0.0" else seed$val))
     return(list(pre = pre, val = t, shape = if (identical(m$n, 1)) "s" else "v"))
   }
   if (f == "draw_tte") {
@@ -1093,8 +1159,9 @@
       seed <- if (!is.null(m$seed)) sub(m$seed)
       p <- lapply(list(m$coef1, m$coef2, m$obs_time %||% 1), sub)
       pre <- c(seed$pre, unlist(lapply(p, `[[`, "pre"), use.names = FALSE),
-               sprintf("%s = PexDrawTimes(\"draw_tte poisgamma\", %s, %s, %s)", t, p[[1L]]$val,
-                       p[[2L]]$val, p[[3L]]$val))
+               sprintf("%s = PexDrawTimes(\"draw_tte poisgamma\", %s, %s, %s, %s)", t,
+                       p[[1L]]$val, p[[2L]]$val, p[[3L]]$val,
+                       if (is.null(seed)) "Null" else seed$val))
       return(list(pre = pre, val = t, shape = "v"))
     }
     kinds <- c(exp = "h", weibull = "h", weibullPH = "h", llogis = "h", gompertz = "h",
@@ -1117,9 +1184,11 @@
       lnorm = c(sprintf("(%s - PexLog(%s))", c1$val, bt$val), sprintf("PexExp(%s)", c2$val)),
       norm = c(sprintf("(%s - %s)", c1$val, bt$val), c2$val),
       beta = c(c1$val, c2$val))
-    pre <- c(if (length(seed$pre)) seed$pre, c1$pre, c2$pre, bt$pre, n$pre,
-             sprintf("%s = PexDraw(\"draw_tte %s\", \"%s\", %s, %s, %s, 0.0)", t, dist,
-                     kinds[[dist]], n$val, pars[1L], pars[2L]))
+    pre <- c(if (length(seed$pre)) seed$pre, if (!is.null(seed)) paste0("PexSeed ", seed$val),
+             c1$pre, c2$pre, bt$pre, n$pre,
+             sprintf("%s = PexDraw(\"draw_tte %s\", \"%s\", %s, %s, %s, %s)", t, dist,
+                     kinds[[dist]], n$val, pars[1L], pars[2L],
+                     if (is.null(seed)) "0.0" else seed$val))
     return(list(pre = pre, val = t, shape = if (identical(m$n_chosen, 1)) "s" else "v"))
   }
   spec <- .pex_vb_draw_specs[[f]]
@@ -1133,23 +1202,28 @@
     } else {
       mu <- sub(m$mu)
       p <- list(size, list(pre = mu$pre, val = paste0("PexDiv(", size$val, ", (", size$val, " + ",
-                                                       mu$val, "))")))
+                                                       mu$val, "))")),
+                list(pre = NULL, val = mu$val))
     }
   } else if (f == "rgamma") {
     shape <- sub(m$shape)
+    # R's scale, as R's rgamma() computes it from the rate.
     if (is.null(as.list(match.call(spec[[1L]], e))$scale)) {
       rate <- sub(m$rate)
-      p <- list(shape, list(pre = rate$pre, val = paste0("PexDiv(1.0, PexDiv(1.0, ", rate$val,
-                                                         "))")))
+      p <- list(shape, list(pre = rate$pre, val = paste0("PexDiv(1.0, ", rate$val, ")")))
     } else {
-      sc <- sub(m$scale)
-      p <- list(shape, list(pre = sc$pre, val = paste0("PexDiv(1.0, ", sc$val, ")")))
+      p <- list(shape, sub(m$scale))
     }
   } else {
     p <- lapply(spec[[2L]], \(a) sub(m[[a]]))
   }
   vals <- c(vapply(p, `[[`, "", "val"), rep("0.0", 3L - length(p)))
-  pre <- c(n$pre, unlist(lapply(p, `[[`, "pre"), use.names = FALSE),
+  # WARDEN's seeded draws set the seed first (R's set.seed()); the seed is
+  # their third parameter.
+  seed <- if (!is.null(m$seed)) sub(m$seed)
+  if (!is.null(seed)) vals[3L] <- seed$val
+  pre <- c(seed$pre, if (!is.null(seed)) paste0("PexSeed ", seed$val), n$pre,
+           unlist(lapply(p, `[[`, "pre"), use.names = FALSE),
            sprintf("%s = PexDraw(\"%s\", \"%s\", %s, %s, %s, %s)", t, f, .pex_sim_kinds[[f]], n$val,
                    vals[1L], vals[2L], vals[3L]))
   list(pre = pre, val = t, shape = if (identical(m$n, 1)) "s" else "v")
@@ -1431,6 +1505,7 @@
            if (identical(model$settings$accumulate, "backward")) "True" else "False"),
     paste0("Private Const PEX_N_DRAWS As Long = ", layout$n_draws),
     paste0("Private Const PEX_N_CONT As Long = ", layout$n_streams %||% 0L),
+    paste0("Private Const PEX_N_BEFORE As Long = ", layout$n_before %||% 0L),
     paste0("Private Const PEX_DRAW_SHEET As String = ", .pex_vb_str(layout$draw_sheet)),
     paste0("Private Const PEX_DRAW_ROW As Long = ", layout$draw_row),
     paste0("Private Const PEX_SIM_SHEET As String = ", .pex_vb_str(layout$sim_sheet)),
@@ -1688,7 +1763,7 @@
   sh <- .pex_xl_new(wb, "Random numbers", paste(
     "Live: every random number of PExEasy's run, in the order drawn, which the macro",
     "PEX_RunSimulation replays."))
-  sh$widths <- c(9, 16, 7, 18, 8, 14, 14, 12, 18, 18, 7)
+  sh$widths <- c(9, 16, 7, 18, 8, 14, 14, 12, 18, 18, 7, 6)
   r <- .pex_xl_heading(sh, "Random numbers", c(
     paste("Every random number PExEasy's run drew, in order: the run's items first (no",
           "patient), then each patient's items (no strategy), then each strategy's draws."),
@@ -1696,11 +1771,16 @@
           "when an input changes them, it uses the standard value, the value's place in its",
           "distribution:"),
     paste("u a uniform (for counts the middle of the value's step), z a standard normal value,",
-          "h a cumulative hazard, l a standard logistic value, g the distribution function.")))
+          "h a cumulative hazard, l a standard logistic value, g the distribution function."),
+    paste("Part: the stream of R's generator the draw came from (1 the patient's items, 2 the",
+          "strategy's items, 3 its events, 0 the run's items). A draw that R makes by rejection",
+          "(gamma, beta, Poisson, binomial, sample()) whose parameters change is made again as",
+          "R makes it, from R's state before it (columns V to AB), and its part goes on with",
+          "R's stream.")))
   head_row <- r + 1L
-  .pex_xl_put(sh, head_row, 1:11, style = st[["header"]], txt = c(
+  .pex_xl_put(sh, head_row, 1:12, style = st[["header"]], txt = c(
     "Patient", "Strategy", "Draw", "Function", "Values", "Parameter 1", "Parameter 2",
-    "Parameter 3", "Value", "Standard value", "Kind"))
+    "Parameter 3", "Value", "Standard value", "Kind", "Part"))
   draw_row <- head_row + 1L
   if (n_draws > 0L) {
     rows <- draw_row + seq_len(n_draws) - 1L
@@ -1713,6 +1793,7 @@
     .pex_xl_put(sh, rows, 9L, num = draws$value)
     .pex_xl_put(sh, rows, 10L, num = draws$standard)
     .pex_xl_put(sh, rows, 11L, txt = draws$kind)
+    .pex_xl_put(sh, rows, 12L, num = draws$part)
   }
   # Each patient's stream past its recorded draws (stage 9a): the generator's
   # six numbers, as unsigned whole numbers.
@@ -1728,14 +1809,26 @@
     srows <- draw_row + seq_len(n_streams) - 1L
     .pex_xl_put(sh, srows, 13L, num = as.numeric(vapply(keys, `[`, "", 1L)))
     .pex_xl_put(sh, srows, 14L, txt = vapply(keys, \(k) paste(k[-1L], collapse = " "), ""))
-    state <- do.call(rbind, lapply(streams, function(v) {
-      v <- as.numeric(v)
-      v[is.na(v)] <- 2^31
-      v[v < 0] <- v[v < 0] + 2^32
-      v
-    }))
+    state <- do.call(rbind, lapply(streams, .pex_sim_unsigned))
     for (j in 1:6) .pex_xl_put(sh, srows, 14L + j, num = state[, j])
-    sh$widths <- c(sh$widths, 3, 9, 16, rep(12, 6))
+  }
+  # R's state before each draw by rejection (D396): the draw's row among
+  # those above, and the generator's six numbers.
+  before <- attr(draws, "before")
+  n_before <- length(before$row)
+  if (n_before > 0L) {
+    .pex_xl_put(sh, head_row - 1L, 22L, style = st[["bold"]], txt = paste(
+      "R's state before each draw that R makes by rejection, from which the macro draws it",
+      "again when an input changes its parameters"))
+    .pex_xl_put(sh, head_row, 22:28, style = st[["header"]],
+                txt = c("Draw row", paste("State", 1:6)))
+    brows <- draw_row + seq_len(n_before) - 1L
+    .pex_xl_put(sh, brows, 22L, num = before$row)
+    bstate <- do.call(rbind, before$state)
+    for (j in 1:6) .pex_xl_put(sh, brows, 22L + j, num = bstate[, j])
+  }
+  if (n_streams > 0L || n_before > 0L) {
+    sh$widths <- c(sh$widths, 9, 16, rep(12, 6), 3, 9, rep(12, 6))
   }
   # The patient data, a row for each patient in order and a column for each
   # variable, which patient_value() reads.
@@ -1782,9 +1875,11 @@
     paste("Run the macro PEX_RunSimulation to simulate the patients again with the inputs of",
           "this workbook: in Excel, View > Macros (Alt+F8); in LibreOffice, Tools > Macros >",
           "Run Macro, VBAProject > PExEasySim."),
-    paste("With the inputs as written it gives PExEasy's results; with others it gives the",
-          "results R would give for draws by inversion (most draws) while the patients' events",
-          "keep their order."),
+    paste("With the inputs as written it gives PExEasy's results; with others it makes every",
+          "draw as R does, from each patient's streams of R's random numbers (R's own algorithms",
+          "for draws by rejection), as PExEasy's run with the same seed does. The status line",
+          "counts any value made again from its standard value or from the macro's own",
+          "generator, which marks a run that differs from PExEasy's by chance."),
     paste("Results agree to the last digits of the arithmetic, which can differ between",
           "spreadsheets and computers: a formula that jumps at a value a patient's time reaches",
           "exactly (a spline's knot met by a step of adj_val(), a test such as time < 5) can,",
@@ -1862,7 +1957,8 @@
     calc_cells = lapply(stats::setNames(model$calculations$name, model$calculations$name),
                         \(nm) cell(base$calc_sheet$name, base$calc_rows[[nm]], 3L)),
     rate_c = name_cell("pex_disc_costs"), rate_e = name_cell("pex_disc_effects"),
-    n_draws = n_draws, n_streams = n_streams, draw_sheet = sh$name, draw_row = draw_row,
+    n_draws = n_draws, n_streams = n_streams, n_before = n_before, draw_sheet = sh$name,
+    draw_row = draw_row,
     sim_sheet = sim$name,
     status_row = status_row, mean_row = mean_row, patient_row = patient_row,
     patient_data = pd_layout)
