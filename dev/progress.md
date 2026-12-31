@@ -751,7 +751,35 @@ yearly number), so curves come first, then each person's covariates.
   the gamma and generalised gamma, the generalised F, splines (hazard, odds
   and normal scales), the poly-Weibull and mixture cure models, in R and
   the live workbook (its gamma and beta functions), their times found by
-  numerical search where no closed form exists. Plan to follow.
+  numerical search where no closed form exists.
+- 8d, result (31 December 2026, D400): qcurve() and hcurve() take the gamma,
+  generalised gamma, generalised F, poly-Weibull and splines (hazard, odds,
+  normal), with mixture and non-mixture cure fractions; times with no closed
+  form by bisection on log time. The macro: log Gamma, the gamma and beta
+  distribution functions (within about 4e-13 of R's), the spline basis, the
+  generalised gamma and F, the search and cure fractions. The builder: a
+  third and fourth parameter, a spline's gammas and knots, a share cured
+  and its kind, covariates on each family's location (none on the
+  poly-Weibull); Fill from the Fit page for every family and cure model.
+  Checks: survival at each new family's time is 1 - u to 2e-16; hcurve()
+  inverse to 1e-12; in the builder, a spline with no inner knots equals the
+  Weibull PH curve and a generalised gamma with Q = 1 the Weibull curve to
+  1e-10; each family from months gives the fit's survival in years to
+  1e-12. LibreOffice: a simulation per new family (gamma, generalised gamma
+  with Q of each sign, generalised F, poly-Weibull, three splines) and with
+  a mixture and a non-mixture cure fraction, each person's own curve by age
+  with a fading ratio and a gain, match PExEasy patient by patient (4.4e-15
+  to 1.8e-14); so does a builder model with a generalised gamma by age and
+  a characteristic gained and a cured spline by the age on arrival
+  (1.9e-14); on the macro's new code, the six curves of 8a (5.0e-15 or
+  better) and the builder's case of 8b and its one-way reruns pass again.
+  Tests run once: test-pex_des_curve_f.R (130), the builder's
+  curve blocks (158), the whole builder file (114 tests, the 4 failing as
+  on main), the help.
+- Found: R runs a script by reading it as it goes, so an edit of
+  tools/check_xlsx_live.R during a run gives a parse error after its
+  results (round 7's suite and 8d's first batch); the results stand, as
+  every case ran before it. The checker is not edited during a run.
 - Tests: each family's qcurve() against its quantile function (no effect),
   against numerical integration and uniroot() (effects that last and fade),
   hcurve() and qcurve() inverse to each other; the macro's against R's in
