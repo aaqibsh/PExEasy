@@ -5,7 +5,8 @@ and release, what waits until after the release, the known gaps of the code, wha
 cancelled, and what is done. Claude keeps it. Item numbers never change, so items can be
 picked by number; done and cancelled items keep theirs, as decisions and notes cite them.
 
-**Waiting on you:** the authors' names and the description (T18); your checks, trial and pilot (T11 to T14 and
+**Waiting on you:** one choice found while building round 9 (section 1: whether PExEasy may ship
+the NICE DSU's EQ-5D mapping table, L49); the authors' names and the description (T18); your checks, trial and pilot (T11 to T14 and
 T16); your call to start the testing pass, once the work in section 1 is done.
 
 **The release waits on:** the testing pass (T1 to T7), the checks by hand (T8 to T10), your
@@ -36,7 +37,8 @@ or more.
 
 ### Waiting on your choice
 
-Nothing waits on your choice. Your answers of 31 December 2026 to the choices found while
+One choice, found while building round 9 (L49, below). Your answers of 31 December 2026 to the
+choices found while
 building that day: L47 (b) ("1b"), each event's own random numbers and then simple queues in the
 builder (round 7: 7a done, D397; 7b done, D398); L42 (a) ("2a"), each person's covariates in the
 builder, now, before the testing pass (round 8: 8a to 8c done, D399); L48 (c) ("option C"), every
@@ -46,6 +48,7 @@ other curve the Fit page fits in the builder too (round 8d).
 |---|---|---|---|
 | L47 | The builder's queues and the order of random numbers | (a) Build the queues and accept the warnings. (b) Random numbers kept per kind of event for each person, then the queues. (c) Leave queues on the simulation pages. Claude's view: (b), if queues are wanted in the builder for 1.0. | Answered (b): 7a done (D397, `event_streams`); 7b done (D398, a place people wait for in step 4) |
 | L42 | Each person's covariates in the builder | (a) Build it now, before the testing pass (size L). (b) After the release. (c) Never in the builder. Claude's view: (b). | Answered (a): round 8, 8a to 8c done (D399) |
+| L49 | Whether PExEasy ships the NICE DSU's EQ-5D mapping table | The DSU states no licence for its mapping between the EQ-5D-3L and 5L (its page asks only for a citation, and its April 2026 files hold no terms); eq5dsuite (GPL, by authors close to EuroQol) and eq5d (MIT) ship its tables unchanged with that citation. (a) Ship the UK columns of its two tables, with the citations, as those packages do: works at once in R and on the website, but without the DSU's written permission. (b) Ship nothing: PExEasy reads the table each user downloads from the DSU (one free zip); no question of rights, but an extra step, and on the website an upload at each visit. (c) (b) now, and ask the DSU for permission (Claude drafts the email, you send it), shipping the table once it agrees. Claude's view: (c). | Waiting on you |
 | L48 | More fitted curves in the builder's simulations | The builder takes the exponential, Weibull (both forms), Gompertz, log-logistic and lognormal curves, exactly in R and in the live workbook (D399). (a) Stop here: five of the six standard curves of NICE DSU TSD 14. (b) Add the generalised gamma and the gamma, the sixth standard curve: R has their functions, and the live workbook's macro needs R's gamma distribution functions ported, one or two batches, as the rejection draws of round 4c. (c) Also splines, mixture cure models, the generalised F and the poly-Weibull, their times found by numerical search, two or three batches more than (b), with slower runs. Claude's view: (b). | Answered (c) ("option C", 31 December 2026): round 8d, before the testing pass |
 
 Taken as Claude advised, unless you say otherwise: item 86 closed with no change (a compiled
@@ -68,6 +71,7 @@ pass, on your call.
 | L34 | The rest of L34 | A simulation's PSA, DSA and scenarios with outcomes in their own units (D391). | S-M | Done (round 3) |
 | 72 | The live Excel model's open points | (1) A general population's table by sex for a cohort model's risk of death or utilities, taken with the cohort's share of men and mixed by the share of each sex still alive, in the engine and the workbook (option B; "2b is fine because we are both detailed strong and also ethics or right"). (2) Resources in a simulation that is not constrained refused in plain words, as the workbook does. (3) R's four rejection draws (gamma, beta, Poisson, binomial) ported to the macro, and streams for patients who share resources; kept as the sheets say: the two-way PSA's probabilities as PExEasy's numbers, a simulation's threshold to 1e-6 and the refusal of circular calculations. | M | Done: (1) and (2) in round 4 (D393, D392); (3) in round 4c (D396): R's draws by rejection in the macro, from R's state before each changed draw, seeded draws from their seed's stream, shared patients' own streams; Poisson-gamma event times stay replay-only |
 | L39 | The UK's EQ-5D-5L value set of 2026 in `pex_eq5d()` | If its licence and form allow (NICE adopted it in August 2026, and the utility norms use it); the 5L to 3L mapping and other countries' sets after the release, as users ask. No national unit costs shipped (L46). | S | Done (round 5, D394): `"uk_5l"`, Rowen et al. (2026), all 3125 states as EuroQol's table; EuroQol: "free to use by anyone" |
+| L39 | The EQ-5D-3L to 5L mapping | NICE's interim methods statement of 27 August 2026 asks for EQ-5D-3L answers mapped to the UK 5L value set (the NICE DSU's mapping, Hernández Alava et al. 2023, its April 2026 release with the value set of Rowen et al. 2026). Your choice, 31 December 2026 ("Build"): before the testing pass, if its licence allows. | S-M | In progress (round 9). The licence: the DSU states none (its page asks only for a citation, and its April 2026 files hold no terms); the R packages eq5dsuite (GPL) and eq5d (MIT) ship its tables, unchanged, with that citation. Claude builds the mapping to read the DSU's own table, which users download; whether PExEasy may ship the table too is your choice (see "Waiting on your choice") |
 | T8, T9, L37 | The data checks | Before the testing pass, as they change data the tests then check. | S | Done (round 6, D395): the reference cases and thresholds checked (T8, L37), the price data rebuilt, unchanged (T9) |
 | T30, T22 | The survey's recount and the drafts of the reports | Once the last feature is in; you send the reports at the release. | S | T22's drafts done (round 6, dev/reports/); T30 to do, after round 8 |
 
@@ -185,7 +189,7 @@ and 3; closed gaps are under Done.
 
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
-| L39 | EQ-5D: three built-in value sets and no mapping | `pex_eq5d()` has the UK 3L, the UK 5L of 2026 (D394) and England 5L built in and takes other additive sets as lists; no mapping between the 3L and 5L. NICE now values 5L answers directly and asks for 3L answers mapped to 5L values (Hernández Alava et al. 2023) for topics started after 27 August 2026. | Partly built | The mapping and other countries' sets after the release, as users ask (your choice, 31 December 2026) |
+| L39 | EQ-5D: three built-in value sets and no mapping | `pex_eq5d()` has the UK 3L, the UK 5L of 2026 (D394) and England 5L built in and takes other additive sets as lists; no mapping between the 3L and 5L. NICE now values 5L answers directly and asks for 3L answers mapped to 5L values (Hernández Alava et al. 2023) for topics started after 27 August 2026. | Partly built | The mapping now (round 9; your choice, 31 December 2026), if its licence allows; other countries' sets after the release, as users ask |
 | L42 | Covariate fits give curves at the average patient | `pex_fit_survival(standardize = TRUE)` gives standardised curves over the data's people, as `pex_survival_fit(standardize =)` (11.208); the builder's simulations read fitted curves at each person's age and characteristics (D399). | Done | Built in round 8 (D399, D400): every curve the Fit page fits, at each person's covariates |
 | L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Keep: no national lists shipped, as their licences and yearly updates would put stale or unlicensed figures into models (D317; your choice, 31 December 2026) |
 | L47 | The builder makes no characteristics that change, nor queues | Built: characteristics gained during a simulation, each person keeping their luck (D390), and a place people wait for (D398), on each event's own random numbers (D397). More than one place, places that change over time, priorities and people who give up waiting are made on the simulation's pages after Create. | Done | Rounds 2a and 7 (31 December 2026) |
