@@ -275,6 +275,16 @@
 #'   model with resources is refused: each patient would find free every unit
 #'   the patients before gave back, and a shared value would keep its starting
 #'   value (D392).
+#' @param event_streams `TRUE` gives each event of a simulation random numbers
+#'   of its own for each patient, the same in every strategy (D397): a
+#'   patient's reactions to an event draw from that event's stream, so that a
+#'   wait for a resource, or a strategy that changes the order of a patient's
+#'   events, changes no other event's numbers, and the strategies keep common
+#'   random numbers. The first events' draws, and the patients' and
+#'   strategies' items, are drawn as without it. `FALSE` (the default) draws a
+#'   patient's reactions from one stream, in the order they happen. A
+#'   constrained model that draws in its reactions needs it (or the draws in
+#'   patient items, or seeded), and warns without it.
 #' @param state_item `NA` (none) or the name of an item of a simulation, of
 #'   the level `"patient"` or `"patient_strategy"`, that holds each patient's
 #'   health state: one number, one text or `TRUE`/`FALSE` after each event,
@@ -399,7 +409,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          accumulate = c("forward", "backward"),
                          patient_rows = c("in_order", "with_replacement",
                                           "without_replacement"),
-                         patient_weight = NA, constrained = FALSE, state_item = NA,
+                         patient_weight = NA, constrained = FALSE, event_streams = FALSE,
+                         state_item = NA,
                          group_item = NA,
                          arrival = NA, mortality_table = NA, start_age = NA,
                          utility_norms = NA, population_shares = NA,
@@ -463,6 +474,9 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   if (is.na(arrival) || !nzchar(trimws(arrival))) arrival <- NA_character_
   if (!is.logical(constrained) || length(constrained) != 1L || is.na(constrained)) {
     stop("pex_settings(): 'constrained' must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.logical(event_streams) || length(event_streams) != 1L || is.na(event_streams)) {
+    stop("pex_settings(): 'event_streams' must be TRUE or FALSE.", call. = FALSE)
   }
   if (length(mortality_table) != 1L || !is.atomic(mortality_table) ||
       !(is.na(mortality_table) || is.character(mortality_table))) {
@@ -550,6 +564,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     patient_rows = patient_rows,
     patient_weight = .pex_utf8(patient_weight),
     constrained = constrained,
+    event_streams = event_streams,
     state_item = .pex_utf8(state_item),
     group_item = .pex_utf8(group_item),
     arrival = .pex_utf8(arrival),

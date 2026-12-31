@@ -38,6 +38,13 @@
 #'   simulations to run, from 1 to `n_sim`. Each keeps its own random numbers,
 #'   so its results are those it has when all are run; the results of the
 #'   others are left out.
+#' @param event_streams NULL, or the names of the model's events: each
+#'   patient's reactions to each of these events then draw from a random
+#'   number stream of their own (the k-th name's: the patient's substream 1 +
+#'   the number of arms + k), the same in every arm, so that a wait for a
+#'   resource, or an arm that changes the order of a patient's events, changes
+#'   no other event's numbers (PExEasy, D397). The draws of the first events
+#'   stay on the patient's first substream, as without it.
 #'
 #' @return A list of data frames with the simulation results
 #' @importFrom progressr with_progress
@@ -192,7 +199,7 @@ run_sim <- function(arm_list=c("int","noint"),
                    debug = FALSE,
                    accum_backwards = FALSE,
                    continue_on_error = FALSE,
-                   seed = NULL, simulations = NULL){
+                   seed = NULL, simulations = NULL, event_streams = NULL){
 
 
   # # ---- Error-context beacon (for clean messages; keeps base traceback) ----
@@ -362,6 +369,11 @@ run_sim <- function(arm_list=c("int","noint"),
   if(is.null(seed)){
     seed <- 1
   }
+  if (!is.null(event_streams) && (!is.character(event_streams) || anyNA(event_streams) ||
+                                  anyDuplicated(event_streams))) {
+    stop("run_sim(): event_streams must be NULL or the names of events, each once.",
+         call. = FALSE)
+  }
   .rng <- rng_states(seed, n_sim, npats)
   # The simulations to run: all, or some, each with its own random numbers.
   .run_simulations <- seq_len(n_sim)
@@ -468,6 +480,7 @@ run_sim <- function(arm_list=c("int","noint"),
                        timed_freq = timed_freq,
                        debug = debug,
                        accum_backwards = accum_backwards,
+                       event_streams = event_streams,
                        continue_on_error = continue_on_error,
                        log_list = list(),
                        log_sink = log_sink

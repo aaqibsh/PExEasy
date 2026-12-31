@@ -552,6 +552,8 @@
       shiny::updateTextAreaInput(session, "set_description", value = description)
       expect_echo("set_constrained", isTRUE(s$constrained))
       shiny::updateCheckboxInput(session, "set_constrained", value = isTRUE(s$constrained))
+      expect_echo("set_event_streams", isTRUE(s$event_streams))
+      shiny::updateCheckboxInput(session, "set_event_streams", value = isTRUE(s$event_streams))
     }
 
     show_model <- function(opening = FALSE) {
@@ -1027,6 +1029,10 @@
     shiny::observeEvent(input$set_accumulate, {
       if (is_echo("set_accumulate")) return()
       change_settings(accumulate = input$set_accumulate)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_event_streams, {
+      if (is_echo("set_event_streams")) return()
+      change_settings(event_streams = isTRUE(input$set_event_streams))
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_constrained, {
       if (is_echo("set_constrained")) return()

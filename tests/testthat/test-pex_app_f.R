@@ -2940,6 +2940,22 @@ test_that("Start lists the example of exacerbations in both versions", {
   expect_match(as.character(.pex_ui()), "value=\"exacerbations\"", fixed = TRUE)
 })
 
+test_that("server sets each event's own random numbers (D397)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_match(as.character(.pex_ui()), "id=\"set_event_streams\"", fixed = TRUE)
+  m <- pex_example("thr_sim")
+  m$settings$patients <- 20L
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(set_event_streams = TRUE)
+    expect_true(model()$settings$event_streams)
+    session$setInputs(undo = 1)
+    expect_false(isTRUE(model()$settings$event_streams))
+  })
+})
+
 test_that("server sets whether the patients share the resources and renames a resource", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

@@ -64,14 +64,16 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   the macro, seeded draws and shared patients' own streams (D396), done;
   round 5, the UK's 2026 EQ-5D-5L value
   set (L39, D394; EuroQol: free to use by anyone), done; T9, the price data
-  rebuilt, unchanged. Waiting on the owner's word on a limit each (MASTER.md,
-  "Waiting on your choice"): round 2b, simple queues in the builder, and
-  round 2c, L42 (fitted curves with each person's covariates in the
-  builder's simulations, which take no curves yet). Round 6: the reference
+  rebuilt, unchanged. The owner's answers on the two limits found (31
+  December, "1b; 2a"): round 7, each event's own random numbers (7a, the
+  setting `event_streams`, D397, done) and then simple queues in the
+  builder (7b); round 8, L42 (fitted curves with each person's covariates
+  in the builder's simulations, which take no curves yet), now, before the
+  testing pass. Round 6: the reference
   cases and thresholds checked (T8, L37, D395; no national unit costs,
   L46), done; the drafts of T22 in dev/reports/, for the owner to send.
-  Next: the survey's recount T30, once the owner has answered on queues and
-  L42; then the testing pass, on the owner's call.
+  Next: round 7b (the builder's queues), round 8 (L42), then the survey's
+  recount T30; then the testing pass, on the owner's call.
   Stages 1 to 6d (29 December): every
   model type formulas can express, DSA and PSA by Excel's data tables,
   simulations by a macro that replays PExEasy's random numbers, checked in

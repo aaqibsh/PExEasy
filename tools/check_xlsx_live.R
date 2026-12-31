@@ -565,6 +565,19 @@ live_models <- function() {
     ssd_sim_changes_backward = ssd_sim_changes_backward,
     ssd_sim_shared = shared(pex_example("ssd_sim")),
     streams_sim_shared = shared(pex_example("ssd_streams_sim")),
+    # Draws in reactions on one clock (the patients' rows in turn), and each
+    # event's own random numbers (D397), on one clock and not.
+    sick_sicker_microsim_shared = shared(pex_example("sick_sicker_microsim")),
+    sick_sicker_microsim_shared_streams = local({
+      m <- shared(pex_example("sick_sicker_microsim"))
+      m$settings$event_streams <- TRUE
+      m
+    }),
+    thr_sim_streams = local({
+      m <- pex_example("thr_sim")
+      m$settings$event_streams <- TRUE
+      m
+    }),
     ssd_sim_changes_shared = shared(ssd_sim_changes),
     clinic_sim_sessions = clinic_sim_sessions,
     clinic_sim_preempt = clinic_sim_preempt,
@@ -839,6 +852,14 @@ dsa_reruns <- list(ssd_sim_dsarun = list(base = "ssd_sim", patients = 300L),
                                             only = c("p_female", "b_female_sp")),
                    beds_sim_dsarun = list(base = "beds_sim", patients = 60L,
                                           only = c("coef_noint", "HR_int")),
+                   thr_sim_streams_dsarun = list(base = "thr_sim", patients = 100L,
+                                                 settings = list(event_streams = TRUE),
+                                                 vary = c("omr", "rrr", "lngamma"),
+                                                 only = c("omr", "rrr", "lngamma")),
+                   sick_sicker_microsim_shared_dsarun = list(
+                     base = "sick_sicker_microsim", patients = 60L,
+                     settings = list(constrained = TRUE, event_streams = TRUE),
+                     vary = c("p_HS1", "rr_S1"), only = c("p_HS1", "rr_S1")),
                    scotcvd_sim_dsarun = list(base = "scotcvd_sim", patients = 40L,
                                              vary = c("simd_mean", "p_male"),
                                              ranges = list(p_diabetes = c(0.05, 0.15),
@@ -1351,6 +1372,7 @@ check <- function(ex) {
   if (!is.null(dre)) {
     m <- pex_dsa_fill_ranges(pex_example(dre$base))
     m$settings$patients <- dre$patients
+    for (nm in names(dre$settings)) m$settings[[nm]] <- dre$settings[[nm]]
     # Parameters without a distribution: 80% and 120% of a few values.
     for (nm in dre$vary) {
       k <- m$parameters$name == nm

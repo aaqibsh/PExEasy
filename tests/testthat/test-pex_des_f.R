@@ -3254,6 +3254,56 @@ test_that("next_event_time() reads the patient's own clock when patients arrive 
   expect_equal(gap_of(m3), c(0, 1))
 })
 
+test_that("each event's own random numbers keep its draws the same in every strategy (D397)", {
+  two_events <- function(streams, constrained) {
+    pex_model(
+      type = "des", name = "Two events in either order",
+      settings = pex_settings(discount_costs = 0, discount_effects = 0, patients = 20L,
+                              constrained = constrained, event_streams = streams),
+      strategies = c("S1", "S2"),
+      parameters = data.frame(name = "c0", value = 1),
+      items = data.frame(name = c("x_item", "x_a", "x_b", "c_on"), level = "patient_strategy",
+                         expression = c("runif(1)", "0", "0", "c0"),
+                         output = c(TRUE, TRUE, TRUE, FALSE)),
+      events = data.frame(name = c("ev_a", "ev_b", "death")),
+      reactions = data.frame(
+        event = c("", "", "", "", "ev_a", "ev_b", "death"),
+        strategy = c("S1", "S2", "", "", "", "", ""),
+        action = c("schedule", "schedule", "schedule", "schedule", "set", "set", "end"),
+        target = c("ev_a", "ev_a", "ev_b", "death", "x_a", "x_b", ""),
+        expression = c("1", "3", "2", "5", "runif(1)", "runif(1)", "")),
+      outcomes = data.frame(variable = "c_on", kind = "cost", accrual = "ongoing"))
+  }
+  for (constrained in c(FALSE, TRUE)) {
+    # Without them, the order of the events decides which numbers each gets.
+    p0 <- pex_run(two_events(FALSE, constrained))$patients
+    s1 <- p0$strategy == "S1"
+    expect_identical(p0$x_a[s1], p0$x_b[!s1])
+    expect_identical(p0$x_b[s1], p0$x_a[!s1])
+    p <- pex_run(two_events(TRUE, constrained))$patients
+    expect_identical(p$x_a[s1], p$x_a[!s1])
+    expect_identical(p$x_b[s1], p$x_b[!s1])
+    # The items draw as without them.
+    expect_identical(p$x_item, p0$x_item)
+  }
+  m <- two_events(TRUE, TRUE)
+  expect_false(any(grepl("draws random numbers in a constrained model", pex_validate(m)$message)))
+  expect_true(any(grepl("Each event has its own random numbers",
+                        pex_validate(two_events(FALSE, TRUE))$message)))
+  expect_error(pex_settings(event_streams = NA), "'event_streams' must be TRUE or FALSE")
+  expect_identical(pex_from_json(pex_to_json(m)), m)
+  script <- pex_to_r_script(m)
+  expect_match(script, "event_streams = c(\"ev_a\", \"ev_b\", \"death\"),", fixed = TRUE)
+  lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
+  env <- new.env(parent = globalenv())
+  utils::capture.output(utils::capture.output(suppressMessages(
+    eval(parse(text = lines[!grepl("^library\\(PExEasy\\)", lines)]), envir = env)),
+    type = "message"))
+  expect_identical(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost)
+  expect_match(paste(pex_methods(m), collapse = " "), "Each event had random numbers of its own",
+               fixed = TRUE)
+})
+
 test_that("a simulation's payer perspective leaves out society's cost outcomes (L38)", {
   m <- pex_example("chronic_sim")
   m$settings$patients <- 30L

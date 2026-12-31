@@ -598,6 +598,55 @@ larger than first thought: the builder's simulations take no curves yet).
   parts of patients' draws out of step with R's. Left: Poisson-gamma event
   times stay replay-only (D396).
 
+### Round 7: random numbers per kind of event, then queues in the builder (L47 option (b))
+
+The owner's answers of 31 December 2026: L47 (b) ("1b") and L42 (a) ("2a",
+round 8, before the testing pass).
+
+- 7a, specification: a simulation setting `event_streams` (FALSE by
+  default, so every existing model keeps its numbers). With it, each
+  patient's reactions to each kind of event draw from a stream of their own,
+  the same in every strategy: the k-th event of the model's list takes
+  substream 1 + (strategies) + k of the patient's stream (D103's layout:
+  substream 1 the events, 1 + a the a-th strategy's items), and the start's
+  draws stay on substream 1. A wait for a resource, or a strategy that
+  changes the order of a patient's events, then changes no other kind of
+  event's numbers, and the warning on draws in a constrained model's
+  reactions is not given. Both engines (one patient after another, and on
+  one clock), the runs that stop and go on, the parallel runs, the R script
+  (run_sim(event_streams = )), the methods' text, the app's setting, files;
+  the live workbook's macro gives each kind of event a part of its own (its
+  rows, place and stream for each patient and strategy).
+- 7b: the builder's simple queues, designed once 7a is in: a resource of
+  units that people need in a state, waiting in turn when none is free, the
+  model constrained with event_streams on.
+- Tests: off, every example identical to before; on, each kind of event's
+  draws are the same whatever other events a strategy adds or reorders; the
+  warning; the script; the macro in LibreOffice (a constrained model with the
+  setting, its base case and one-way reruns).
+- 7a, result (31 December 2026, D397): with the setting off the 35 examples
+  are identical; on, a model whose two events come in either order keeps
+  each event's draws in both strategies, in both engines (off, they swap);
+  runs in steps, saved and loaded, give pex_run()'s results (thr_sim,
+  beds_sim); the R script runs. Tests run once: the new blocks of
+  test-pex_des_f.R (with three nearby blocks, 23), test-pex_sim_step_f.R
+  (with the saved-run block, 56) and test-pex_xlsx_sim_f.R (the whole file,
+  108, and the new block, 12). LibreOffice: thr_sim with the setting and
+  sick_sicker_microsim on one clock with and without it match PExEasy;
+  their one-way reruns match pex_run_dsa(). Found and fixed: on one clock,
+  patients who draw in reactions got each other's recorded numbers in the
+  macro (main's macro: sick_sicker_microsim on one clock off by a factor of
+  130 in the patients' totals), now each patient's rows are kept together;
+  a part of a patient's events that drew nothing in PExEasy's run, made to
+  draw by a changed run, now starts where R's stream for it starts (thr_sim's
+  one-way rerun with the setting differed by 3.4e-3 before).
+- Found, for the testing pass (written but not run, D157):
+  test-pex_sim_step_f.R, "a saved run is plain data and a damaged file is
+  refused", greps the saved file for "function", which the model's own
+  functions table (item 99) now writes; test-pex_io_f.R, "the R script runs
+  the PSA of every scenario and subgroup and a DCEA", expects the DCEA's
+  line without the `patients = 1000` the script now writes.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

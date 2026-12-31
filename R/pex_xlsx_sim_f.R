@@ -136,13 +136,20 @@
 
 # The part of a patient's draws a draw belongs to, each drawn by R from a
 # stream of its own (D103): 1 the patient's items, 2 the strategy's items, 3
-# its events (the start and the reactions); 0 the run's items.
+# its events (the start and the reactions; with each event's own random
+# numbers, D397, the reactions to the k-th event are part 3 + k); 0 the run's
+# items.
 .pex_sim_part <- function() {
   ctx <- dynGet(".warden_ctx", ifnotfound = NULL)
   stage <- if (is.environment(ctx)) ctx$last$stage
   if (!is.character(stage) || length(stage) != 1L) return(0L)
+  if (identical(stage, "Error in engine:event reaction")) {
+    parts <- .pex_sim_state$rec$event_parts
+    k <- if (!is.null(parts)) parts[as.character(ctx$last$event)]
+    return(if (length(k) == 1L && !is.na(k)) unname(k) else 3L)
+  }
   switch(stage, "Error in setup:common_pt_inputs" = 1L, "Error in setup:unique_pt_inputs" = 2L,
-         "Error in setup:initiate_evt" = , "Error in engine:event reaction" = 3L, 0L)
+         "Error in setup:initiate_evt" = 3L, 0L)
 }
 
 # Where each patient's random numbers go on past those recorded (stage 9a):
@@ -158,7 +165,10 @@
   }
   seed <- get0(".Random.seed", envir = globalenv())
   if (length(seed) == 7L && identical(seed[1L], 10407L)) {
-    assign(paste(key$patient, key$strategy), seed[-1L], envir = rec$cont)
+    # Kept for each part of the events (D397): the patient, its strategy and
+    # the part, apart.
+    assign(paste(key$patient, key$strategy, .pex_sim_part(), sep = "\037"), seed[-1L],
+           envir = rec$cont)
   }
   invisible()
 }
@@ -174,6 +184,10 @@
   # whose engine keeps each one's stream between its events; D396).
   rec$streams <- is.null(replay)
   rec$cont <- new.env(parent = emptyenv())
+  # Each event's own random numbers (D397): the part of each event's reactions.
+  rec$event_parts <- if (isTRUE(model$settings$event_streams)) {
+    stats::setNames(3L + seq_along(model$events$name), model$events$name)
+  }
   .pex_sim_state$rec <- rec
   on.exit(rm("rec", envir = .pex_sim_state))
   prep <- .pex_prepare(model)
@@ -182,7 +196,57 @@
     stop("The replay used ", rec$next_row - 1L, " of the ", length(replay), " recorded draws.",
          call. = FALSE)
   }
-  list(out = out, draws = rec$rows, streams = as.list(rec$cont, sorted = TRUE))
+  streams <- as.list(rec$cont, sorted = TRUE)
+  # Where each part of each patient's events starts, for the parts that drew
+  # nothing in PExEasy's run, which a changed run can make draw (D396, D397).
+  if (isTRUE(rec$streams)) {
+    starts <- .pex_sim_part_starts(model, prep$seed, prep$patients)
+    streams <- c(streams, starts[setdiff(names(starts), names(streams))])
+  }
+  list(out = out, draws = rec$rows, streams = streams)
+}
+
+# The state of R's generator where each part of each patient's events starts:
+# patient i's stream is the i-th after set.seed(seed) (L'Ecuyer-CMRG, D103),
+# its events draw from its first substream and, with each event's own random
+# numbers, the reactions to the k-th event from its substream 1 + (the
+# strategies) + k (D397); keyed as the recording keys the streams.
+.pex_sim_part_starts <- function(model, seed, npats) {
+  kind <- RNGkind()
+  had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old <- if (had) get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit({
+    RNGkind(kind[1L], kind[2L], kind[3L])
+    if (had) assign(".Random.seed", old, envir = globalenv()) else
+      if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+        rm(".Random.seed", envir = globalenv())
+      }
+  })
+  RNGkind("L'Ecuyer-CMRG")
+  set.seed(seed)
+  s <- get(".Random.seed", envir = globalenv())
+  strategies <- model$strategies$name
+  n_events <- if (isTRUE(model$settings$event_streams)) nrow(model$events) else 0L
+  out <- list()
+  for (i in seq_len(npats)) {
+    s <- parallel::nextRNGStream(s)
+    e <- parallel::nextRNGSubStream(s)
+    parts <- list(e)
+    if (n_events > 0L) {
+      sub <- e
+      for (j in seq_along(strategies)) sub <- parallel::nextRNGSubStream(sub)
+      for (k in seq_len(n_events)) {
+        sub <- parallel::nextRNGSubStream(sub)
+        parts[[k + 1L]] <- sub
+      }
+    }
+    for (st in strategies) {
+      for (j in seq_along(parts)) {
+        out[[paste(i, st, 2L + j, sep = "\037")]] <- parts[[j]][-1L]
+      }
+    }
+  }
+  out
 }
 
 # Random numbers ---------------------------------------------------------------------------
@@ -432,7 +496,14 @@
   out <- data.frame(patient = patient, strategy = strategy, draw = draw, fn = fn, count = count,
                     p1 = p1, p2 = p2, p3 = p3, value = value, standard = standard, kind = kind,
                     part = part, stringsAsFactors = FALSE)
-  attr(out, "before") <- list(row = before_row, state = before_state)
+  # Each patient and strategy's rows together, and in them each part's, in
+  # their order (patients on one clock draw in turn; each event can have a
+  # part of its own, D397): the macro reads each part's rows as a block.
+  key <- paste(patient, strategy)
+  ord <- order(match(key, key), part, seq_len(n_rows))
+  out <- out[ord, , drop = FALSE]
+  rownames(out) <- NULL
+  attr(out, "before") <- list(row = match(before_row, ord), state = before_state)
   out
 }
 
@@ -1506,6 +1577,9 @@
     paste0("Private Const PEX_N_DRAWS As Long = ", layout$n_draws),
     paste0("Private Const PEX_N_CONT As Long = ", layout$n_streams %||% 0L),
     paste0("Private Const PEX_N_BEFORE As Long = ", layout$n_before %||% 0L),
+    paste0("Private Const PEX_N_PARTS As Long = ", layout$n_parts %||% 3L),
+    paste0("Private Const PEX_EVENT_STREAMS As Boolean = ",
+           if ((layout$n_parts %||% 3L) > 3L) "True" else "False"),
     paste0("Private Const PEX_DRAW_SHEET As String = ", .pex_vb_str(layout$draw_sheet)),
     paste0("Private Const PEX_DRAW_ROW As Long = ", layout$draw_row),
     paste0("Private Const PEX_SIM_SHEET As String = ", .pex_vb_str(layout$sim_sheet)),
@@ -1773,7 +1847,8 @@
     paste("u a uniform (for counts the middle of the value's step), z a standard normal value,",
           "h a cumulative hazard, l a standard logistic value, g the distribution function."),
     paste("Part: the stream of R's generator the draw came from (1 the patient's items, 2 the",
-          "strategy's items, 3 its events, 0 the run's items). A draw that R makes by rejection",
+          "strategy's items, 3 its events, 0 the run's items; with each event's own random",
+          "numbers, 3 + k the reactions to the k-th event). A draw that R makes by rejection",
           "(gamma, beta, Poisson, binomial, sample()) whose parameters change is made again as",
           "R makes it, from R's state before it (columns V to AB), and its part goes on with",
           "R's stream.")))
@@ -1803,14 +1878,15 @@
     .pex_xl_put(sh, head_row - 1L, 13L, style = st[["bold"]], txt = paste(
       "Where each patient's random numbers go on (R's L'Ecuyer-CMRG generator after the",
       "patient's last draw in its events), for draws that an input adds"))
-    .pex_xl_put(sh, head_row, 13:20, style = st[["header"]],
-                txt = c("Patient", "Strategy", paste("State", 1:6)))
-    keys <- strsplit(names(streams), " ", fixed = TRUE)
+    .pex_xl_put(sh, head_row, 13:21, style = st[["header"]],
+                txt = c("Patient", "Strategy", paste("State", 1:6), "Part"))
+    keys <- strsplit(names(streams), "\037", fixed = TRUE)
     srows <- draw_row + seq_len(n_streams) - 1L
     .pex_xl_put(sh, srows, 13L, num = as.numeric(vapply(keys, `[`, "", 1L)))
-    .pex_xl_put(sh, srows, 14L, txt = vapply(keys, \(k) paste(k[-1L], collapse = " "), ""))
+    .pex_xl_put(sh, srows, 14L, txt = vapply(keys, `[`, "", 2L))
     state <- do.call(rbind, lapply(streams, .pex_sim_unsigned))
     for (j in 1:6) .pex_xl_put(sh, srows, 14L + j, num = state[, j])
+    .pex_xl_put(sh, srows, 21L, num = as.numeric(vapply(keys, `[`, "", 3L)))
   }
   # R's state before each draw by rejection (D396): the draw's row among
   # those above, and the generator's six numbers.
@@ -1959,6 +2035,7 @@
     rate_c = name_cell("pex_disc_costs"), rate_e = name_cell("pex_disc_effects"),
     n_draws = n_draws, n_streams = n_streams, n_before = n_before, draw_sheet = sh$name,
     draw_row = draw_row,
+    n_parts = 3L + if (isTRUE(model$settings$event_streams)) nrow(model$events) else 0L,
     sim_sheet = sim$name,
     status_row = status_row, mean_row = mean_row, patient_row = patient_row,
     patient_data = pd_layout)

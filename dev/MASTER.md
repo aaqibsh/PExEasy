@@ -37,13 +37,15 @@ or more.
 
 ### Waiting on your choice
 
-Two choices found while building on 31 December 2026, each showing a limit; Claude's view is in
-each row. You answered every earlier choice on 31 December 2026 (below).
+Nothing waits on your choice. Your answers of 31 December 2026 to the two choices found while
+building that day: L47 (b) ("1b"), each event's own random numbers and then simple queues in the
+builder (round 7: 7a done, D397; 7b to build); L42 (a) ("2a"), each person's covariates in the
+builder, now, before the testing pass (round 8).
 
 | # | Choice | The options, and Claude's view | Status |
 |---|---|---|---|
-| L47 | The builder's queues and the order of random numbers | A queue needs the patients on one clock (constrained), where PExEasy warns of each random draw in a reaction: a person's wait can change the order of their events, so after a wait the strategies can give the same person different random numbers. Results stay unbiased; differences between strategies get noisier. (a) Build the queues and accept: the builder's queue models carry those warnings, explained in their description. (b) Add random numbers kept per kind of event for each person, a new formula function that constrained models can use (an engine and macro change, about a batch or two; existing models unchanged), so that a wait changes no other event's numbers and the warning does not apply. (c) Leave queues on the simulation pages, where they are complete. Claude's view: (b), if queues are wanted in the builder for 1.0; otherwise (c). | Waiting on you |
-| L42 | Each person's covariates in the builder | The builder's simulations take no fitted curves: each move is a yearly number. Each person's covariates need curves first: a move from a fitted curve (the fit page's or R's), read at each person's age and characteristics, with option (a)'s new draws through the curve. (a) Build it now, before the testing pass (size L, several batches). (b) After the release. (c) Never in the builder: fits with covariates already work on the simulation pages, whose formulas use each patient's values. Claude's view: (b); the builder is for simpler models, and the simulation pages already do it. | Waiting on you |
+| L47 | The builder's queues and the order of random numbers | (a) Build the queues and accept the warnings. (b) Random numbers kept per kind of event for each person, then the queues. (c) Leave queues on the simulation pages. Claude's view: (b), if queues are wanted in the builder for 1.0. | Answered (b): 7a done (D397, `event_streams`); 7b, the builder's queues, to build |
+| L42 | Each person's covariates in the builder | (a) Build it now, before the testing pass (size L). (b) After the release. (c) Never in the builder. Claude's view: (b). | Answered (a): round 8, before the testing pass |
 
 Taken as Claude advised, unless you say otherwise: item 86 closed with no change (a compiled
 engine for the desktop only would break one source for two builds); the limits of

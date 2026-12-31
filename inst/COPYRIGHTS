@@ -149,6 +149,15 @@ Changes made to these files for PExEasy (December 2026):
   named by the option pexeasy.engine_hook when one is set (run_sim.R). The
   constrained engine keeps the patients' environments of the strategy it
   runs where PExEasy's functions of linked patients read them (item 252).
+- Each event can have random numbers of its own (31 December 2026, D397;
+  run_sim.R, run_sim_parallel.R, run_engine.R, run_engine_constrained.R
+  and engine_helper_f.R): run_sim() and run_sim_parallel() take
+  `event_streams`, the names of events, and each patient's reactions to
+  the k-th of them draw from the patient's substream 1 + (the number of
+  arms) + k, the same in every arm, which both engines keep between the
+  patient's events (and a saved run keeps), so that a wait for a resource
+  or an arm that reorders a patient's events changes no other event's
+  numbers. Without `event_streams`, the runs are as before.
 - The resources of units can export their state as plain data and import
   it, checking that it fits (resource_constrained.cpp:
   discrete_resource_export_state_cpp() and

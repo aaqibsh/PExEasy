@@ -231,6 +231,8 @@
     calc_where = paste0("Calculation ", .pex_q(calc_names)), tables = tables,
     resource_names = model$resources$name, resource_kinds = model$resources$kind,
     resource_expr = comp$resource_expr, constrained = constrained,
+    # Each event's own random numbers (D397).
+    event_streams = isTRUE(model$settings$event_streams),
     # The times of group sessions (item 222).
     session_times = stats::setNames(
       lapply(seq_len(nrow(model$resources)), function(k) {
@@ -443,7 +445,8 @@
          } else {
            prep$output_items
          },
-         accum_backwards = prep$backward, seed = prep$seed, constrained = prep$constrained))
+         accum_backwards = prep$backward, seed = prep$seed, constrained = prep$constrained,
+         event_streams = if (isTRUE(prep$event_streams)) prep$events))
 }
 
 # The time, from `from` on, to an event whose yearly rate changes at given
@@ -1844,6 +1847,8 @@ pex_event_effects <- function(model) {
     paste0("  seed = ", prep$seed, ","),
     # The patients of a strategy share the resources.
     if (prep$constrained) "  constrained = TRUE,",
+    # Each event's own random numbers (D397).
+    if (isTRUE(prep$event_streams)) paste0("  event_streams = ", vec(prep$events), ","),
     "  ipd = 1",
     ")",
     "",

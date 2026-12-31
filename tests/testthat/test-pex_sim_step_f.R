@@ -34,6 +34,24 @@ test_that("a run saved part way and loaded goes on as it would have", {
   }
 })
 
+test_that("a run with each event's own random numbers goes on as it would have (D397)", {
+  f <- tempfile(fileext = ".json")
+  for (id in c("thr_sim", "beds_sim")) {
+    m <- small_sim(id, 40L)
+    m$settings$event_streams <- TRUE
+    r0 <- pex_run(m)
+    run <- pex_simulation_start(m)
+    for (k in 1:5) pex_simulation_step(run, events = 31)
+    same_results(r0, pex_simulation_finish(run))
+    for (stop_at in c(1, 57, 140)) {
+      run <- pex_simulation_start(m)
+      pex_simulation_step(run, events = stop_at)
+      pex_simulation_save(run, f)
+      same_results(r0, pex_simulation_finish(pex_simulation_load(f)))
+    }
+  }
+})
+
 test_that("steps leave the session's random numbers as they were", {
   set.seed(7)
   before <- .Random.seed

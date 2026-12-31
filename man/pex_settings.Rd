@@ -28,6 +28,7 @@ pex_settings(
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
   patient_weight = NA,
   constrained = FALSE,
+  event_streams = FALSE,
   state_item = NA,
   group_item = NA,
   arrival = NA,
@@ -171,6 +172,17 @@ in time order, so a patient can wait for a unit another patient holds.
 model with resources is refused: each patient would find free every unit
 the patients before gave back, and a shared value would keep its starting
 value (D392).}
+
+\item{event_streams}{\code{TRUE} gives each event of a simulation random numbers
+of its own for each patient, the same in every strategy (D397): a
+patient's reactions to an event draw from that event's stream, so that a
+wait for a resource, or a strategy that changes the order of a patient's
+events, changes no other event's numbers, and the strategies keep common
+random numbers. The first events' draws, and the patients' and
+strategies' items, are drawn as without it. \code{FALSE} (the default) draws a
+patient's reactions from one stream, in the order they happen. A
+constrained model that draws in its reactions needs it (or the draws in
+patient items, or seeded), and warns without it.}
 
 \item{state_item}{\code{NA} (none) or the name of an item of a simulation, of
 the level \code{"patient"} or \code{"patient_strategy"}, that holds each patient's

@@ -654,14 +654,17 @@
   }
   if (any(vapply(log$rows, `[`, "", 1L) == "error")) return(invisible(NULL))
   in_events <- which(nzchar(rx$event))
-  if (constrained) {
+  # With each event's own random numbers, a wait changes no other event's
+  # numbers (D397).
+  if (constrained && !isTRUE(model$settings$event_streams)) {
     for (k in in_events) {
       if (.pex_des_draws(comp$react_expr[[k]]) || .pex_des_draws(comp$cond_expr[[k]])) {
         log$add("warning", "Reactions", paste("row", k), .pex_des_row_where(rx, k), ": the ",
                 "row draws random numbers in a constrained model, where a patient's waits ",
                 "for resources can change the order of its events, and so which of its ",
-                "random numbers each event gets. Draw them in items at the patient level, ",
-                "or give the draw a seed.")
+                "random numbers each event gets. Tick Each event has its own random ",
+                "numbers (event_streams) in the settings, draw them in items at the patient ",
+                "level, or give the draw a seed.")
       }
     }
   }
