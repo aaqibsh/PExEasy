@@ -10,7 +10,7 @@
 # through the functions of .pex_des_resource_funs.
 .pex_check_des_ast <- function(expr, symbols, events, where, in_reaction,
                                streams = character(), patient_vars = NULL,
-                               resources = character()) {
+                               resources = character(), tables = character()) {
   fail <- function(...) stop(where, ": ", ..., call. = FALSE)
   is_missing <- function(a) is.symbol(a) && !nzchar(as.character(a))
   # A call matched to its function's arguments, or its refusal in R's words;
@@ -34,6 +34,10 @@
       if (length(e) != 1L || is.na(e)) fail("text must be one value in quotes.")
     } else if (is.symbol(e)) {
       nm <- as.character(e)
+      if (nm %in% tables) {
+        fail("table '", nm, "' can only be used inside lookup() or lookup_linear(), such as ",
+             "lookup(", nm, ", age).")
+      }
       if (nm %in% names(resources)) {
         fail(if (resources[[nm]] == "shared") "the shared value '" else "the resource '", nm,
              "' is used through its functions, such as ",
@@ -231,7 +235,7 @@
         for (nm in names(a)) {
           if (nm %in% .pex_des_time_args[[fname]]) {
             .pex_check_des_ast(a[[nm]], c(symbols, "at"), events, where, in_reaction, streams,
-                               patient_vars, resources)
+                               patient_vars, resources, tables)
           } else {
             walk(a[[nm]])
           }
@@ -260,6 +264,18 @@
         if (length(more) > 0L) {
           fail("rpoisgamma(): ", more[1L], " makes it return more than the times; remove it.")
         }
+      }
+      # A model's table read by a patient's formula (survey C38): its name,
+      # then a value, and for a table with a second key that key's value.
+      if (fname %in% c("lookup", "lookup_linear") && length(tables) > 0L) {
+        a <- as.list(e)[-1L]
+        if (!length(a) %in% 2:3 || !is.null(names(a)) || !is.symbol(a[[1L]]) ||
+            !as.character(a[[1L]]) %in% tables) {
+          fail(fname, "() needs a table's name and a value, such as ", fname, "(", tables[1L],
+               ", age), and for a table with a second key that key's value too.")
+        }
+        for (v in a[-1L]) walk(v)
+        return(invisible(NULL))
       }
       if (!fname %in% .pex_des_funs) {
         fail("'", fname, "' is not allowed in formulas. See the formula reference for ",
@@ -446,9 +462,9 @@
             stop(where, ": write random_stream(n), with n the number of random numbers ",
                  "to make for each patient.", call. = FALSE)
           }
-          .pex_check_des_ast(e[[2L]], seen, ev, where, FALSE, streams, pv, resources)
+          .pex_check_des_ast(e[[2L]], seen, ev, where, FALSE, streams, pv, resources, tbl)
         } else {
-          .pex_check_des_ast(e, seen, ev, where, FALSE, streams, pv, resources)
+          .pex_check_des_ast(e, seen, ev, where, FALSE, streams, pv, resources, tbl)
         }
         check_strategies(e, where)
         e
@@ -481,7 +497,8 @@
       attempt("Reactions", paste("row", k), {
         w <- paste0(where, ", ", part)
         e <- .pex_parse(text, w)
-        .pex_check_des_ast(e, symbols, ev, w, !at_start, streams, patient_vars, resources)
+        .pex_check_des_ast(e, symbols, ev, w, !at_start, streams, patient_vars, resources,
+                           tbl)
         check_strategies(e, w)
         if (part == "formula" && timed && (is.character(e) || is.logical(e))) {
           stop(w, ": ", .pex_des_time_rule(rx$target[k], rx$action[k] == "change_time"),
@@ -986,6 +1003,12 @@
     args <- lapply(as.list(expr)[-c(1L, 2L)], .pex_des_rename)
     return(as.call(c(list(as.name(stock[[as.character(fn)]]), expr[[2L]]), args,
                      list(as.name("curtime")))))
+  }
+  # A model's table (survey C38), its name kept.
+  if (is.symbol(fn) && as.character(fn) %in% c("lookup", "lookup_linear")) {
+    out <- as.call(c(list(as.name(paste0(".pex_", as.character(fn))), expr[[2L]]),
+                     lapply(as.list(expr)[-c(1L, 2L)], .pex_des_rename)))
+    return(out)
   }
   # A place in a group session (item 222), at the current time.
   if (identical(fn, as.name("book_session"))) {

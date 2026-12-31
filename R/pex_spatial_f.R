@@ -5,6 +5,68 @@
 # summaries by region and maps. The results feed models as the patients'
 # travel times (patient data of a simulation).
 
+#' Travel times as a table of a simulation
+#'
+#' Turns travel times between places, from [pex_travel_times()], into the rows
+#' of a model's table with two keys (survey C38), so that a simulation's
+#' patients can travel between those places during a run: a patient's place
+#' is an item holding its number, and a reaction schedules the arrival
+#' somewhere else at `time + lookup(travel, place, to) / 525960`, the
+#' minutes from the place numbered `place` to the place numbered `to` (minutes
+#' over 525,960 are years); a reaction to the arrival sets the item to the new
+#' place. Places are numbered in the order of the matrix's rows, which must
+#' be the order of its columns; staying at a place takes no time.
+#'
+#' @param times A square matrix of minutes from each place (rows) to each
+#'   place (columns), as [pex_travel_times()] gives with the same places as
+#'   `from` and `to`.
+#' @param name The table's name.
+#'
+#' @return A data frame of the table's rows, for a model's `tables`: `name`,
+#'   `x` (the place travelled from), `y` (the minutes) and `by` (the place
+#'   travelled to); its attribute `places` gives each place's `number` and
+#'   `id`.
+#' @seealso [pex_travel_times()], [pex_model()]
+#' @examples
+#' ex <- pex_access_example()
+#' sites <- ex$facilities[1:3, c("id", "x", "y")]
+#' tab <- pex_travel_table(pex_travel_times(sites, sites, ex$network))
+#' attr(tab, "places")
+#' head(tab)
+#' @export
+pex_travel_table <- function(times, name = "travel") {
+  fn <- "pex_travel_table"
+  if (!(is.matrix(times) && is.numeric(times) && nrow(times) == ncol(times) &&
+        nrow(times) >= 1L)) {
+    stop(fn, "(): 'times' must be a square matrix of minutes, from each place to each place, ",
+         "as pex_travel_times() gives with the same places as from and to.", call. = FALSE)
+  }
+  ids <- rownames(times) %||% as.character(seq_len(nrow(times)))
+  if (!is.null(colnames(times)) && !identical(colnames(times), ids)) {
+    stop(fn, "(): the places of the rows and of the columns must be the same, in the same ",
+         "order.", call. = FALSE)
+  }
+  if (anyNA(times) || any(times < 0)) {
+    stop(fn, "(): the minutes must be numbers of 0 or more.", call. = FALSE)
+  }
+  far <- which(!is.finite(times), arr.ind = TRUE)
+  if (nrow(far) > 0L) {
+    stop(fn, "(): no road joins ", .pex_q(ids[far[1L, 1L]]), " to ", .pex_q(ids[far[1L, 2L]]),
+         ": give a network that joins every place, or leave the place out.", call. = FALSE)
+  }
+  if (!(is.character(name) && length(name) == 1L && grepl("^[A-Za-z][A-Za-z0-9_.]*$", name))) {
+    stop(fn, "(): 'name' must be a table's name, such as travel.", call. = FALSE)
+  }
+  n <- nrow(times)
+  # Staying at a place takes no time (the matrix may hold twice the walk to
+  # its nearest node of the roads).
+  diag(times) <- 0
+  out <- data.frame(name = name, x = rep(seq_len(n), times = n), y = as.vector(times),
+                    by = rep(seq_len(n), each = n))
+  attr(out, "places") <- data.frame(number = seq_len(n), id = ids)
+  out
+}
+
 #' A road network
 #'
 #' Builds a network of roads from its links, for [pex_travel_times()].

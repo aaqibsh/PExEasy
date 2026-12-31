@@ -222,6 +222,8 @@
     shiny::div(class = "pex-inline",
                shiny::downloadButton("acc_download", "Patient data for a simulation (CSV)",
                                      class = "pex-btn-inline"),
+               shiny::actionButton("acc_to_table", "Facilities' travel times as table travel",
+                                   class = "pex-btn-inline"),
                shiny::downloadButton("acc_xlsx", "Results (.xlsx)", class = "pex-btn-inline"),
                shiny::downloadButton("acc_xlsx_live", "Live workbook", class = "pex-btn-inline")),
     .pex_plot_output("acc_map", 520),
@@ -239,7 +241,7 @@
       shiny::verbatimTextOutput("acc_sites")))
 }
 
-.pex_access_server <- function(input, output, session) {
+.pex_access_server <- function(input, output, session, model, set_model, push_grid) {
   result <- shiny::reactiveVal(NULL)
   chosen <- shiny::reactiveVal(NULL)
   note <- function(msg) shiny::showNotification(msg, type = "error", duration = 10)
@@ -350,6 +352,32 @@
       acc_live$bytes <- NULL
       writeBin(as.vector(bytes), file)
     })
+  # The facilities' travel times as the model's table travel (survey C38),
+  # for patients who move between them during a simulation.
+  shiny::observeEvent(input$acc_to_table, {
+    x <- inputs()
+    if (is.character(x)) return(note(x))
+    if (is.null(x$facilities)) return(note("Write the facilities first."))
+    fac <- x$facilities
+    tab <- tryCatch(pex_travel_table(pex_travel_times(fac, fac, x$network,
+                                                      speed = input$acc_speed %||% 50,
+                                                      detour = input$acc_detour %||% 1.3)),
+                    error = function(e) clean(conditionMessage(e)))
+    if (is.character(tab)) return(note(tab))
+    places <- attr(tab, "places")
+    m <- model()
+    cols <- c("name", "x", "y", "by")
+    old <- m$tables
+    old <- if (NROW(old) > 0L) old[old$name != "travel", cols, drop = FALSE]
+    m$tables <- rbind(old, as.data.frame(tab)[, cols])
+    rownames(m$tables) <- NULL
+    set_model(m)
+    push_grid("tables")
+    shiny::showNotification(paste0(
+      "Table travel holds the minutes between the facilities, numbered ",
+      paste0(places$number, " ", places$id, collapse = ", "),
+      ": lookup(travel, from, to)."), type = "message", duration = 20)
+  })
   output$acc_download <- shiny::downloadHandler(
     filename = "patient_data_travel.csv",
     content = function(file) {

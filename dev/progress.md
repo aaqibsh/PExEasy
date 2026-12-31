@@ -968,6 +968,25 @@ stock_sim in tools/check_xlsx_live.R passing in LibreOffice with batch_sim
 and clinic_sim. Tests: test-pex_continuous_f.R (43 expectations), run once.
 Changed tests: none.
 
+Round 17, C38, plan: patients who move during a run. Their place is an
+item (a place's number); a reaction schedules their arrival at another
+place at now plus the travel time, read from a table of the model with two
+keys (from, to) by lookup(travel, from, to), as formulas already can in R.
+pex_travel_table() turns a matrix of pex_travel_times() (roads or straight
+lines) into that table's rows, places numbered in its order; an example
+simulation of patients transferred from clinics to hospitals by road. The
+live workbook's macro reads no tables in simulation formulas yet (tables
+are read by the calculations only): lookup() and lookup_linear() with or
+without a second key go into the macro, the model's tables written into it
+as arrays, so that this and other simulations that read tables run there.
+Round 17 done (D409): as planned; tables also reach draw functions'
+arguments; the macro reads the tables from the sheet Live tables
+(PexLoadTables, PexLookup), transfers_sim passing in LibreOffice with
+ssd_sim_tables, scotcvd_sim_arrival, ipd_sim_drawn, ssd_sim_shared,
+beds_sim_plan, carers_sim_groups and wizard_queue; the app's Access to care
+puts the facilities' times into table travel. Tests: test-pex_spatial_f.R,
+test-pex_des_f.R and test-pex_app_f.R, run once. Changed tests: none.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

@@ -108,7 +108,10 @@ value for the largest key at or below \code{x}. Either a long data frame with
 columns \code{name}, \code{x} and \code{y}, or a named list of data frames with columns
 \code{x} and \code{y}. An optional column \code{by} gives a table a second key, such as
 sex coded 0 and 1 (item 195): its rows with each value of \code{by} are a
-table of their own, read by \code{lookup(table, x, by)} with an exact \code{by}.}
+table of their own, read by \code{lookup(table, x, by)} with an exact \code{by}. A
+simulation's items and reactions read tables too (survey C38), such as
+the minutes between places from \code{\link[=pex_travel_table]{pex_travel_table()}}, for patients who
+move during a run.}
 
 \item{transitions}{Data frame with \code{strategy}, \code{from}, \code{to}, \code{expression}
 (a formula, or \code{"C"} / \code{"#"} for one minus the other probabilities in the

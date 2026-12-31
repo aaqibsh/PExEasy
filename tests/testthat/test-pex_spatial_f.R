@@ -95,3 +95,24 @@ test_that("access to care adds up and gives patient data", {
   expect_error(pex_road_network(data.frame(from = "a", to = "b", minutes = 1, two_way = "maybe"),
                                 data.frame(id = c("a", "b"), x = 0:1, y = 0)), "TRUE or FALSE")
 })
+
+test_that("pex_travel_table() makes a table with two keys of the travel times (survey C38)", {
+  ex <- pex_access_example()
+  sites <- ex$facilities[1:3, c("id", "x", "y")]
+  tm <- pex_travel_times(sites, sites, ex$network)
+  tab <- pex_travel_table(tm, "roads")
+  expect_identical(names(tab), c("name", "x", "y", "by"))
+  expect_identical(nrow(tab), 9L)
+  expect_identical(attr(tab, "places"), data.frame(number = 1:3, id = sites$id))
+  expect_equal(tab$y[tab$x == 1 & tab$by == 3], tm[1, 3])
+  expect_equal(tab$y[tab$x == 3 & tab$by == 2], tm[3, 2])
+  expect_identical(tab$y[tab$x == tab$by], c(0, 0, 0))
+  expect_error(pex_travel_table(tm[1:2, ]), "must be a square matrix")
+  far <- tm
+  far[1, 2] <- Inf
+  expect_error(pex_travel_table(far), "no road joins 'Hospital West' to 'Hospital East'")
+  swapped <- tm
+  colnames(swapped) <- rev(colnames(tm))
+  expect_error(pex_travel_table(swapped), "must be the same, in the same order")
+  expect_error(pex_travel_table(tm, "1x"), "must be a table's name")
+})
