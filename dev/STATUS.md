@@ -60,8 +60,9 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   in their own units, D391), done (pull request 39); round 4, the live Excel
   model's open points: a general population's table by sex mixed by the
   shares still alive (D393) and resources refused in a model that is not
-  constrained (D392), done (pull request 40), R's four rejection draws in
-  the macro after the rounds of data; round 5, the UK's 2026 EQ-5D-5L value
+  constrained (D392), done (pull request 40), and R's draws by rejection in
+  the macro, seeded draws and shared patients' own streams (D396), done;
+  round 5, the UK's 2026 EQ-5D-5L value
   set (L39, D394; EuroQol: free to use by anyone), done; T9, the price data
   rebuilt, unchanged. Waiting on the owner's word on a limit each (MASTER.md,
   "Waiting on your choice"): round 2b, simple queues in the builder, and
@@ -69,8 +70,8 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   builder's simulations, which take no curves yet). Round 6: the reference
   cases and thresholds checked (T8, L37, D395; no national unit costs,
   L46), done; the drafts of T22 in dev/reports/, for the owner to send.
-  Next: round 4's rejection draws, then the survey's recount T30 once the
-  owner has answered on queues and L42.
+  Next: the survey's recount T30, once the owner has answered on queues and
+  L42; then the testing pass, on the owner's call.
   Stages 1 to 6d (29 December): every
   model type formulas can express, DSA and PSA by Excel's data tables,
   simulations by a macro that replays PExEasy's random numbers, checked in

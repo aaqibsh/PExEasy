@@ -79,6 +79,25 @@ Private gMrgOn As Boolean
 Private gContAt() As Long
 Private gSt As Variant
 Private gDrawFn As String
+' D396: R's state before each draw by rejection (gBf; each row's place in it,
+' gBeforeAt); the first row of each part of each patient's draws (gPartAt: 1
+' the patient's items, 2 the strategy's items, 3 its events, 4 past them),
+' each drawn by R from a stream of its own, and whether a group's rows have
+' their parts (gPartOK); the group (gGP, gGS); whether the part's stream is
+' still in step with R's draws (gInStep); a seed's state for the next draw
+' (gSeedSt, gSeedOn); the largest double (gDblMax).
+Private gBf As Variant
+Private gBeforeAt() As Long
+Private gPartAt() As Long
+Private gPartOK() As Boolean
+Private gGP As Long
+Private gGS As Long
+Private gInStep As Boolean
+Private gSeedSt(0 To 5) As Double
+Private gSeedOn As Boolean
+Private gDblMax As Double
+' The parts of patients' draws that went out of step with R's draws (gOff).
+Private gOff As Long
 Private gWH1 As Long
 Private gWH2 As Long
 Private gWH3 As Long
@@ -502,6 +521,10 @@ Private Sub PexRunAll(res() As Variant)
     gChanged = 0
     gOwn = 0
     gCont = 0
+    gDblMax = PexDblMax()
+    gSeedOn = False
+    gInStep = True
+    gOff = 0
     ReDim res(1 To PEX_N_PATIENTS * PEX_N_STRATEGIES, 1 To 8 + PEX_N_KEPT)
     ReDim gEvTime(1 To PEX_N_EVENTS)
     ReDim gEvOn(1 To PEX_N_EVENTS)
@@ -546,6 +569,7 @@ Private Sub PexRunAll(res() As Variant)
             gStrategy = 0
             PexRestoreRun
             PexGroup p, 0
+            PexPart 1
             PexPatientItems
             PexSavePatient
             For s = 1 To PEX_N_STRATEGIES
@@ -571,9 +595,11 @@ Private Sub PexRunStrategy()
     gTime = 0
     gPrevTime = 0
     gNRows = 0
+    PexPart 2
     PexStrategyItems
     ' The items' changes due at the start, then the change event at the next.
     If PEX_N_CHANGES > 0 Then gEvTime(PEX_CHANGE_EV) = PexChanges(2, gArrival)
+    PexPart 3
     PexStart
     finite = False
     For k = 1 To PEX_N_EVENTS
@@ -1342,17 +1368,24 @@ End Sub
 ' The sheet Random numbers in memory, and the rows of each patient (0 for the
 ' run's items) and strategy (0 for the patient's items).
 Private Sub PexLoadDraws()
-    Dim r As Long, p As Long, s As Long
+    Dim r As Long, p As Long, s As Long, ph As Long, k As Long
     ReDim gFirst(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES)
     ReDim gLast(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES)
+    ReDim gPartAt(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES, 1 To 4)
+    ReDim gPartOK(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES)
     For p = 0 To PEX_N_PATIENTS
         For s = 0 To PEX_N_STRATEGIES
             gFirst(p, s) = 1
             gLast(p, s) = 0
+            gPartOK(p, s) = True
         Next s
     Next p
     ReDim gContAt(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES)
-    If PEX_N_DRAWS = 0 Then Exit Sub
+    ReDim gBeforeAt(0 To PEX_N_DRAWS + 1)
+    If PEX_N_DRAWS = 0 Then
+        PexParts
+        Exit Sub
+    End If
     If PEX_N_CONT > 0 Then
         gSt = Worksheets(PEX_DRAW_SHEET).Range("M" & PEX_DRAW_ROW & ":T" & _
             (PEX_DRAW_ROW + PEX_N_CONT - 1)).Value
@@ -1364,7 +1397,15 @@ Private Sub PexLoadDraws()
             End If
         Next r
     End If
-    gD = Worksheets(PEX_DRAW_SHEET).Range("A" & PEX_DRAW_ROW & ":K" & _
+    If PEX_N_BEFORE > 0 Then
+        gBf = Worksheets(PEX_DRAW_SHEET).Range("V" & PEX_DRAW_ROW & ":AB" & _
+            (PEX_DRAW_ROW + PEX_N_BEFORE - 1)).Value
+        For r = 1 To PEX_N_BEFORE
+            k = CLng(gBf(r, 1))
+            If k >= 1 And k <= PEX_N_DRAWS Then gBeforeAt(k) = r
+        Next r
+    End If
+    gD = Worksheets(PEX_DRAW_SHEET).Range("A" & PEX_DRAW_ROW & ":L" & _
         (PEX_DRAW_ROW + PEX_N_DRAWS - 1)).Value
     For r = 1 To PEX_N_DRAWS
         If IsEmpty(gD(r, 1)) Then p = 0 Else p = CLng(gD(r, 1))
@@ -1375,13 +1416,40 @@ Private Sub PexLoadDraws()
         End If
         If gLast(p, s) = 0 Then gFirst(p, s) = r
         gLast(p, s) = r
+        ' Each part's first row; a patient's group whose rows have no part keeps
+        ' them together.
+        If IsEmpty(gD(r, 12)) Then ph = 0 Else ph = CLng(gD(r, 12))
+        If ph >= 1 And ph <= 3 Then
+            If gPartAt(p, s, ph) = 0 Then gPartAt(p, s, ph) = r
+        ElseIf p > 0 Then
+            gPartOK(p, s) = False
+        End If
     Next r
+    PexParts
+End Sub
+
+' Each part's first row, a part without rows starting where the next does.
+Private Sub PexParts()
+    Dim p As Long, s As Long, ph As Long
+    For p = 0 To PEX_N_PATIENTS
+        For s = 0 To PEX_N_STRATEGIES
+            gPartAt(p, s, 4) = gLast(p, s) + 1
+            If gLast(p, s) = 0 Then gPartAt(p, s, 4) = gFirst(p, s)
+            For ph = 3 To 1 Step -1
+                If gPartAt(p, s, ph) = 0 Then gPartAt(p, s, ph) = gPartAt(p, s, ph + 1)
+            Next ph
+        Next s
+    Next p
 End Sub
 
 ' The draws of patient p (0 for the run) in strategy s (0 for the patient's
 ' items) come next; the macro's own generator starts from the pair.
 Private Sub PexGroup(ByVal p As Long, ByVal s As Long)
     Dim k As Long, j As Long
+    gGP = p
+    gGS = s
+    gInStep = True
+    gSeedOn = False
     gRow = gFirst(p, s)
     gRowEnd = gLast(p, s)
     gWH1 = 1 + (7 * p + 13 * s) Mod 30268
@@ -1397,6 +1465,106 @@ Private Sub PexGroup(ByVal p As Long, ByVal s As Long)
         Next j
     End If
 End Sub
+
+' The start of a part of a patient's draws (1 its items, 2 the strategy's
+' items, 3 its events), each drawn by R from a stream of its own (D103): the
+' replay takes the part's recorded draws, so that a changed number of draws
+' in one part does not shift the next, and past them the part's stream as R
+' goes on (for the events, from R's state after them, stage 9a; D396).
+Private Sub PexPart(ByVal ph As Long)
+    Dim k As Long, j As Long
+    If Not gPartOK(gGP, gGS) Then Exit Sub
+    gRow = gPartAt(gGP, gGS, ph)
+    gRowEnd = gPartAt(gGP, gGS, ph + 1) - 1
+    gInStep = True
+    gSeedOn = False
+    gMrgOn = False
+    If ph = 3 And gGP > 0 And gGS > 0 Then
+        k = gContAt(gGP, gGS)
+        If k > 0 Then
+            For j = 0 To 5
+                gMrg(j) = CDbl(gSt(k, 3 + j))
+            Next j
+            gMrgOn = True
+        End If
+    End If
+End Sub
+
+' R's stream from the state st (D396): a seed's, or R's state before a
+' changed draw.
+Private Sub PexLoadState(st() As Double)
+    Dim j As Long
+    For j = 0 To 5
+        gMrg(j) = st(j)
+    Next j
+    gMrgOn = True
+    gInStep = True
+End Sub
+
+' A changed draw by fn, the next recorded one, from R's state before it, if
+' the recording has it and the part is still in step with R's draws: the rest
+' of the part then comes from R's stream, as R draws it with the new
+' parameters (D396).
+Private Function PexFollow(ByVal fn As String) As Boolean
+    Dim k As Long, j As Long
+    PexFollow = False
+    If Not gInStep Or gRow > gRowEnd Then Exit Function
+    If CStr(gD(gRow, 4)) <> fn Then Exit Function
+    k = gBeforeAt(gRow)
+    If k = 0 Then Exit Function
+    For j = 0 To 5
+        gMrg(j) = CDbl(gBf(k, 2 + j))
+    Next j
+    gMrgOn = True
+    gRow = gRowEnd + 1
+    PexFollow = True
+End Function
+
+' set.seed(seed) inside a draw (draw_tte() and WARDEN's seeded draws): R's
+' L'Ecuyer-CMRG state from the seed as R's RNG_Init() makes it (D396). R's
+' draws after it come from that stream: the macro takes it at once past the
+' recorded draws, and for a changed draw by rejection.
+Private Sub PexSeed(ByVal seed As Variant)
+    Dim s As Double, j As Long
+    s = Fix(CDbl(PexNth(seed, 1)))
+    If Abs(s) > 2147483647# Then PexStop "set.seed(): the seed must be a whole number below 2^31"
+    If s < 0 Then s = s + 4294967296#
+    For j = 1 To 50
+        s = PexLcg(s)
+    Next j
+    For j = 0 To 5
+        s = PexLcg(s)
+        Do While s >= 4294944443#
+            s = PexLcg(s)
+        Loop
+        gSeedSt(j) = s
+    Next j
+    gSeedOn = True
+    If gRow > gRowEnd Then PexLoadState gSeedSt
+End Sub
+
+' The largest double, (2 - 2^-52) 2^1023, by exact doublings and halvings
+' (LibreOffice's ^ gives infinity for it).
+Private Function PexDblMax() As Double
+    Dim x As Double, y As Double, j As Long
+    x = 1
+    For j = 1 To 1023
+        x = x * 2
+    Next j
+    y = 1
+    For j = 1 To 52
+        y = y / 2
+    Next j
+    PexDblMax = x * (2 - y)
+End Function
+
+' R's seed scrambling, 69069 s + 1 in unsigned 32-bit arithmetic (exact in
+' doubles).
+Private Function PexLcg(ByVal s As Double) As Double
+    Dim x As Double
+    x = 69069# * s + 1#
+    PexLcg = x - Int(x / 4294967296#) * 4294967296#
+End Function
 
 ' The next uniform of the patient's stream: R's L'Ecuyer-CMRG generator
 ' (MRG32k3a) stepped as R's RNG.c steps it, exact in doubles (every product
@@ -1431,7 +1599,7 @@ Private Function PexMrgUniform() As Double
     PexMrgUniform = u
 End Function
 
-' R's exp_rand() (Ahrens and Dieter, 1972) from the patient's stream.
+' R's exp_rand() (Ahrens and Dieter, 1972) from PexU()'s uniforms.
 Private Function PexExpRand() As Double
     Dim q(0 To 15) As Double, a As Double, u As Double, ustar As Double, umin As Double
     Dim i As Long
@@ -1452,9 +1620,9 @@ Private Function PexExpRand() As Double
     q(14) = 0.9999999999999999
     q(15) = 1
     a = 0
-    u = PexMrgUniform()
+    u = PexU()
     Do While u <= 0 Or u >= 1
-        u = PexMrgUniform()
+        u = PexU()
     Loop
     Do
         u = u + u
@@ -1467,10 +1635,10 @@ Private Function PexExpRand() As Double
         Exit Function
     End If
     i = 0
-    ustar = PexMrgUniform()
+    ustar = PexU()
     umin = ustar
     Do
-        ustar = PexMrgUniform()
+        ustar = PexU()
         If umin > ustar Then umin = ustar
         i = i + 1
     Loop While u > q(i)
@@ -1562,14 +1730,48 @@ End Function
 Private Function PexDraw(ByVal fn As String, ByVal kind As String, ByVal n As Variant, _
         ByVal a1 As Variant, ByVal a2 As Variant, ByVal a3 As Variant) As Variant
     Dim cnt As Long, k As Long, row As Long, same As Boolean, out() As Variant
-    Dim p1 As Double, p2 As Double, p3 As Double
+    Dim p1 As Double, p2 As Double, p3 As Double, rej As Boolean, seeded As Boolean
     gDrawFn = fn
+    seeded = gSeedOn
+    gSeedOn = False
     cnt = PexCount(n, fn)
     If cnt = 0 Then
         PexDraw = PexNone()
         Exit Function
     End If
     same = PexRecorded(fn, cnt)
+    rej = PexRejected(fn)
+    ' A draw by rejection whose parameters changed takes other uniforms than
+    ' R's recorded ones: R draws it from its state before the draw (a seed's,
+    ' or the recorded one), and the rest of the part from R's stream. A seeded
+    ' draw (its seed its third parameter) with another seed, or not recorded
+    ' here, comes from the seed's stream (D396).
+    If seeded Then
+        If same Then
+            If Not PexSame(gD(gRow, 8), PexNth(a3, 1)) Then
+                same = False
+            ElseIf rej Then
+                same = Not PexChanged(cnt, a1, a2, a3)
+            End If
+        End If
+        If Not same Then
+            PexLoadState gSeedSt
+            If gRow <= gRowEnd Then gRow = gRowEnd + 1
+        End If
+    ElseIf rej Then
+        If same Then same = Not PexChanged(cnt, a1, a2, a3)
+        If Not same Then
+            If Not PexFollow(fn) And gRow <= gRowEnd Then PexOffStep
+        End If
+    ElseIf same Then
+        ' A draw by inversion that R makes with no uniform for some parameters
+        ' (a standard deviation of 0, say): where an input changes whether it
+        ' takes uniforms, R's later draws move, from R's state before it if the
+        ' recording has it (D396).
+        If PexUniformsChanged(fn, cnt, a1, a2) Then
+            If PexFollow(fn) Then same = False Else PexOffStep
+        End If
+    End If
     ReDim out(1 To cnt)
     For k = 1 To cnt
         p1 = PexNth(a1, k)
@@ -1585,14 +1787,674 @@ Private Function PexDraw(ByVal fn As String, ByVal kind As String, ByVal n As Va
                 out(k) = PexValue(fn, CDbl(gD(row, 10)), p1, p2)
                 gChanged = gChanged + 1
                 ' R makes such a draw from other uniforms than these.
-                If Not PexStreamExact(fn) Then gMrgOn = False
+                If Not PexStreamExact(fn) Then PexOffStep
             End If
+        ElseIf rej And gRow <= gRowEnd Then
+            ' No state of R's to go on from: a count from its recorded standard
+            ' value, a gamma or beta value from the macro's own generator; the
+            ' part is out of step with R's draws.
+            If fn = "rbinom" Or fn = "rpois" Or fn = "rnbinom" Then
+                out(k) = PexValue(fn, PexNextStandard("u"), p1, p2)
+            Else
+                gRow = gRow + 1
+                PexOffStep
+                out(k) = PexRejectValue(fn, p1, p2, p3)
+            End If
+        ElseIf rej Then
+            out(k) = PexRejectValue(fn, p1, p2, p3)
+        ElseIf gRow > gRowEnd And PexNoUniform(fn, p1, p2) Then
+            out(k) = PexNoUniformValue(fn, p1, p2)
+            gCont = gCont + 1
         Else
             out(k) = PexValue(fn, PexNextStandard(kind), p1, p2)
         End If
     Next k
     If same Then gRow = gRow + cnt
     If cnt = 1 Then PexDraw = out(1) Else PexDraw = out
+End Function
+
+' The part's draws out of step with R's from here: its later draws differ from
+' PExEasy's by chance, counted once a part (D396).
+Private Sub PexOffStep()
+    If gInStep Then gOff = gOff + 1
+    gInStep = False
+    gMrgOn = False
+End Sub
+
+' Whether R makes a draw by inversion with these parameters without a uniform
+' (R's shortcuts: a standard deviation, scale or range of 0, an infinite
+' rate), and its value then.
+Private Function PexNoUniform(ByVal fn As String, ByVal p1 As Double, ByVal p2 As Double) As Boolean
+    Select Case fn
+        Case "rnorm", "draw_tte norm", "rlnorm", "draw_tte lnorm", "rlogis", "rweibull", _
+                "draw_tte weibull"
+            PexNoUniform = p2 = 0
+        Case "runif"
+            PexNoUniform = p1 = p2
+        Case "rexp", "draw_tte exp"
+            PexNoUniform = p1 >= PEX_INF
+        Case Else
+            PexNoUniform = False
+    End Select
+End Function
+
+Private Function PexNoUniformValue(ByVal fn As String, ByVal p1 As Double, _
+        ByVal p2 As Double) As Double
+    Select Case fn
+        Case "rlnorm", "draw_tte lnorm"
+            PexNoUniformValue = Exp(p1)
+        Case "rweibull", "draw_tte weibull", "rexp", "draw_tte exp"
+            PexNoUniformValue = 0
+        Case Else
+            PexNoUniformValue = p1
+    End Select
+End Function
+
+' Whether any of the next cnt recorded values of a draw by inversion took
+' uniforms where it would not now, or the other way round.
+Private Function PexUniformsChanged(ByVal fn As String, ByVal cnt As Long, ByVal a1 As Variant, _
+        ByVal a2 As Variant) As Boolean
+    Dim k As Long, row As Long, r1 As Double, r2 As Double
+    PexUniformsChanged = False
+    Select Case fn
+        Case "rnorm", "draw_tte norm", "rlnorm", "draw_tte lnorm", "rlogis", "rweibull", _
+                "draw_tte weibull", "runif", "rexp", "draw_tte exp"
+        Case Else
+            Exit Function
+    End Select
+    For k = 1 To cnt
+        row = gRow + k - 1
+        If IsEmpty(gD(row, 6)) Then r1 = 0 Else r1 = CDbl(gD(row, 6))
+        If IsEmpty(gD(row, 7)) Then r2 = 0 Else r2 = CDbl(gD(row, 7))
+        If PexNoUniform(fn, r1, r2) <> PexNoUniform(fn, PexNth(a1, k), PexNth(a2, k)) Then
+            PexUniformsChanged = True
+            Exit Function
+        End If
+    Next k
+End Function
+
+' Whether fn makes its draws by rejection, with a number of uniforms that
+' depends on its parameters (D396).
+Private Function PexRejected(ByVal fn As String) As Boolean
+    Select Case fn
+        Case "rgamma", "rbeta", "rpois", "rbinom", "rnbinom", "rgamma_mse", "rbeta_mse", _
+                "draw_tte gamma", "draw_tte beta"
+            PexRejected = True
+        Case Else
+            PexRejected = False
+    End Select
+End Function
+
+' Whether any of the next cnt recorded values had other parameters.
+Private Function PexChanged(ByVal cnt As Long, ByVal a1 As Variant, ByVal a2 As Variant, _
+        ByVal a3 As Variant) As Boolean
+    Dim k As Long, row As Long
+    PexChanged = False
+    For k = 1 To cnt
+        row = gRow + k - 1
+        If Not (PexSame(gD(row, 6), PexNth(a1, k)) And PexSame(gD(row, 7), PexNth(a2, k)) And _
+                PexSame(gD(row, 8), PexNth(a3, k))) Then
+            PexChanged = True
+            Exit Function
+        End If
+    Next k
+End Function
+
+' A draw by fn made as R makes it (D396): R 4.3's own algorithms for draws by
+' rejection, from the patient's stream while it is in step with R's draws,
+' else from the macro's own generator.
+Private Function PexRejectValue(ByVal fn As String, ByVal p1 As Double, ByVal p2 As Double, _
+        ByVal p3 As Double) As Double
+    If gMrgOn Then gCont = gCont + 1 Else gOwn = gOwn + 1
+    Select Case fn
+        Case "rgamma"
+            PexRejectValue = PexRGamma(p1, p2)
+        Case "draw_tte gamma"
+            PexRejectValue = PexRGamma(p1, 1 / p2)
+        Case "rbeta", "draw_tte beta"
+            PexRejectValue = PexRBeta(p1, p2)
+        Case "rpois"
+            PexRejectValue = PexRPois(p1)
+        Case "rbinom"
+            PexRejectValue = PexRBinom(p1, p2)
+        Case "rnbinom"
+            PexRejectValue = PexRNBinom(p1, p2, p3)
+        Case "rgamma_mse"
+            PexRejectValue = PexRGammaMse(p1, p2)
+        Case "rbeta_mse"
+            PexRejectValue = PexRBetaMse(p1, p2)
+        Case Else
+            PexStop fn & "(): the macro does not make this draw by rejection"
+    End Select
+End Function
+
+' A uniform for a draw made as R makes it: the patient's stream while it is in
+' step with R's draws, else the macro's own generator.
+Private Function PexU() As Double
+    If gMrgOn Then PexU = PexMrgUniform() Else PexU = PexOwnUniform()
+End Function
+
+' R's norm_rand() by inversion, its default, from two of PexU()'s uniforms.
+Private Function PexN() As Double
+    Dim u As Double
+    u = PexU()
+    u = Int(134217728# * u) + PexU()
+    PexN = PexQnorm(u / 134217728#, 0, 1, 1, 0)
+End Function
+
+' R's rgamma(): Ahrens and Dieter's GS (1974) for a shape below 1, GD (1982)
+' above, as R 4.3's rgamma.c computes them, R's constants included.
+Private Function PexRGamma(ByVal a As Double, ByVal scale As Double) As Double
+    Dim e As Double, p As Double, q As Double, r As Double, t As Double, u As Double
+    Dim w As Double, x As Double, s As Double, s2 As Double, d As Double, q0 As Double
+    Dim b As Double, si As Double, c As Double, retv As Double
+    If a <= 0 Or scale <= 0 Then
+        If scale = 0 Or a = 0 Then
+            PexRGamma = 0
+            Exit Function
+        End If
+        PexStop "rgamma(): the shape and the scale must be above 0"
+    End If
+    If a >= PEX_INF Or scale >= PEX_INF Then
+        PexRGamma = PEX_INF
+        Exit Function
+    End If
+    If a < 1 Then
+        e = 1 + 0.36787944117144233 * a
+        Do
+            p = e * PexU()
+            If p >= 1 Then
+                x = -Log((e - p) / a)
+                ' log(0) is minus infinity in C, which R's test always passes.
+                If x <= 0 Then Exit Do
+                If PexExpRand() >= (1 - a) * Log(x) Then Exit Do
+            Else
+                x = Exp(Log(p) / a)
+                If PexExpRand() >= x Then Exit Do
+            End If
+        Loop
+        PexRGamma = scale * x
+        Exit Function
+    End If
+    s2 = a - 0.5
+    s = Sqr(s2)
+    d = 5.656854 - s * 12
+    t = PexN()
+    x = s + 0.5 * t
+    retv = x * x
+    If t >= 0 Then
+        PexRGamma = scale * retv
+        Exit Function
+    End If
+    u = PexU()
+    If d * u <= t * t * t Then
+        PexRGamma = scale * retv
+        Exit Function
+    End If
+    r = 1 / a
+    q0 = ((((((0.0002424 * r + 0.00024511) * r - 0.00007388) * r + 0.00144121) * r + _
+        0.00801191) * r + 0.02083148) * r + 0.04166669) * r
+    If a <= 3.686 Then
+        b = 0.463 + s + 0.178 * s2
+        si = 1.235
+        c = 0.195 / s - 0.079 + 0.16 * s
+    ElseIf a <= 13.022 Then
+        b = 1.654 + 0.0076 * s2
+        si = 1.68 / s + 0.275
+        c = 0.062 / s + 0.024
+    Else
+        b = 1.77
+        si = 0.75
+        c = 0.1515 / s
+    End If
+    If x > 0 Then
+        q = PexGammaQ(t, s, s2, q0)
+        If Log(1 - u) <= q Then
+            PexRGamma = scale * retv
+            Exit Function
+        End If
+    End If
+    Do
+        e = PexExpRand()
+        u = PexU()
+        u = u + u - 1
+        If u < 0 Then t = b - si * e Else t = b + si * e
+        If t >= -0.71874483771719 Then
+            q = PexGammaQ(t, s, s2, q0)
+            If q > 0 Then
+                w = PexExpm1(q)
+                If c * Abs(u) <= w * Exp(e - 0.5 * t * t) Then Exit Do
+            End If
+        End If
+    Loop
+    x = s + 0.5 * t
+    PexRGamma = scale * x * x
+End Function
+
+' The quotient q of R's GD algorithm at t.
+Private Function PexGammaQ(ByVal t As Double, ByVal s As Double, ByVal s2 As Double, _
+        ByVal q0 As Double) As Double
+    Dim v As Double
+    v = t / (s + s)
+    If Abs(v) <= 0.25 Then
+        PexGammaQ = q0 + 0.5 * t * t * ((((((0.1233795 * v - 0.1367177) * v + 0.1423657) * v - _
+            0.1662921) * v + 0.2000062) * v - 0.250003) * v + 0.3333333) * v
+    Else
+        PexGammaQ = q0 - s * t + 0.25 * t * t + (s2 + s2) * Log(1 + v)
+    End If
+End Function
+
+' R's rbeta(): Cheng's algorithms BC (1978) for a smaller shape up to 1 and BB
+' above, as R 4.3's rbeta.c computes them.
+Private Function PexRBeta(ByVal aa As Double, ByVal bb As Double) As Double
+    Dim a As Double, b As Double, alpha As Double, beta As Double, gam As Double
+    Dim delta As Double, k1 As Double, k2 As Double, r As Double, s As Double
+    Dim t As Double, u1 As Double, u2 As Double, v As Double, w As Double
+    Dim y As Double, z As Double, tryit As Boolean
+    If aa < 0 Or bb < 0 Then PexStop "rbeta(): the shapes must be 0 or above"
+    If aa >= PEX_INF And bb >= PEX_INF Then
+        PexRBeta = 0.5
+        Exit Function
+    End If
+    If aa = 0 And bb = 0 Then
+        If PexU() < 0.5 Then PexRBeta = 0 Else PexRBeta = 1
+        Exit Function
+    End If
+    If aa >= PEX_INF Or bb = 0 Then
+        PexRBeta = 1
+        Exit Function
+    End If
+    If bb >= PEX_INF Or aa = 0 Then
+        PexRBeta = 0
+        Exit Function
+    End If
+    If aa < bb Then
+        a = aa
+        b = bb
+    Else
+        a = bb
+        b = aa
+    End If
+    alpha = a + b
+    If a <= 1 Then
+        beta = 1 / a
+        delta = 1 + b - a
+        k1 = delta * (0.0138889 + 0.0416667 * a) / (b * beta - 0.777778)
+        k2 = 0.25 + (0.5 + 0.25 / delta) * a
+        Do
+            u1 = PexU()
+            u2 = PexU()
+            If u1 < 0.5 Then
+                y = u1 * u2
+                z = u1 * y
+                tryit = 0.25 * u2 + z - y < k1
+            Else
+                z = u1 * u1 * u2
+                If z <= 0.25 Then
+                    w = PexBetaW(u1, b, beta, v)
+                    Exit Do
+                End If
+                tryit = z < k2
+            End If
+            If tryit Then
+                w = PexBetaW(u1, b, beta, v)
+                If alpha * (Log(alpha / (a + w)) + v) - 1.3862944 >= Log(z) Then Exit Do
+            End If
+        Loop
+        If aa = a Then PexRBeta = a / (a + w) Else PexRBeta = w / (a + w)
+    Else
+        beta = Sqr((alpha - 2) / (2 * a * b - alpha))
+        gam = a + 1 / beta
+        Do
+            u1 = PexU()
+            u2 = PexU()
+            w = PexBetaW(u1, a, beta, v)
+            z = u1 * u1 * u2
+            r = gam * v - 1.3862944
+            s = a + r - w
+            If s + 2.609438 >= 5 * z Then Exit Do
+            t = Log(z)
+            If s > t Then Exit Do
+            If r + alpha * Log(alpha / (b + w)) >= t Then Exit Do
+        Loop
+        If aa <> a Then PexRBeta = b / (b + w) Else PexRBeta = w / (b + w)
+    End If
+End Function
+
+' rbeta.c's v and w from u1: w the largest double where R's product
+' overflows (VBA stops at an overflow, C gives infinity).
+Private Function PexBetaW(ByVal u1 As Double, ByVal aa As Double, ByVal beta As Double, _
+        ByRef v As Double) As Double
+    Dim ev As Double
+    v = beta * Log(u1 / (1 - u1))
+    If v > 709.78271289338 Then
+        PexBetaW = gDblMax
+        Exit Function
+    End If
+    ev = Exp(v)
+    If ev <= 1 Then
+        PexBetaW = aa * ev
+    ElseIf aa > gDblMax / ev Then
+        PexBetaW = gDblMax
+    Else
+        PexBetaW = aa * ev
+    End If
+End Function
+
+' R's rpois(): inversion from a table below a mean of 10, Ahrens and Dieter's
+' PD (1982) from 10, as R 4.3's rpois.c computes them.
+Private Function PexRPois(ByVal mu As Double) As Double
+    Dim pp(1 To 35) As Double, p0 As Double, p As Double, q As Double, u As Double
+    Dim k As Long, s As Double, d As Double, bigl As Double, g As Double, pois As Double
+    Dim fk As Double, difmuk As Double, omega As Double, b1 As Double, b2 As Double
+    Dim c0 As Double, c1 As Double, c2 As Double, c3 As Double, c As Double
+    Dim px As Double, py As Double, fx As Double, fy As Double, e As Double, t As Double
+    If mu < 0 Or mu >= PEX_INF Then PexStop "rpois(): the mean must be 0 or above, and finite"
+    If mu <= 0 Then
+        PexRPois = 0
+        Exit Function
+    End If
+    If mu < 10 Then
+        p0 = Exp(-mu)
+        p = p0
+        q = p0
+        For k = 1 To 35
+            p = p * (mu / k)
+            q = q + p
+            pp(k) = q
+        Next k
+        Do
+            u = PexU()
+            If u <= p0 Then
+                PexRPois = 0
+                Exit Function
+            End If
+            For k = 1 To 35
+                If u <= pp(k) Then
+                    PexRPois = k
+                    Exit Function
+                End If
+            Next k
+        Loop
+    End If
+    s = Sqr(mu)
+    d = 6 * mu * mu
+    bigl = Int(mu - 1.1484)
+    g = mu + s * PexN()
+    If g >= 0 Then
+        pois = Int(g)
+        If pois >= bigl Then
+            PexRPois = pois
+            Exit Function
+        End If
+        fk = pois
+        difmuk = mu - fk
+        u = PexU()
+        If d * u >= difmuk * difmuk * difmuk Then
+            PexRPois = pois
+            Exit Function
+        End If
+    End If
+    omega = 0.3989422804014327 / s
+    b1 = (1# / 24#) / mu
+    b2 = 0.3 * b1 * b1
+    c3 = (1# / 7#) * b1 * b2
+    c2 = b2 - 15 * c3
+    c1 = b1 - 6 * b2 + 45 * c3
+    c0 = 1 - b1 + 3 * b2 - 15 * c3
+    c = 0.1069 / mu
+    If g >= 0 Then
+        PexPoisF mu, s, omega, c0, c1, c2, c3, pois, fk, difmuk, px, py, fx, fy
+        If fy - u * fy <= py * Exp(px - fx) Then
+            PexRPois = pois
+            Exit Function
+        End If
+    End If
+    Do
+        e = PexExpRand()
+        u = 2 * PexU() - 1
+        If u >= 0 Then t = 1.8 + Abs(e) Else t = 1.8 - Abs(e)
+        If t > -0.6744 Then
+            pois = Int(mu + s * t)
+            fk = pois
+            difmuk = mu - fk
+            PexPoisF mu, s, omega, c0, c1, c2, c3, pois, fk, difmuk, px, py, fx, fy
+            If c * Abs(u) <= py * Exp(px + e) - fy * Exp(fx + e) Then Exit Do
+        End If
+    Loop
+    PexRPois = pois
+End Function
+
+' rpois.c's "subroutine F": px, py, fx and fy at pois.
+Private Sub PexPoisF(ByVal mu As Double, ByVal s As Double, ByVal omega As Double, _
+        ByVal c0 As Double, ByVal c1 As Double, ByVal c2 As Double, ByVal c3 As Double, _
+        ByVal pois As Double, ByVal fk As Double, ByVal difmuk As Double, ByRef px As Double, _
+        ByRef py As Double, ByRef fx As Double, ByRef fy As Double)
+    Dim del As Double, v As Double, x As Double
+    If pois < 10 Then
+        px = -mu
+        py = mu ^ pois / PexFactorial(CLng(pois))
+    Else
+        del = (1# / 12#) / fk
+        del = del * (1 - 4.8 * del * del)
+        v = difmuk / fk
+        If Abs(v) <= 0.25 Then
+            px = fk * v * v * (((((((0.125006 * v - 0.1384794) * v + 0.1421878) * v - _
+                0.1661269) * v + 0.2000118) * v - 0.2500068) * v + 0.3333333) * v - 0.5) - del
+        Else
+            px = fk * Log(1 + v) - difmuk - del
+        End If
+        py = 0.3989422804014327 / Sqr(fk)
+    End If
+    x = (0.5 - difmuk) / s
+    x = x * x
+    fx = -0.5 * x
+    fy = omega * (((c3 * x + c2) * x + c1) * x + c0)
+End Sub
+
+' k! for k from 0 to 9, as rpois.c's table.
+Private Function PexFactorial(ByVal k As Long) As Double
+    Dim j As Long, f As Double
+    f = 1
+    For j = 2 To k
+        f = f * j
+    Next j
+    PexFactorial = f
+End Function
+
+' R's rbinom(): inversion for a mean below 30, Kachitvichyanukul and
+' Schmeiser's BTPE (1988) from 30, as R 4.3's rbinom.c computes them; R's
+' casts to int truncate towards 0 (Fix).
+Private Function PexRBinom(ByVal nin As Double, ByVal pp As Double) As Double
+    Dim n As Long, ix As Long, m As Long, i As Long, k As Long, ixd As Double
+    Dim p As Double, q As Double, np As Double, r As Double, g As Double, qn As Double
+    Dim f As Double, u As Double, v As Double, x As Double, ffm As Double, fm As Double
+    Dim npq As Double, p1 As Double, p2 As Double, p3 As Double, p4 As Double
+    Dim xm As Double, xl As Double, xr As Double, c As Double, al As Double
+    Dim xll As Double, xlr As Double, amaxp As Double, ynorm As Double, alv As Double
+    Dim x1 As Double, f1 As Double, z As Double, w As Double, z2 As Double, x2 As Double
+    Dim f2 As Double, w2 As Double, bound As Double, done As Boolean, ok As Boolean
+    If nin <> Int(nin) Or nin < 0 Or pp < 0 Or pp > 1 Then
+        PexStop "rbinom(): the size must be a whole number from 0 and the probability from 0 to 1"
+    End If
+    If nin = 0 Or pp = 0 Then
+        PexRBinom = 0
+        Exit Function
+    End If
+    If pp = 1 Then
+        PexRBinom = nin
+        Exit Function
+    End If
+    If nin >= 2147483647# Then PexStop "rbinom(): the macro draws sizes below 2147483647"
+    n = CLng(nin)
+    If pp < 1 - pp Then p = pp Else p = 1 - pp
+    q = 1 - p
+    np = n * p
+    r = p / q
+    g = r * (n + 1)
+    If np < 30 Then
+        qn = PexPowDi(q, n)
+        Do
+            ix = 0
+            f = qn
+            u = PexU()
+            done = False
+            Do
+                If u < f Then
+                    done = True
+                    Exit Do
+                End If
+                If ix > 110 Then Exit Do
+                u = u - f
+                ix = ix + 1
+                f = f * (g / ix - r)
+            Loop
+            If done Then Exit Do
+        Loop
+    Else
+        ffm = np + p
+        m = Fix(ffm)
+        fm = m
+        npq = np * q
+        p1 = Fix(2.195 * Sqr(npq) - 4.6 * q) + 0.5
+        xm = fm + 0.5
+        xl = xm - p1
+        xr = xm + p1
+        c = 0.134 + 20.5 / (15.3 + fm)
+        al = (ffm - xl) / (ffm - xl * p)
+        xll = al * (1 + 0.5 * al)
+        al = (xr - ffm) / (xr * q)
+        xlr = al * (1 + 0.5 * al)
+        p2 = p1 * (1 + c + c)
+        p3 = p2 + c / xll
+        p4 = p3 + c / xlr
+        Do
+            u = PexU() * p4
+            v = PexU()
+            If u <= p1 Then
+                ix = Fix(xm - p1 * v + u)
+                Exit Do
+            End If
+            ok = True
+            If u <= p2 Then
+                x = xl + (u - p1) / c
+                v = v * c + 1 - Abs(xm - x) / p1
+                If v > 1 Or v <= 0 Then ok = False Else ix = Fix(x)
+            ElseIf u > p3 Then
+                ixd = Fix(xr - Log(v) / xlr)
+                If ixd > n Then
+                    ok = False
+                Else
+                    ix = ixd
+                    v = v * (u - p3) * xlr
+                End If
+            Else
+                ixd = Fix(xl + Log(v) / xll)
+                If ixd < 0 Then
+                    ok = False
+                Else
+                    ix = ixd
+                    v = v * (u - p2) * xll
+                End If
+            End If
+            If ok Then
+                k = Abs(ix - m)
+                If k <= 20 Or k >= npq / 2 - 1 Then
+                    f = 1
+                    If m < ix Then
+                        For i = m + 1 To ix
+                            f = f * (g / i - r)
+                        Next i
+                    ElseIf m <> ix Then
+                        For i = ix + 1 To m
+                            f = f / (g / i - r)
+                        Next i
+                    End If
+                    If v <= f Then Exit Do
+                Else
+                    amaxp = (k / npq) * ((k * (k / 3 + 0.625) + 0.1666666666666) / npq + 0.5)
+                    ynorm = -CDbl(k) * k / (2 * npq)
+                    alv = Log(v)
+                    If alv < ynorm - amaxp Then Exit Do
+                    If alv <= ynorm + amaxp Then
+                        x1 = ix + 1
+                        f1 = fm + 1
+                        z = n + 1 - fm
+                        w = n - ix + 1
+                        z2 = z * z
+                        x2 = x1 * x1
+                        f2 = f1 * f1
+                        w2 = w * w
+                        bound = xm * Log(f1 / x1) + (n - m + 0.5) * Log(z / w) + _
+                            (ix - m) * Log(w * p / (x1 * q)) + _
+                            (13860 - (462 - (132 - (99 - 140 / f2) / f2) / f2) / f2) / f1 / 166320 + _
+                            (13860 - (462 - (132 - (99 - 140 / z2) / z2) / z2) / z2) / z / 166320 + _
+                            (13860 - (462 - (132 - (99 - 140 / x2) / x2) / x2) / x2) / x1 / 166320 + _
+                            (13860 - (462 - (132 - (99 - 140 / w2) / w2) / w2) / w2) / w / 166320
+                        If alv <= bound Then Exit Do
+                    End If
+                End If
+            End If
+        Loop
+    End If
+    If pp > 0.5 Then ix = n - ix
+    PexRBinom = ix
+End Function
+
+' R's R_pow_di(): x to the whole power n (n above 0) by repeated squaring.
+Private Function PexPowDi(ByVal x As Double, ByVal n As Long) As Double
+    Dim xn As Double
+    xn = 1
+    Do
+        If (n And 1) = 1 Then xn = xn * x
+        n = n \ 2
+        If n = 0 Then Exit Do
+        x = x * x
+    Loop
+    PexPowDi = xn
+End Function
+
+' R's rnbinom(): a Poisson count of a gamma mean, by size and prob, or by size
+' and mu (rnbinom_mu(); mu above 0).
+Private Function PexRNBinom(ByVal size As Double, ByVal prob As Double, _
+        ByVal mu As Double) As Double
+    If size <= 0 Then PexStop "rnbinom(): the size must be above 0"
+    If size >= PEX_INF Then size = gDblMax / 2
+    If mu > 0 Then
+        PexRNBinom = PexRPois(PexRGamma(size, mu / size))
+    Else
+        If prob <= 0 Or prob > 1 Then PexStop "rnbinom(): the probability must be above 0, up to 1"
+        If prob = 1 Then
+            PexRNBinom = 0
+        Else
+            PexRNBinom = PexRPois(PexRGamma(size, (1 - prob) / prob))
+        End If
+    End If
+End Function
+
+' WARDEN's rgamma_mse(): R's gamma draw of a mean and standard error (the
+' mean itself for a standard error or mean of 0, as R draws nothing then).
+Private Function PexRGammaMse(ByVal m As Double, ByVal se As Double) As Double
+    Dim sc As Double
+    If se = 0 Or m = 0 Then
+        PexRGammaMse = m
+        Exit Function
+    End If
+    sc = se * se / m
+    PexRGammaMse = PexRGamma(m / sc, sc)
+End Function
+
+' WARDEN's rbeta_mse(): R's beta draw of a mean and standard error (the mean
+' itself for a standard error of 0, D114).
+Private Function PexRBetaMse(ByVal m As Double, ByVal se As Double) As Double
+    Dim alpha As Double
+    If se = 0 Then
+        PexRBetaMse = m
+        Exit Function
+    End If
+    If m <= 0 Or m >= 1 Then PexStop "rbeta_mse(): the mean must be between 0 and 1"
+    alpha = ((1 - m) / (se * se) - (1 / m)) * (m * m)
+    PexRBetaMse = PexRBeta(alpha, alpha * ((1 / m) - 1))
 End Function
 
 ' sample.int(n, size, replace): the recorded values while n, size and replace
@@ -1619,6 +2481,9 @@ Private Function PexSampleInt(ByVal n As Variant, ByVal size As Variant, _
         same = PexSame(gD(gRow, 6), nn) And PexSame(gD(gRow, 7), cnt) And _
             PexSame(gD(gRow, 8), -CDbl(r))
     End If
+    ' Changed: R's R_unif_index() takes other bits for another n, from R's
+    ' state before the draw for the rest of the part (D396).
+    If Not same Then PexFollow "sample.int"
     ReDim out(1 To cnt)
     If same Then
         For k = 1 To cnt
@@ -2084,12 +2949,12 @@ Private Function PexNextStandard(ByVal kind As String) As Double
         End If
         gRow = gRow + 1
         gChanged = gChanged + 1
-        gMrgOn = False
+        PexOffStep
     ElseIf gMrgOn And PexStreamExact(gDrawFn) Then
         PexNextStandard = PexStreamStandard(gDrawFn)
         gCont = gCont + 1
     Else
-        gMrgOn = False
+        PexOffStep
         PexNextStandard = PexFromUniform(kind, PexOwnUniform())
         gOwn = gOwn + 1
     End If
@@ -2233,11 +3098,13 @@ Private Function PexQNBinom(ByVal u As Double, ByVal size As Double, ByVal prob 
 End Function
 
 ' A draw of event times (draw_tte()'s "poisgamma"): the times recorded, while
-' its rate, theta and time observed are those of PExEasy's run; it has no
-' standard values, so a change of them stops the macro.
+' its rate, theta, time observed and seed (its standard value) are those of
+' PExEasy's run; it has no standard values, so a change of them stops the
+' macro.
 Private Function PexDrawTimes(ByVal fn As String, ByVal a1 As Variant, ByVal a2 As Variant, _
-        ByVal a3 As Variant) As Variant
+        ByVal a3 As Variant, ByVal seed As Variant) As Variant
     Dim cnt As Long, k As Long, out() As Variant
+    gSeedOn = False
     If gRow > gRowEnd Then
         PexStop fn & "(): the macro makes these event times only as PExEasy drew them; " & _
             "write the workbook again from PExEasy"
@@ -2246,6 +3113,12 @@ Private Function PexDrawTimes(ByVal fn As String, ByVal a1 As Variant, ByVal a2 
             PexSame(gD(gRow, 7), PexNth(a2, 1)) And PexSame(gD(gRow, 8), PexNth(a3, 1))) Then
         PexStop fn & "(): an input changed its parameters, and the macro makes these event " & _
             "times only as PExEasy drew them; write the workbook again from PExEasy"
+    End If
+    If Not IsNull(seed) And Not IsEmpty(gD(gRow, 10)) Then
+        If Not PexSame(gD(gRow, 10), CDbl(PexNth(seed, 1))) Then
+            PexStop fn & "(): an input changed its seed, and the macro makes these event " & _
+                "times only as PExEasy drew them; write the workbook again from PExEasy"
+        End If
     End If
     cnt = CLng(gD(gRow, 5))
     If cnt = 0 Then
@@ -2427,7 +3300,10 @@ Private Sub PexWrite(res As Variant, ByVal seconds As Double)
         CStr(Int(seconds * 10 + 0.5) / 10) & " seconds: " & gReplayed & _
         " random numbers as PExEasy drew them, " & gChanged & _
         " made again from their standard values, " & gCont & _
-        " from the patients' streams as R makes them, " & gOwn & " from the macro's own generator."
+        " from the patients' streams as R makes them, " & gOwn & _
+        " from the macro's own generator; " & gOff & _
+        " parts of patients' draws out of step with R's (their later draws differ from " & _
+        "PExEasy's by chance)."
 End Sub
 
 Private Sub PexFailed(ByVal msg As String)
@@ -4015,7 +4891,7 @@ Private Sub PexRunShared(res() As Variant)
     ReDim gQOn(1 To PEX_N_PATIENTS, 1 To PEX_N_EVENTS)
     ReDim gPEnd(1 To PEX_N_PATIENTS)
     ReDim gPt(1 To PEX_N_PATIENTS, 1 To PEX_N_STATE + 1)
-    ReDim gPtE(1 To PEX_N_PATIENTS, 1 To 10)
+    ReDim gPtE(1 To PEX_N_PATIENTS, 1 To 18)
     ReDim gHT(1 To 64)
     ReDim gHE(1 To 64)
     ReDim gHV(1 To 64)
@@ -4034,14 +4910,17 @@ Private Sub PexRunShared(res() As Variant)
         gPrevTime = 0
         PexRestoreRun
         PexGroup p, gStrategy
+        PexPart 1
         PexPatientItems
         For k = 1 To PEX_N_EVENTS
             gEvTime(k) = PEX_INF
             gEvOn(k) = False
         Next k
+        PexPart 2
         PexStrategyItems
         ' The items' changes due at the start, then the change event at the next.
         If PEX_N_CHANGES > 0 Then gEvTime(PEX_CHANGE_EV) = PexChanges(2, gArrival)
+        PexPart 3
         PexStart
         finite = False
         For k = 1 To PEX_N_EVENTS
@@ -4121,6 +5000,7 @@ End Sub
 ' its arrival, its place among the recorded random numbers and its changes at
 ' set times made so far.
 Private Sub PexSavePt(ByVal p As Long)
+    Dim j As Long
     PexSaveItems p
     gPtE(p, 10) = gChangeN
     gPtE(p, 1) = gTime
@@ -4131,9 +5011,16 @@ Private Sub PexSavePt(ByVal p As Long)
     gPtE(p, 6) = gWH1
     gPtE(p, 7) = gWH2
     gPtE(p, 8) = gWH3
+    ' The patient's stream of R's generator (D396).
+    For j = 0 To 5
+        gPtE(p, 11 + j) = gMrg(j)
+    Next j
+    gPtE(p, 17) = -CDbl(gMrgOn)
+    gPtE(p, 18) = -CDbl(gInStep)
 End Sub
 
 Private Sub PexLoadPt(ByVal p As Long)
+    Dim j As Long
     PexLoadItems p
     gChangeN = CLng(gPtE(p, 10))
     gTime = gPtE(p, 1)
@@ -4144,6 +5031,12 @@ Private Sub PexLoadPt(ByVal p As Long)
     gWH1 = CLng(gPtE(p, 6))
     gWH2 = CLng(gPtE(p, 7))
     gWH3 = CLng(gPtE(p, 8))
+    For j = 0 To 5
+        gMrg(j) = gPtE(p, 11 + j)
+    Next j
+    gMrgOn = gPtE(p, 17) <> 0
+    gInStep = gPtE(p, 18) <> 0
+    gSeedOn = False
 End Sub
 
 ' A random stream's state (its size, the numbers drawn, the last number and

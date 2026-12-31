@@ -825,10 +825,137 @@ threshold_cases <- list(hiv_threshold = list(base = "hiv", parameter = "c_lami",
                                              n = 11L),
                         ssd_sim_threshold = list(base = "ssd_sim", parameter = "cost.int",
                                                  intervention = "int", n = 4L, patients = 100L))
+# The draws R makes by rejection (D396): a binomial draw in the patients'
+# items (cancer_sim), seeded draws in events on one clock (beds_sim), and
+# vectors of binomial, gamma and beta draws in the run's items, some drawing
+# nothing in the base case (scotcvd_sim); `ranges` gives other ranges, `only`
+# keeps the analysis to these parameters.
 dsa_reruns <- list(ssd_sim_dsarun = list(base = "ssd_sim", patients = 300L),
                    sick_sicker_microsim_dsarun = list(base = "sick_sicker_microsim",
                                                       patients = 100L,
-                                                      vary = c("p_HS1", "rr_S1", "c_S2", "u_S1")))
+                                                      vary = c("p_HS1", "rr_S1", "c_S2", "u_S1")),
+                   cancer_sim_dsarun = list(base = "cancer_sim", patients = 100L,
+                                            vary = "p_female",
+                                            only = c("p_female", "b_female_sp")),
+                   beds_sim_dsarun = list(base = "beds_sim", patients = 60L,
+                                          only = c("coef_noint", "HR_int")),
+                   scotcvd_sim_dsarun = list(base = "scotcvd_sim", patients = 40L,
+                                             vary = c("simd_mean", "p_male"),
+                                             ranges = list(p_diabetes = c(0.05, 0.15),
+                                                           cpd_sd = c(2, 6)),
+                                             only = c("simd_mean", "p_male", "p_diabetes",
+                                                      "cpd_sd")))
+
+# The macro's copies of R's draws by rejection (D396) against R's own draws:
+# a test macro, added for the check to a small simulation's macro, loads R's
+# state before each run of draws, makes them with the macro's copies of R's
+# algorithms and writes them with the state after them on Random numbers
+# (column BH); every value and state must be R's.
+macro_draws_cases <- c(
+  lapply(list(c(0.05, 1), c(0.3, 0.37), c(0.999, 12.5), c(1, 1), c(1.5, 2), c(3.686, 1),
+              c(3.7, 0.5), c(8, 1), c(13.022, 3), c(13.1, 1), c(50, 0.1), c(1000, 1)),
+         \(p) list(fn = "rgamma", p = c(p, 0), r = \(n) stats::rgamma(n, p[1], scale = p[2]))),
+  list(list(fn = "draw_tte gamma", p = c(2.5, 0.8, 0),
+            r = \(n) stats::rgamma(n, 2.5, rate = 0.8))),
+  lapply(list(c(0.2, 0.3), c(0.5, 10), c(1, 1), c(1.5, 2.5), c(3, 0.3), c(20, 10), c(0, 0),
+              c(2, 0)),
+         \(p) list(fn = "rbeta", p = c(p, 0), r = \(n) stats::rbeta(n, p[1], p[2]))),
+  lapply(c(0.001, 0.5, 3, 9.99, 10, 10.5, 25, 100, 1234.5, 1e5),
+         \(mu) list(fn = "rpois", p = c(mu, 0, 0), r = \(n) stats::rpois(n, mu))),
+  lapply(list(c(1, 0.3), c(10, 0.5), c(50, 0.2), c(100, 0.29), c(100, 0.31), c(1000, 0.05),
+              c(1000, 0.5), c(1e5, 0.7), c(37, 0.9), c(5000, 0.999), c(200, 0.6)),
+         \(p) list(fn = "rbinom", p = c(p, 0), r = \(n) stats::rbinom(n, p[1], p[2]))),
+  lapply(list(c(2, 0.3), c(0.5, 0.9), c(30, 0.05)),
+         \(p) list(fn = "rnbinom", p = c(p, 0), r = \(n) stats::rnbinom(n, p[1], p[2]))),
+  lapply(list(c(2, 3.5), c(0.5, 40)),
+         \(p) list(fn = "rnbinom", p = c(p[1], p[1] / (p[1] + p[2]), p[2]),
+                   r = \(n) stats::rnbinom(n, p[1], mu = p[2]))),
+  lapply(list(c(5, 2), c(100, 30), c(3, 0)),
+         \(p) list(fn = "rgamma_mse", p = c(p, 0), r = \(n) rgamma_mse(n, p[1], p[2]))),
+  lapply(list(c(0.3, 0.1), c(0.9, 0.05), c(0.5, 0)),
+         \(p) list(fn = "rbeta_mse", p = c(p, 0), r = \(n) rbeta_mse(n, p[1], p[2]))))
+
+check_macro_draws <- function(ex) {
+  n_each <- 300L
+  old <- RNGkind("L'Ecuyer-CMRG", "Inversion", "Rejection")
+  on.exit(RNGkind(old[1L], old[2L], old[3L]), add = TRUE)
+  cases <- lapply(seq_along(macro_draws_cases), function(k) {
+    cs <- macro_draws_cases[[k]]
+    set.seed(1000L + k)
+    st <- .pex_sim_unsigned(.Random.seed[-1L])
+    v <- as.numeric(cs$r(n_each))
+    c(cs, list(state = st, values = v, after = .pex_sim_unsigned(.Random.seed[-1L])))
+  })
+  num <- function(x) {
+    out <- sprintf("%.15g", x)
+    if (as.numeric(out) != x) out <- sprintf("%.17g", x)
+    toupper(out)
+  }
+  total <- length(cases) * (n_each + 6L)
+  code <- c("", "Public Sub PEX_TestDraws()", "    Dim r As Long, out() As Variant",
+            sprintf("    ReDim out(1 To %d, 1 To 1)", total),
+            "    gDblMax = PexDblMax()", "    r = 1",
+            vapply(cases, function(cs) {
+              sprintf("    PexTestRun \"%s\", %s, %s, %s, %d, %s, r, out", cs$fn, num(cs$p[1]),
+                      num(cs$p[2]), num(cs$p[3]), n_each,
+                      paste(vapply(cs$state, num, ""), collapse = ", "))
+            }, ""),
+            sprintf("    Worksheets(\"Random numbers\").Range(\"BH1:BH%d\").Value = out", total),
+            "End Sub", "",
+            "Private Sub PexTestRun(ByVal fn As String, ByVal p1 As Double, ByVal p2 As Double, _",
+            "        ByVal p3 As Double, ByVal cnt As Long, ByVal s0 As Double, ByVal s1 As Double, _",
+            "        ByVal s2 As Double, ByVal s3 As Double, ByVal s4 As Double, ByVal s5 As Double, _",
+            "        ByRef r As Long, out() As Variant)",
+            "    Dim k As Long, j As Long",
+            "    gMrg(0) = s0", "    gMrg(1) = s1", "    gMrg(2) = s2", "    gMrg(3) = s3",
+            "    gMrg(4) = s4", "    gMrg(5) = s5", "    gMrgOn = True",
+            "    For k = 1 To cnt", "        out(r, 1) = PexRejectValue(fn, p1, p2, p3)",
+            "        r = r + 1", "    Next k",
+            "    For j = 0 To 5", "        out(r, 1) = gMrg(j)", "        r = r + 1", "    Next j",
+            "End Sub")
+  ns <- asNamespace("PExEasy")
+  orig <- get(".pex_vba_sim_engine", envir = ns)
+  if (bindingIsLocked(".pex_vba_sim_engine", ns)) unlockBinding(".pex_vba_sim_engine", ns)
+  assign(".pex_vba_sim_engine", paste(c(orig, code), collapse = "\n"), envir = ns)
+  on.exit(assign(".pex_vba_sim_engine", orig, envir = ns), add = TRUE)
+  m <- pex_example("cancer_sim")
+  m$settings$patients <- 5L
+  orig_file <- suppressMessages(pex_write_xlsx(m, file.path(work, paste0(ex, ".xlsm")),
+                                               live = TRUE))
+  bare <- file.path(work, "bare", basename(orig_file))
+  strip_values(orig_file, bare)
+  system(sprintf("env -u LD_LIBRARY_PATH PEX_MACRO=PEX_TestDraws python3 %s %s %s %s >/dev/null 2>&1",
+                 shQuote(normalizePath("tools/xlsx_recalc.py")), shQuote(profile),
+                 shQuote(file.path(work, "lo")), shQuote(bare)))
+  lo_file <- file.path(work, "lo", basename(orig_file))
+  if (!file.exists(lo_file)) {
+    return(data.frame(example = ex, result = "FAILED", detail = "LibreOffice wrote no file"))
+  }
+  cells <- read_cells(lo_file)
+  d <- cells[cells$sheet == "Random numbers" & grepl("^BH[0-9]+$", cells$ref), ]
+  got <- d$num[order(as.integer(sub("^BH", "", d$ref)))]
+  want <- unlist(lapply(cases, function(cs) c(cs$values, cs$after)), use.names = FALSE)
+  if (length(got) != length(want)) {
+    return(data.frame(example = ex, result = "FAILED",
+                      detail = sprintf("the test macro wrote %d of %d values", length(got),
+                                       length(want))))
+  }
+  rel <- abs(got - want) / pmax(abs(want), 1e-300)
+  states <- unlist(lapply(seq_along(cases), function(k) (k - 1L) * (n_each + 6L) + n_each + 1:6))
+  bad_case <- unique(ceiling(which(rel > 1e-13) / (n_each + 6L)))
+  ok <- all(rel[states] == 0) && !length(bad_case)
+  data.frame(example = ex, result = if (ok) "passed" else "FAILED",
+             detail = sprintf(paste("%d runs of %d draws by the macro's copies of R's algorithms",
+                                    "(%s): worst relative difference %.1e, states after each run",
+                                    "%s%s"),
+                              length(cases), n_each,
+                              paste(unique(vapply(cases, `[[`, "", "fn")), collapse = ", "),
+                              max(rel), if (all(rel[states] == 0)) "identical" else "DIFFER",
+                              if (length(bad_case)) paste0("; runs differing: ",
+                                paste(vapply(cases[bad_case], function(cs)
+                                  paste0(cs$fn, "(", paste(cs$p, collapse = ", "), ")"), ""),
+                                  collapse = "; ")) else ""))
+}
 
 # Models written with a PSA and an EVSI of pex_evsi() (stage 8b): Live EVSI
 # against the R computation of its own method, for each design it takes.
@@ -890,6 +1017,7 @@ check_simulation <- function(cells, patients) {
 }
 
 check <- function(ex) {
+  if (ex == "macro_draws") return(check_macro_draws(ex))
   # A policy by what is seen (stage 10c): Live POMDP after the macro
   # PEX_RunPOMDP against pex_pomdp(): the policy's cost, QALYs and standard
   # error, its first choice, the value of its plan at the start, the shares on
@@ -1229,6 +1357,16 @@ check <- function(ex) {
       m$parameters$dsa_low[k] <- 0.8 * m$parameters$value[k]
       m$parameters$dsa_high[k] <- 1.2 * m$parameters$value[k]
     }
+    for (nm in names(dre$ranges)) {
+      k <- m$parameters$name == nm
+      m$parameters$dsa_low[k] <- dre$ranges[[nm]][1L]
+      m$parameters$dsa_high[k] <- dre$ranges[[nm]][2L]
+    }
+    if (!is.null(dre$only)) {
+      k <- !m$parameters$name %in% dre$only
+      m$parameters$dsa_low[k] <- NA
+      m$parameters$dsa_high[k] <- NA
+    }
     dsa <- pex_run_dsa(m)
     orig <- suppressMessages(pex_write_xlsx(m, file.path(work, paste0(ex, ".xlsx")), dsa = dsa,
                                             live = TRUE))
@@ -1536,7 +1674,7 @@ if (!length(examples)) {
                 names(dsa_reruns), names(twoway_cases), names(threshold_cases), names(scen_cases),
                 names(access_cases), names(rl_cases), names(pomdp_cases),
                 paste0(dceas, "_dcea"), paste0("sd_", eval(formals(pex_sd_example)$name)),
-                names(sd_extra), names(net_extra), paste0(mdps, "_mdp"))
+                names(sd_extra), names(net_extra), paste0(mdps, "_mdp"), "macro_draws")
 }
 out <- do.call(rbind, lapply(examples, check))
 print(out, right = FALSE, row.names = FALSE)

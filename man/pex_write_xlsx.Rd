@@ -143,17 +143,25 @@ distribution, and Simulation the means, the comparison and each patient's
 totals, PExEasy's until the macro runs. With the inputs as written the
 macro gives PExEasy's results; when an input changes a draw's parameters,
 it makes the draw from the number's place in its distribution, as R does
-for most draws, and the draws a patient makes past those of PExEasy's run
-(a patient who lives longer) come from the patient's own stream of random
-numbers, kept on Random numbers, as R makes them (stage 9a): for draws by
-inversion and R's exponential ones, with any input, the macro gives what
-PExEasy gives. Patients who share resources run on one clock, as the
-constrained engine runs them, with resources of units (pre-emptive ones and
-units that change at set times included), group sessions, shared values and
-linked patients, whose group functions and signals it runs as PExEasy does
-(stage 7). Simulations with resources in a model that is not constrained,
-or draws the macro does not make, are refused with a message (D384, stages
-6 and 7). With
+for draws by inversion, and the draws a patient makes past those of
+PExEasy's run (a patient who lives longer) come from the patient's own
+stream of random numbers, kept on Random numbers, as R makes them (stage
+9a). A draw R makes by rejection (gamma, beta, Poisson, binomial and
+negative binomial draws, WARDEN's \code{rgamma_mse()} and \code{rbeta_mse()},
+\code{sample()}) whose parameters change is made by the macro's copies of R's
+algorithms from R's state before it, kept on Random numbers, and the rest
+of that part of the patient's draws goes on with R's stream; seeded draws
+come from the seed's stream, as R's \code{set.seed()} makes it (D396). So with
+any input the macro gives what PExEasy gives with the same seed, its status
+line counting any draw that comes from elsewhere; event times of a
+Poisson-gamma process it takes only as PExEasy drew them, and stops when an
+input changes their parameters or seed. Patients who share resources run
+on one clock, as the constrained engine runs them, with resources of units
+(pre-emptive ones and units that change at set times included), group
+sessions, shared values and linked patients, whose group functions and
+signals it runs as PExEasy does (stage 7). Simulations with resources in a
+model that is not constrained, or draws the macro does not make, are
+refused with a message (D384, stages 6 and 7). With
 \code{psa}, Live PSA holds each sample's costs and QALYs as PExEasy's PSA gave
 them (each sample with random numbers of its own), with the mean net
 benefits, the probabilities of being the most cost-effective, the

@@ -388,10 +388,50 @@ test_that("the Random numbers sheet keeps where each patient's stream goes on (D
   rec <- .pex_sim_record(m)
   expect_length(rec$streams, 6L)
   expect_true(all(lengths(rec$streams) == 6L))
-  # Patients who share resources keep the macro's own generator.
-  cm <- pex_example("clinic_sim")
-  cm$settings$patients <- 3L
-  expect_length(.pex_sim_record(cm)$streams, 0L)
+  # Patients who share resources keep their own streams too (D396).
+  bm <- pex_example("beds_sim")
+  bm$settings$patients <- 3L
+  expect_length(.pex_sim_record(bm)$streams, 6L)
+})
+
+test_that("the recording keeps each draw's part, R's states before draws and seeds (D396)", {
+  m <- pex_example("cancer_sim")
+  m$settings$patients <- 10L
+  rows <- .pex_sim_rows(.pex_sim_record(m)$draws)
+  expect_setequal(unique(rows$part), c(1L, 3L))
+  b <- attr(rows, "before")
+  expect_identical(rows$fn[b$row], rep("rbinom", 10L))
+  # R's state before each binomial draw gives that draw again.
+  old_kind <- RNGkind()
+  old_seed <- get0(".Random.seed", envir = globalenv())
+  on.exit({
+    RNGkind(old_kind[1L], old_kind[2L], old_kind[3L])
+    if (is.null(old_seed)) rm(".Random.seed", envir = globalenv()) else
+      assign(".Random.seed", old_seed, envir = globalenv())
+  })
+  RNGkind("L'Ecuyer-CMRG")
+  again <- vapply(seq_along(b$row), function(k) {
+    st <- b$state[[k]]
+    assign(".Random.seed", c(10407L, suppressWarnings(as.integer(ifelse(st >= 2^31, st - 2^32,
+                                                                          st)))),
+           envir = globalenv())
+    stats::rbinom(1L, rows$p1[b$row[k]], rows$p2[b$row[k]])
+  }, 1)
+  expect_identical(as.numeric(again), rows$value[b$row])
+  # A seeded draw keeps its seed as its third parameter, and the macro sets it.
+  beds <- pex_example("beds_sim")
+  beds$settings$patients <- 4L
+  rows <- .pex_sim_rows(.pex_sim_record(beds)$draws)
+  expect_false(anyNA(rows$p3[rows$fn == "draw_tte exp"]))
+  code <- .pex_xlsx_live(beds, "About", .pex_xlsx_settings(beds))$vba$PExEasySim
+  expect_true(any(grepl("^ *PexSeed ", code)))
+  expect_true(any(grepl("^Private Const PEX_N_BEFORE As Long = 1$", code)))
+  # The seed of event times of a Poisson-gamma process is their standard value.
+  ex <- pex_example("exacerbations")
+  ex$settings$patients <- 5L
+  rows <- .pex_sim_rows(.pex_sim_record(ex)$draws)
+  pg <- rows[rows$fn == "draw_tte poisgamma", ]
+  expect_false(anyNA(pg$standard))
 })
 
 test_that("a simulation's two-way and threshold analyses are run by its macro (D384, 9b and 9c)", {
