@@ -2739,6 +2739,72 @@ test_that("step 4 of a simulation asks for a place people wait for (L47, D398)",
   }
 })
 
+test_that("a curve fitted on the Fit page fills a move's boxes in years (L42)", {
+  fit <- function(dist, unit, values, label = dist,
+                  pars = .pex_wizard_curve_families[[dist]]$pars) {
+    structure(list(curve = list(name = "x", distribution = dist, label = label, unit = unit,
+                                clock = "time"),
+                   parameters = data.frame(name = c(paste0("x_", pars), "x_age", "x_smoker"),
+                                           value = values)),
+              class = "pex_survival_fit")
+  }
+  id <- .pex_wizard_id
+  t <- c(0.5, 2, 7)
+  surv <- \(dist, t, a, b) {
+    f <- get(paste0("surv_", dist))
+    if (dist == "exponential") f(t, a) else f(t, a, b)
+  }
+  cases <- list(exponential = c(0.02, NA), weibull = c(1.4, 60), weibull_ph = c(0.8, 0.01),
+                gompertz = c(0.004, 0.01), loglogistic = c(1.6, 40), lognormal = c(3.5, 0.9))
+  for (dist in names(cases)) {
+    v <- cases[[dist]]
+    x <- fit(dist, "months", c(v[!is.na(v)], -0.02, 0.4))
+    r <- .pex_wizard_fit_boxes(x, "Healthy", "Sick", 60, "Smoker")$values
+    expect_identical(r[[id("wz_cd", "Healthy", "Sick")]], dist)
+    b <- r[[id("wz_cb", "Healthy", "Sick")]]
+    # The curve in years gives the fit's survival in months at the same times.
+    expect_equal(surv(dist, t, r[[id("wz_ca", "Healthy", "Sick")]], if (is.numeric(b)) b),
+                 surv(dist, 12 * t, v[1L], v[2L]), tolerance = 1e-12, label = dist)
+    expect_identical(r[[id("wz_cc", "Healthy", "Sick", "age")]], -0.02)
+    expect_identical(r[[id("wz_cc", "Healthy", "Sick", "Smoker")]], 0.4)
+    expect_identical(r[[id("wz_mv", "Healthy", "Sick")]], "")
+  }
+  years <- .pex_wizard_fit_boxes(fit("weibull", "years", c(1.4, 5, -0.02, 0.4)), "Healthy", "Sick",
+                                 60, "Smoker")
+  expect_match(years$note, "name the fit healthy_sick on the Fit page", fixed = TRUE)
+  expect_match(.pex_wizard_fit_boxes(fit("gamma", "years", c(1, 1, 0, 0),
+                                         pars = c("shape", "rate")), "Healthy", "Sick", 60,
+                                     "Smoker")$error, "The Fit page's curve is gamma")
+  expect_match(.pex_wizard_fit_boxes(fit("weibull", "years", c(1.4, 5, -0.02, 0.4)), "Healthy",
+                                     "Sick", 60, "Woman")$error,
+               "The covariate smoker of the Fit page's curve is neither the age nor")
+  expect_match(.pex_wizard_fit_boxes(NULL, "Healthy", "Sick", 60, "Smoker")$error,
+               "Fit a curve on the Fit page")
+})
+
+test_that("Fill from the Fit page fills a move's boxes of step 4 (L42)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  fake <- structure(list(curve = list(name = "x", distribution = "weibull", label = "Weibull",
+                                      unit = "years", clock = "time"),
+                         parameters = data.frame(name = c("x_shape", "x_scale", "x_age"),
+                                                 value = c(1.4, 9, -0.02))),
+                    class = "pex_survival_fit")
+  server <- function(input, output, session) {
+    .pex_wizard_server(input, output, session, \(...) NULL, fitted = \() fake)
+  }
+  shiny::testServer(server, {
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(wz_age = 60, wz_traits = "", wz_fill_move = "Healthy\tSick", wz_fill = 1)
+    expect_identical(sent[[.pex_wizard_id("wz_cd", "Healthy", "Sick")]]$value, "weibull")
+    expect_identical(sent[[.pex_wizard_id("wz_cb", "Healthy", "Sick")]]$value, 9)
+    expect_identical(sent[[.pex_wizard_id("wz_cc", "Healthy", "Sick", "age")]]$value, -0.02)
+    expect_identical(sent[[.pex_wizard_id("wz_mv", "Healthy", "Sick")]]$value, "")
+  })
+})
+
 test_that("step 4 of a simulation asks for moves given by fitted curves (L42)", {
   skip_if_not_installed("shiny")
   id <- .pex_wizard_id

@@ -130,8 +130,10 @@ eight steps:
    proportional hazards form, Gompertz, log-logistic or lognormal), its
    parameters in years since the person arrived in the state, and the
    coefficients of the age when the curve starts and of each characteristic
-   on its location parameter, as the fit reports them; each person's curve
-   is then their own, not the curve at the average person. A simulation may
+   on its location parameter, as the fit reports them (Fill from the Fit
+   page fills them from the curve chosen there, converted to years); each
+   person's curve is then their own, not the curve at the average person.
+   A simulation may
    also have a place that people wait for: a state whose people each need one of a number of
    places, such as beds. With none free, people wait in turn where they
    are, and can still move elsewhere or die while they wait; the model

@@ -740,6 +740,12 @@ yearly number), so curves come first, then each person's covariates.
   LibreOffice: wizard_curves (1.0e-14) and its one-way reruns (1.3e-15).
   Tests run once: the builder's new blocks (51 with their neighbours). The
   moves table keeps its columns, so its test is unchanged.
+- 8c, result (31 December 2026, D399): Fill from the Fit page in step 4's
+  curves section (the Fit page's server gives its chosen curve to the
+  builder's). Each family's parameters in months, converted, give the
+  fit's survival at the same times in years to 1e-12; a fit in months and
+  the same data fitted in years give the same boxes; refusals in plain
+  words. Tests run once: the two new blocks with the dialogue's (45).
 - Tests: each family's qcurve() against its quantile function (no effect),
   against numerical integration and uniroot() (effects that last and fade),
   hcurve() and qcurve() inverse to each other; the macro's against R's in
