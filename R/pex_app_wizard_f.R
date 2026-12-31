@@ -291,19 +291,49 @@
   NULL
 }
 
-# The fitted curves a simulation's move can be (L42), by the names of
-# qcurve(): each one's label, its parameters a and b in qcurve()'s order (as
-# flexsurv names them) and its location parameter, which covariates change:
-# times exp() of their coefficients times their values, or plus them for the
-# lognormal curve's meanlog.
+# The fitted curves a simulation's move can be (L42; L48), by the names of
+# qcurve(): each one's label, its parameters in qcurve()'s order (as flexsurv
+# and the Fit page name them; a spline's gammas and knots on log time), and
+# its location parameter, which covariates change: times exp() of their
+# coefficients times their values, or plus them where `additive` (a meanlog,
+# a mu, a spline's gamma0); none for the poly-Weibull, which takes no
+# covariates on the Fit page either.
 .pex_wizard_curve_families <- list(
-  exponential = list(label = "exponential", pars = "rate", location = 1L),
-  weibull = list(label = "Weibull", pars = c("shape", "scale"), location = 2L),
+  exponential = list(label = "exponential", pars = "rate", location = 1L, additive = FALSE),
+  weibull = list(label = "Weibull", pars = c("shape", "scale"), location = 2L, additive = FALSE),
   weibull_ph = list(label = "Weibull (proportional hazards)", pars = c("shape", "scale"),
-                    location = 2L),
-  gompertz = list(label = "Gompertz", pars = c("shape", "rate"), location = 2L),
-  loglogistic = list(label = "log-logistic", pars = c("shape", "scale"), location = 2L),
-  lognormal = list(label = "lognormal", pars = c("meanlog", "sdlog"), location = 1L))
+                    location = 2L, additive = FALSE),
+  gompertz = list(label = "Gompertz", pars = c("shape", "rate"), location = 2L,
+                  additive = FALSE),
+  loglogistic = list(label = "log-logistic", pars = c("shape", "scale"), location = 2L,
+                     additive = FALSE),
+  lognormal = list(label = "lognormal", pars = c("meanlog", "sdlog"), location = 1L,
+                   additive = TRUE),
+  gamma = list(label = "gamma", pars = c("shape", "rate"), location = 2L, additive = FALSE),
+  gengamma = list(label = "generalised gamma", pars = c("mu", "sigma", "Q"), location = 1L,
+                  additive = TRUE),
+  genf = list(label = "generalised F", pars = c("mu", "sigma", "Q", "P"), location = 1L,
+              additive = TRUE),
+  polyweibull = list(label = "poly-Weibull", pars = c("shape1", "scale1", "shape2", "scale2"),
+                     location = NA_integer_, additive = FALSE),
+  spline = list(label = "spline, hazard scale", pars = c("gammas", "knots"), location = 1L,
+                additive = TRUE),
+  spline_odds = list(label = "spline, odds scale", pars = c("gammas", "knots"), location = 1L,
+                     additive = TRUE),
+  spline_normal = list(label = "spline, normal scale", pars = c("gammas", "knots"),
+                       location = 1L, additive = TRUE))
+
+# Numbers written one after another, separated by commas or spaces, such as a
+# spline's gammas: NaN in place of what is not a number.
+.pex_wizard_numbers <- function(x) {
+  if (is.null(x) || length(x) != 1L || is.na(x)) return(numeric(0))
+  parts <- strsplit(trimws(as.character(x)), "[,;[:space:]]+")[[1L]]
+  parts <- parts[nzchar(parts)]
+  vapply(parts, \(v) {
+    n <- suppressWarnings(as.numeric(v))
+    if (length(n) == 1L && !is.na(n)) n else NaN
+  }, 0, USE.NAMES = FALSE)
+}
 
 # The moves that happen: those with a number above 0 in the table of moves of
 # step 4 or in that of the first year in a state (D165), and in a simulation
@@ -433,7 +463,25 @@
   # Moves given by fitted curves (L42): each move's distribution and two
   # parameters, and the coefficients of its covariates ("age" or a
   # characteristic).
-  a$move_curves <- table(a$move_curves, c("from", "to", "dist", "a", "b"), c("a", "b"))
+  # A curve's third and fourth parameters, its cure fraction (0: none) and
+  # kind, and a spline's gammas and knots, written as numbers (L48).
+  cv <- a$move_curves
+  n_cv <- if (is.null(cv)) 0L else nrow(as.data.frame(cv))
+  col <- function(name, default) {
+    v <- if (is.null(cv)) NULL else cv[[name]]
+    if (is.null(v)) rep(default, n_cv) else v
+  }
+  num <- \(v) suppressWarnings(as.numeric(v))
+  cure <- num(col("cure", 0))
+  cure[is.na(cure)] <- 0
+  mixture <- as.logical(col("mixture", TRUE))
+  mixture[is.na(mixture)] <- TRUE
+  a$move_curves <- data.frame(
+    from = as.character(col("from", NA)), to = as.character(col("to", NA)),
+    dist = as.character(col("dist", NA)), a = num(col("a", NA)), b = num(col("b", NA)),
+    c = num(col("c", NA)), d = num(col("d", NA)), cure = cure, mixture = mixture,
+    gamma = as.character(col("gamma", "")), knots = as.character(col("knots", "")),
+    stringsAsFactors = FALSE)
   a$curve_coefs <- table(a$curve_coefs, c("from", "to", "covariate", "coefficient"))
   # A place people wait for (L47, D398): its state ("" for none), name and
   # number of places.
@@ -759,17 +807,41 @@
       if (!(dist %in% names(fam))) {
         return(paste0("Choose the fitted curve of ", move, " from the list."))
       }
-      pars <- fam[[dist]]$pars
-      ok_a <- if (dist %in% c("gompertz", "lognormal")) is.finite(fc$a[k]) else positive(fc$a[k])
-      if (!ok_a) {
-        return(paste0("The ", pars[1L], " of the ", fam[[dist]]$label, " curve of ", move,
-                      " must be a number", if (!(dist %in% c("gompertz", "lognormal"))) {
-                        " above 0"
-                      }, "."))
+      f <- fam[[dist]]
+      what <- paste0(" of the ", f$label, " curve of ", move)
+      if (dist %in% .pex_curve_splines) {
+        g <- .pex_wizard_numbers(fc$gamma[k])
+        kn <- .pex_wizard_numbers(fc$knots[k])
+        if (length(g) < 2L || length(g) != length(kn) || anyNA(g) || anyNA(kn)) {
+          return(paste0("The gammas and the knots", what, " must be numbers, as many of ",
+                        "each, two or more (the knots on log time, as the fit gives them)."))
+        }
+        if (any(diff(kn) <= 0)) return(paste0("The knots", what, " must increase."))
+        if (g[2L] <= 0) {
+          return(paste0("The second gamma (gamma1)", what, " must be above 0, for the curve to ",
+                        "start at 1."))
+        }
+      } else {
+        vals <- c(fc$a[k], fc$b[k], fc$c[k], fc$d[k])
+        # mu, meanlog, Q and a Gompertz shape take any sign; the others are
+        # above 0, an exponential rate 0 or more.
+        signed <- f$pars %in% c("mu", "meanlog", "Q") | (dist == "gompertz" & f$pars == "shape")
+        for (j in seq_along(f$pars)) {
+          ok <- if (signed[j]) is.finite(vals[j]) else if (dist == "exponential") {
+            is.finite(vals[j]) && vals[j] >= 0
+          } else {
+            positive(vals[j])
+          }
+          if (!ok) {
+            return(paste0("The ", f$pars[j], what, " must be a number",
+                          if (!signed[j]) if (dist == "exponential") " of 0 or more" else " above 0",
+                          "."))
+          }
+        }
       }
-      if (dist != "exponential" && !positive(fc$b[k])) {
-        return(paste0("The ", pars[2L], " of the ", fam[[dist]]$label, " curve of ", move,
-                      " must be a number above 0."))
+      if (!(is.finite(fc$cure[k]) && fc$cure[k] >= 0 && fc$cure[k] < 1)) {
+        return(paste0("The share of people cured", " for ", move, " must be a number from 0 to ",
+                      "below 1 (0 or blank: none)."))
       }
       pair <- paste(from, to, sep = "\r")
       if (pair %in% paste(mv$from[mv$number > 0], mv$to[mv$number > 0], sep = "\r")) {
@@ -801,6 +873,10 @@
       }
       if (cov != "age" && !(cov %in% a$traits)) {
         return(paste0("There is no characteristic '", cov, "' in step 3."))
+      }
+      if (identical(fc$dist[fc$from == from & fc$to == to][1L], "polyweibull")) {
+        return(paste0("The poly-Weibull curve of the move from ", from, " to ", to, " takes no ",
+                      "covariates, as on the Fit page: give it no coefficient of ", cov, "."))
       }
       if (!is.finite(cc$coefficient[k])) {
         return(paste0("The coefficient of ", cov, " of the curve of the move from ", from,

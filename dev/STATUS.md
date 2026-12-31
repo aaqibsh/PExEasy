@@ -72,11 +72,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   simulations, before the testing pass): 8a qcurve() and hcurve(), 8b the
   builder's curves, 8c filled from the Fit page, done (D399); the owner's
   answer on the curves beyond the six (L48, "option C"): all the Fit page's
-  other curves too, round 8d. Round 6: the reference
+  other curves too, round 8d, done (D400). Round 6: the reference
   cases and thresholds checked (T8, L37, D395; no national unit costs,
   L46), done; the drafts of T22 in dev/reports/, for the owner to send.
-  Next: round 8d (L48 (c)), then the survey's recount T30; then the
-  testing pass, on the owner's call. The owner, 31 December: the Lab of
+  Next: the survey's recount T30; then the testing pass, on the owner's
+  call. The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every

@@ -532,14 +532,39 @@ live_models <- function() {
       currency = "EUR", discount = 3, wtp = 30000, traits = "Smoker",
       trait_shares = c(Smoker = 25), trait_gains = c(Smoker = 6)))
   }
+  # Round 8d: the builder's other curves (L48): a generalised gamma by age
+  # and a characteristic gained, and a spline by the age on arrival with a
+  # share cured.
+  wizard_curves2 <- function() {
+    .pex_wizard_model(list(
+      name = "Curves", type = "des", strategies = c("No statin", "Statin"),
+      states = c("Healthy", "Sick", "Dead"), start = "Healthy", age = 60, age_sd = 8,
+      other_death = 1, horizon = 15, cycle = "year", patients = 60,
+      moves = data.frame(from = "Healthy", to = "Dead", number = 2),
+      move_curves = data.frame(from = c("Healthy", "Sick"), to = c("Sick", "Dead"),
+                               dist = c("gengamma", "spline"), a = c(2.4, NA),
+                               b = c(0.8, NA), c = c(0.5, NA), d = NA, cure = c(0, 0.2),
+                               mixture = TRUE, gamma = c("", "-1.8, 1.3, 0.05"),
+                               knots = c("", "-2.4, 0.8, 2.1")),
+      curve_coefs = data.frame(from = c("Healthy", "Healthy", "Sick"),
+                               to = c("Sick", "Sick", "Dead"),
+                               covariate = c("age", "Smoker", "age"),
+                               coefficient = c(-0.02, -0.3, 0.02)),
+      effects = data.frame(strategy = "Statin", from = c("Healthy", "Sick"),
+                           to = c("Sick", "Dead"), hr = c(0.5, 0.8)),
+      effect_years = c(Statin = 3), effect_fade = c(Statin = 2),
+      state_costs = c(Healthy = 100, Sick = 2000), utilities = c(Healthy = 0.9, Sick = 0.6),
+      currency = "EUR", discount = 3, wtp = 30000, traits = "Smoker",
+      trait_shares = c(Smoker = 25), trait_gains = c(Smoker = 6)))
+  }
   # Round 8: each person's own fitted curve (L42), drawn by qcurve() with a
   # strategy's hazard ratio that lasts and fades, and drawn again by hcurve()
   # and qcurve() at a gain, each person keeping their luck.
-  curve_sim <- function(dist, a, b) {
-    curve <- paste0("dist = \"", dist, "\", a = ", a, ", b = ", b)
+  curve_sim <- function(dist, a, b, extra = "", patients = 120L) {
+    curve <- paste0("dist = \"", dist, "\", a = ", a, ", b = ", b, extra)
     pex_model(
       type = "des", name = paste("Each person's own", dist, "curve"),
-      settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03, patients = 120L),
+      settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03, patients = patients),
       strategies = c("Usual", "New"),
       parameters = data.frame(name = c("hr_new", "c_year", "years_full", "years_fade"),
                               value = c(0.6, 1000, 3, 2)),
@@ -641,12 +666,32 @@ live_models <- function() {
     wizard_gain_gompertz = wizard_gain("gompertz"),
     wizard_queue = wizard_queue(4),
     wizard_curves = wizard_curves(),
+    wizard_curves2 = wizard_curves2(),
     curve_sim_weibull = curve_sim("weibull", "1.3", "9 * exp(-0.03 * (age - 60))"),
     curve_sim_weibull_ph = curve_sim("weibull_ph", "0.8", "0.08 * exp(0.03 * (age - 60))"),
     curve_sim_exponential = curve_sim("exponential", "0.1 * exp(0.03 * (age - 60))", "1"),
     curve_sim_gompertz = curve_sim("gompertz", "-0.05", "0.15 * exp(0.03 * (age - 60))"),
     curve_sim_loglogistic = curve_sim("loglogistic", "0.9", "6 * exp(-0.03 * (age - 60))"),
     curve_sim_lognormal = curve_sim("lognormal", "1.8 - 0.03 * (age - 60)", "0.9"),
+    # Round 8d (L48 (c)): the other curves, and cure fractions.
+    curve_sim_gamma = curve_sim("gamma", "1.6", "0.3 * exp(0.03 * (age - 60))", patients = 60L),
+    curve_sim_gengamma = curve_sim("gengamma", "1.5 - 0.03 * (age - 60)", "0.8", ", c = 0.6",
+                                   patients = 60L),
+    curve_sim_gengamma_neg = curve_sim("gengamma", "1.5 - 0.03 * (age - 60)", "0.8",
+                                       ", c = -0.6", patients = 60L),
+    curve_sim_genf = curve_sim("genf", "1.5 - 0.02 * (age - 60)", "0.8", ", c = 0.4, d = 1.2",
+                               patients = 60L),
+    curve_sim_polyweibull = curve_sim("polyweibull", "0.7", "8 * exp(-0.02 * (age - 60))",
+                                      ", c = 2.5, d = 12", patients = 60L),
+    curve_sim_spline = curve_sim("spline", "c(-1.8 + 0.03 * (age - 60), 1.3, 0.05, -0.02)",
+                                 "c(-2.4, 0.8, 1.4, 2.1)", patients = 60L),
+    curve_sim_spline_odds = curve_sim("spline_odds", "c(-1.8 + 0.03 * (age - 60), 1.3, 0.05)",
+                                      "c(-2.4, 1.1, 2.1)", patients = 60L),
+    curve_sim_spline_normal = curve_sim("spline_normal", "c(-1.5 + 0.02 * (age - 60), 0.9, 0.04)",
+                                        "c(-2.4, 1.1, 2.1)", patients = 60L),
+    curve_sim_cure = curve_sim("weibull", "1.3", "9 * exp(-0.03 * (age - 60))", ", cure = 0.2"),
+    curve_sim_cure_nonmixture = curve_sim("lognormal", "1.8 - 0.03 * (age - 60)", "0.9",
+                                          ", cure = 0.25, mixture = FALSE", patients = 60L),
     ssd_sim_changes = ssd_sim_changes,
     ssd_sim_changes_backward = ssd_sim_changes_backward,
     ssd_sim_shared = shared(pex_example("ssd_sim")),

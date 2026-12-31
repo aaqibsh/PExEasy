@@ -765,6 +765,19 @@ recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
 
+The help of qcurve() and hcurve() (31 December 2026, L48 answered (c), D400; the owner's
+choice changes the expected result): tests/testthat/test-pex_app_f.R, "help lists the draws
+from fitted curves (L42)", expects the functions' new arguments in their signatures.
+
+The builder's other curves (31 December 2026, L48 answered (c), D400; the owner's choice changes
+the expected results), in tests/testthat/test-pex_app_wizard_f.R: "the checks of a move's
+fitted curve say what to change (L42)" gave "gamma" as a curve the builder refuses, now "beta",
+which it still refuses; "a curve fitted on the Fit page fills a move's boxes in years (L42)"
+refused a gamma fit, now refuses a fit with background hazards, as the builder still does;
+".pex_wizard_answers reads the moves given by fitted curves (L42)" expects the answers' new
+columns (the third and fourth parameters, the cure fraction and kind, a spline's gammas and
+knots) beside the five it had.
+
 The gamma curve taken by qcurve() (31 December 2026, L48 answered (c), D400; the owner's choice
 changes the expected result): tests/testthat/test-pex_des_curve_f.R, "qcurve() and hcurve()
 refuse what is not a curve", gave "gamma" as a family that is refused; it now gives "beta",
