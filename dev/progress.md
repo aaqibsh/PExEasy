@@ -640,6 +640,29 @@ round 8, before the testing pass).
   a part of a patient's events that drew nothing in PExEasy's run, made to
   draw by a changed run, now starts where R's stream for it starts (thr_sim's
   one-way rerun with the setting differed by 3.4e-3 before).
+- 7b, specification (D398): step 4 of a simulation may name a place people
+  wait for (a living state reached by a move, not the start; the places'
+  name; a whole number of places). The model: a resource of that many
+  units, constrained and event_streams on, items got_, queued_, waited_,
+  the outcome of the years waited; the move to the state asks for a place
+  first, and with none free the person waits where they are, the move's
+  other reactions held until the place given back brings it; every other
+  move and death leaves the queue (leave_queue()) or gives the place back;
+  no move to the state drawn again while waiting; the wait counted when
+  served, on leaving the queue and at the end. Step 8 runs all the people
+  and gives the weeks waiting. Tests: structure, checks, answers, the
+  dialogue, step 8; more places than people equal to the model without the
+  queue on one clock; the line never longer than those who joined it.
+- 7b, result (31 December 2026, D398): as specified. Tests run once: the
+  new blocks of test-pex_app_wizard_f.R with their neighbours (the queue's
+  four blocks, step 8's people and sentence, the simulation's structure,
+  answers, checks and reviews). LibreOffice: wizard_queue (four beds,
+  first-year moves, an event) matches PExEasy patient by patient (2.4e-14)
+  and wizard_queue_dsarun's reruns match pex_run_dsa() (3.4e-15). Found:
+  each seize() is a request for one more unit (WARDEN's design, which the
+  macro ports), so the builder asks once; a move drawn again while waiting
+  had put people in the line twice (169 longest against 194 joined, after;
+  214 against 194, before).
 - Found, for the testing pass (written but not run, D157):
   test-pex_sim_step_f.R, "a saved run is plain data and a damaged file is
   refused", greps the saved file for "function", which the model's own

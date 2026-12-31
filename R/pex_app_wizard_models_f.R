@@ -123,6 +123,12 @@
   # The characteristics that people gain during a simulation (L47, D390), in
   # their order: the yearly numbers above 0 (`tg`) and the events of step 2
   # at which people gain them (`tge`).
+  # A place people wait for (L47, D398): in a simulation, a state whose people
+  # each need one of a number of places, waiting in turn when none is free.
+  q <- a$queue
+  queue <- sim && length(q$state) == 1L && isTRUE(q$state %in% living) &&
+    nzchar(q$name %||% "")
+  qkey <- if (queue) .pex_wizard_key(q$name, "place")
   tg <- if (sim) a$trait_gains[intersect(traits, names(a$trait_gains))] else numeric(0)
   tg <- tg[tg > 0]
   tge <- if (sim) a$trait_gain_events[intersect(traits, names(a$trait_gain_events))] else
@@ -160,7 +166,7 @@
            id("ca", names(ca)), id("ce", names(ce)), id("u", living),
            c(rbind(id("ud0", d0$strategy), id("uw0", d0$strategy))),
            c(rbind(id("uda", da$state), id("uwa", da$state))),
-           c(rbind(id("ude", de$event), id("uwe", de$event)))),
+           c(rbind(id("ude", de$event), id("uwe", de$event))), if (queue) id("qn")),
     name = c(if (aged) "age_start", if (spread) "age_sd",
              if (gompertz) c("p_other_death", "other_death_doubling"), if (horizon) "horizon",
              if (psm) "years_1", if (nrow(cv2)) "years_2",
@@ -191,7 +197,8 @@
              c(rbind(paste("u_drop", key[da$state], sep = "_", recycle0 = TRUE),
                      paste("drop_weeks", key[da$state], sep = "_", recycle0 = TRUE))),
              c(rbind(paste("u_drop_event", ekey[de$event], sep = "_", recycle0 = TRUE),
-                     paste("drop_weeks_event", ekey[de$event], sep = "_", recycle0 = TRUE)))),
+                     paste("drop_weeks_event", ekey[de$event], sep = "_", recycle0 = TRUE))),
+             if (queue) paste0("places_", qkey)),
     description = c(
       if (aged) {
         paste0(if (spread) "Average age" else "Age", " at the start, in years (step 3): ",
@@ -293,7 +300,11 @@
       c(rbind(paste0("Drop in quality of life at each ", de$event, ", from 0 to 1 (step 7): ",
                      vapply(de$drop, num, ""), ".", recycle0 = TRUE),
               paste0("Weeks that the drop in quality of life at each ", de$event,
-                     " lasts (step 7): ", vapply(de$weeks, num, ""), ".", recycle0 = TRUE)))),
+                     " lasts (step 7): ", vapply(de$weeks, num, ""), ".", recycle0 = TRUE))),
+      if (queue) {
+        paste0("How many ", q$name, " there are, each for one person in ", q$state,
+               " (step 4): ", num(q$units), ".")
+      }),
     value = c(if (aged) a$age, if (spread) a$age_sd,
               if (gompertz) c(a$other_death / 100, .pex_wizard_doubling_years(a)),
               if (horizon) a$horizon, if (psm) a$curve_years[1L],
@@ -303,7 +314,7 @@
               tee$rr, care,
               gc$cost, unname(yc), unname(c0), unname(ca),
               unname(ce), a$utilities[living], c(rbind(d0$drop, d0$weeks)),
-              c(rbind(da$drop, da$weeks)), c(rbind(de$drop, de$weeks))))
+              c(rbind(da$drop, da$weeks)), c(rbind(de$drop, de$weeks)), if (queue) q$units))
   pars$name <- .pex_wizard_unique(pars$name, .pex_max_name_chars, .pex_des_reserved())
   pars <- .pex_wizard_ranges(pars, a)
   name <- stats::setNames(pars$name, pars$id)
@@ -348,6 +359,8 @@
        event_loss = stats::setNames(loss(id("ude", de$event), id("uwe", de$event)), de$event),
        traits = traits, tkey = tkey, te = te, tother = tother, tee = tee, ef = ef, skey = skey,
        gain_number = stats::setNames(unname(name[id("tg", names(tg))]), names(tg)),
+       queue = if (queue) list(state = q$state, name = q$name, key = qkey,
+                               units = name[[id("qn")]]),
        gain_event = tge,
        psm = psm, cv = cv, ch = ch,
        effect_years = stats::setNames(unname(name[id("ye", names(ye))]), names(ye)),
@@ -479,7 +492,7 @@
     if (is.finite(limit)) hi <- pull(k, worst, max(limit, worst(v)))
   }
   fixed <- c("age", "age_sd", "other", "doubling", "horizon", "t1", "t2", "ye", "yf", "yc",
-             "uw0", "uwa", "uwe")
+             "uw0", "uwa", "uwe", "qn")
   ranged <- !(kind %in% fixed) & hi > lo
   pars$dist[ranged] <- "pert"
   pars$min[ranged] <- pars$dsa_low[ranged] <- lo[ranged]
@@ -953,6 +966,15 @@
   # An event's name is its key where WARDEN takes it as one.
   plain <- grepl("^[a-z]", ekey) & nchar(ekey) >= 2L & !(ekey %in% reserved)
   ev_name <- stats::setNames(fresh(ifelse(plain, ekey, paste0("event_", ekey))), happening)
+  # A place people wait for (L47, D398): the resource, and whether each person
+  # got a place, waits for one, and the years they waited.
+  queue <- p$queue
+  if (!is.null(queue)) {
+    res <- fresh(queue$key)
+    got <- fresh(paste0("got_", queue$key))
+    queued <- fresh(paste0("queued_", queue$key))
+    waited <- fresh(paste0("waited_", queue$key))
+  }
   # The characteristics (D166): whether each person has each one, and their
   # ratios of the moves (named by the moves' ids), of death from other causes
   # and of the events, where a characteristic has one other than 1.
@@ -1156,6 +1178,18 @@
     description = paste("The health state each person is in, by its name: set at the start and",
                         "on arriving in a state (7); the results by health state read it."),
     level = "patient_strategy", expression = .pex_wizard_text(a$start), output = FALSE))
+  if (!is.null(queue)) {
+    items <- rbind(items, data.frame(
+      name = c(got, queued, waited),
+      description = c(
+        paste0("1 if the person got one of the ", queue$name, " on moving to ", queue$state,
+               ", 0 if none was free (7)."),
+        paste0("1 while the person waits for one of the ", queue$name, ", in turn (7)."),
+        paste0("The years the person waited for one of the ", queue$name, ", set when they get ",
+               "one, leave the queue (a move elsewhere, death) or are still waiting at the end ",
+               "(7); the outcome of waiting counts it.")),
+      level = "patient_strategy", expression = "0", output = FALSE))
+  }
   if (length(traits)) {
     # A person's ratio: the product of the ratios of the characteristics, each
     # to the power of whether the person has it (0^0 is 1).
@@ -1598,6 +1632,58 @@
           paste0("has_event(", pending, ", exclude_inf = TRUE)"))
     }
   }
+  # A place people wait for (L47, D398): moving to its state takes one of the
+  # places, and with none free the person stays where they are, in the queue,
+  # their other moves, deaths and events still due; the move comes again when
+  # a place is given back. Leaving the state, or the queue (a move elsewhere,
+  # death), gives the place back or leaves the queue, first. The years waited
+  # count when the place is given, when the person leaves the queue, or at
+  # the end of the time horizon for those still waiting.
+  if (!is.null(queue)) {
+    take <- enter[[queue$state]]
+    in_state <- paste0(state_item, " == ", .pex_wizard_text(queue$state))
+    ev_of <- vapply(rows, `[`, "", 1L)
+    for (k in which(ev_of == take)) {
+      cond <- rows[[k]][6L]
+      rows[[k]][6L] <- paste0(got, " == 1", if (nzchar(cond)) paste0(" && (", cond, ")"))
+    }
+    # A person waiting is in the queue already: the moves to the state drawn
+    # again while they wait (a year after arriving, a characteristic gained,
+    # an effect that ends) are not drawn, as asking again would put them in
+    # the queue twice; the place given back brings the move.
+    for (k in which(nzchar(ev_of) & ev_of != take)) {
+      if (rows[[k]][3L] == "schedule" && rows[[k]][4L] == take) {
+        cond <- rows[[k]][6L]
+        rows[[k]][6L] <- paste0(queued, " == 0", if (nzchar(cond)) paste0(" && (", cond, ")"))
+      }
+    }
+    seized <- list(
+      c(take, "", "set", got, paste0("as.numeric(seize(", res, "))"), ""),
+      c(take, "", "set", queued, paste0("1 - ", got), ""),
+      c(take, "", "set", waited, paste0("ifelse(had_to_queue(", res, ") == 1, queue_time(", res,
+                                         "), 0)"), paste(got, "== 1")))
+    so_far <- c("", "", "set", waited, paste0("queue_time(", res, ")"), paste(queued, "== 1"))
+    given <- function(event) {
+      list(replace(so_far, 1L, event),
+           c(event, "", "set", queued, paste0("ifelse(leave_queue(", res, "), 0, ", queued, ")"),
+             paste(queued, "== 1")),
+           c(event, "", "release", res, take, in_state))
+    }
+    out <- list()
+    seen <- character(0)
+    leave <- c(setdiff(unname(enter[reached]), take), if (other) "other_death")
+    for (k in seq_along(rows)) {
+      e <- rows[[k]][1L]
+      if (!(e %in% seen)) {
+        if (identical(e, take)) out <- c(out, seized)
+        if (e %in% leave) out <- c(out, given(e))
+        if (identical(e, "horizon_end")) out <- c(out, list(replace(so_far, 1L, e)))
+        seen <- c(seen, e)
+      }
+      out[[length(out) + 1L]] <- rows[[k]]
+    }
+    rows <- out
+  }
   cell <- function(j) vapply(rows, \(r) r[j], character(1))
   reactions <- data.frame(event = cell(1L), strategy = cell(2L), action = cell(3L),
                           target = cell(4L), expression = cell(5L), condition = cell(6L))
@@ -1638,6 +1724,12 @@
                "the times of the moves, deaths and events they wait for are then drawn again ",
                "from the new risks, each person keeping their luck")
       },
+      if (!is.null(queue)) {
+        paste0(". People moving to ", queue$state, " each need one of ", num(a$queue$units), " ",
+               queue$name, ": with none free they wait in turn where they are, their other ",
+               "moves still due, and the patients of a strategy share the ", queue$name,
+               " on one clock, each event with random numbers of its own")
+      },
       if (!is.null(p$lasting)) paste0(". S", substring(p$lasting, 2L)),
       ". Each answer is a parameter (5) whose description holds its question; the ",
       "calculations (5) turn the yearly numbers into rates, the items (6) hold each person's ",
@@ -1646,7 +1738,8 @@
     settings = pex_settings(discount_costs = a$discount / 100,
                             discount_effects = a$discount / 100, wtp = a$wtp,
                             currency = p$currency, comparator = p$first, patients = a$patients,
-                            state_item = state_item),
+                            state_item = state_item, constrained = !is.null(queue),
+                            event_streams = !is.null(queue)),
     analysis_settings = pex_analysis_settings(wtp_max = .pex_curves_max(a$wtp)),
     strategies = strategies,
     parameters = p$pars[c("name", "description", "value", "dist", "min", "max", "dsa_low",
@@ -1655,13 +1748,19 @@
     items = items,
     events = events,
     reactions = reactions,
+    resources = if (!is.null(queue)) {
+      data.frame(name = res, description = paste0(queue$name, ", each for one person in ",
+                                                  queue$state, " (step 4)"),
+                 kind = "units", expression = queue$units)
+    },
     outcomes = data.frame(
       variable = c("utility", "care", if (treatment) "treatment", if (once) "one_off",
-                   if (lost) "one_off_qaly", event_item, unname(ev_n)),
+                   if (lost) "one_off_qaly", event_item, unname(ev_n),
+                   if (!is.null(queue)) waited),
       kind = c("qaly", "cost", if (treatment) "cost", if (once) "cost", if (lost) "qaly",
-               if (costly) "cost", rep("other", length(happening))),
+               if (costly) "cost", rep("other", length(happening) + !is.null(queue))),
       accrual = c(rep("ongoing", 2L + treatment),
-                  rep("instant", once + lost + costly + length(happening))),
+                  rep("instant", once + lost + costly + length(happening) + !is.null(queue))),
       description = c("QALYs: the quality of life of each person's state over time",
                       "Costs of care in each person's state",
                       if (treatment) "Each strategy's own costs, such as a drug or a test",
@@ -1676,7 +1775,11 @@
                       },
                       if (costly) "Costs of the events of step 2, such as a stay in hospital",
                       paste0("Number of times ", happening, " happens per person",
-                             recycle0 = TRUE))))
+                             recycle0 = TRUE),
+                      if (!is.null(queue)) {
+                        paste0("Years waited for ", queue$name, " per person, counted when a ",
+                               "place is given, when a person leaves the queue, or at the end")
+                      })))
 }
 
 # The review of step 8 -------------------------------------------------------------

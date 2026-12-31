@@ -412,6 +412,14 @@
   a$trait_effects <- table(a$trait_effects, c("trait", "from", "to", "hr"))
   a$trait_other <- named(a$trait_other)
   a$trait_event_effects <- table(a$trait_event_effects, c("trait", "event", "rr"))
+  # A place people wait for (L47, D398): its state ("" for none), name and
+  # number of places.
+  q <- a$queue
+  a$queue <- list(state = as.character(q$state %||% "")[1L],
+                  name = trimws(as.character(q$name %||% "")[1L]),
+                  units = suppressWarnings(as.numeric(q$units %||% NA))[1L])
+  if (is.na(a$queue$state)) a$queue$state <- ""
+  if (is.na(a$queue$name)) a$queue$name <- ""
   a$effect_years <- named(a$effect_years)
   a$effect_fade <- named(a$effect_fade)
   a$cost_years <- named(a$cost_years)
@@ -706,6 +714,18 @@
     if (!is.null(twice)) {
       return(paste0("The number of times a year that ", twice[1L], " happens in ", twice[2L],
                     " is given more than once."))
+    }
+    # A place people wait for (L47, D398), in a simulation.
+    q <- a$queue
+    if (a$type == "des" && nzchar(q$state %||% "")) {
+      if (!(q$state %in% living) || identical(q$state, a$start) || !(q$state %in% up$to)) {
+        return(paste0("People wait for a place in ", q$state, ": it must be a living state that ",
+                      "a move of the table reaches, not where everyone starts."))
+      }
+      if (!nzchar(q$name)) return("Name the places people wait for, such as Beds.")
+      if (!(is.finite(q$units) && q$units >= 1 && q$units == round(q$units))) {
+        return(paste0("The number of ", q$name, " must be a whole number of 1 or more."))
+      }
     }
     NULL
   },

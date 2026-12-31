@@ -316,12 +316,19 @@
       sum(ev$per_patient[ev$strategy == s & ev$event == event])
     }
     # The model counts each event that happens again and again in an outcome
-    # of its own, the only ones of kind "other", in the order of the events.
+    # of its own, of kind "other", in the order of the events, and then the
+    # years waited for a place (D398).
     oc <- results$model$outcomes
-    n_var <- stats::setNames(oc$variable[oc$kind == "other"], happening)
+    other_vars <- oc$variable[oc$kind == "other"]
+    n_var <- stats::setNames(other_vars[seq_along(happening)], happening)
+    queue <- nzchar(a$queue$state %||% "")
     count <- function(s, e) {
       out <- results$outcomes
       out$value_undisc[out$strategy == s & out$variable == n_var[[e]]]
+    }
+    waited <- function(s) {
+      out <- results$outcomes
+      out$value_undisc[out$strategy == s & out$variable == other_vars[length(other_vars)]]
     }
     facts <- vapply(strategies, function(s) {
       row <- results$summary[results$summary$strategy == s, ]
@@ -336,7 +343,12 @@
              },
              one(100 * share(s, "horizon_end")), "% are alive at the end (",
              if (lifetime) paste("age", .pex_wizard_max_age) else paste("year", num(a$horizon)),
-             ")", .pex_wizard_events_fact(s, happening, count), "; average cost ",
+             ")", .pex_wizard_events_fact(s, happening, count),
+             if (queue) {
+               paste0("; ", one(365.25 / 7 * waited(s)), " weeks waiting for ", a$queue$name,
+                      " per person")
+             },
+             "; average cost ",
              .pex_money(row$cost_undisc, trimws(a$currency)), ".")
     }, character(1), USE.NAMES = FALSE)
     note <- paste0("These numbers come from a simulation of ",
@@ -421,6 +433,9 @@
 # most, with the average person's characteristics (D166), but at least
 # .pex_wizard_review_min people (D164).
 .pex_wizard_review_patients <- function(a) {
+  # People who share places wait for each other, so fewer of them would wait
+  # less (L47, D398): all of them run.
+  if (nzchar(a$queue$state %||% "")) return(as.integer(a$patients))
   web <- isTRUE(getOption("pexeasy.web"))
   n <- min(a$patients, if (web) .pex_wizard_web_review_people else .pex_wizard_review_people)
   r <- .pex_wizard_event_rates(a, "average")
@@ -590,6 +605,11 @@
       required(get("wz_horizon")),
     cycle = text(get("wz_cycle")),
     patients = if (sim) required(get("wz_patients")) else NA,
+    # A place people wait for (L47, D398).
+    queue = if (sim) {
+      list(state = text(get("wz_queue_state")), name = text(get("wz_queue_name")),
+           units = number(get("wz_queue_units")))
+    },
     moves = moves,
     first_year = first_year,
     event_rates = event_rates,
@@ -1119,6 +1139,9 @@
   living <- .pex_lines(states)
   living <- living[-length(living)]
   start <- text("wz_start", "")
+  # The states people can wait for a place in (L47, D398).
+  waits <- setdiff(living, start)
+  qstate <- text("wz_queue_state", "")
   other <- get("wz_other")
   web <- isTRUE(getOption("pexeasy.web"))
   # On the website, simulations run once the simulation engine is installed:
@@ -1350,7 +1373,21 @@
              sim_only(intro("How many people move between the states within a year, as studies",
                             "or registries report it: the simulation turns the numbers into the",
                             "rates at which each person moves.")),
-             shiny::uiOutput("wz_moves")),
+             shiny::uiOutput("wz_moves"),
+             # A place people wait for (L47, D398).
+             sim_only(
+               intro("A place people wait for, if any: a state whose people each need one of a",
+                     "number of places, such as beds. With none free, people wait in turn",
+                     "where they are, and can still move elsewhere or die while they wait."),
+               shiny::div(class = "pex-inline",
+                          shiny::selectInput("wz_queue_state", "State that needs a place",
+                                             c("None" = "", stats::setNames(waits, waits)),
+                                             selected = if (qstate %in% waits) qstate else "",
+                                             width = "16rem"),
+                          shiny::textInput("wz_queue_name", "The places, such as Beds",
+                                           text("wz_queue_name", ""), width = "12rem"),
+                          .pex_wizard_field("wz_queue_units", number("wz_queue_units", NULL),
+                                            "How many places")))),
         step(5, "What changes the risks",
              markov_only(intro("How each strategy changes the moves and the events of step 4,",
                                "compared with the first.")),
@@ -1455,6 +1492,16 @@
     start <- input$wz_start
     shiny::updateSelectInput(session, "wz_start", choices = living,
                              selected = if (isTRUE(start %in% living)) start else living[1L])
+  }, ignoreInit = TRUE)
+  # The states people can wait for a place in: the living ones but the start
+  # (L47, D398).
+  shiny::observeEvent(list(input$wz_states, input$wz_start), {
+    living <- .pex_lines(input$wz_states)
+    waits <- setdiff(living[-length(living)], input$wz_start)
+    chosen <- input$wz_queue_state
+    shiny::updateSelectInput(session, "wz_queue_state",
+                             choices = c("None" = "", stats::setNames(waits, waits)),
+                             selected = if (isTRUE(chosen %in% waits)) chosen else "")
   }, ignoreInit = TRUE)
   # Step 3's life table fills in the yearly risk of death from other causes at
   # the age at the start and the years in which it doubles, from a Gompertz

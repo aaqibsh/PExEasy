@@ -1366,6 +1366,57 @@ test_that("a simulation's rate ratios stop after their years", {
   expect_equal(ev$count[1], ev$count[2])
 })
 
+test_that("a simulation's place people wait for takes one on arriving, in turn (L47, D398)", {
+  q <- function(units, ...) {
+    wizard_sim(patients = 200, queue = list(state = "Sick", name = "Beds", units = units), ...)
+  }
+  m <- .pex_wizard_model(q(5))
+  expect_true(m$settings$constrained && m$settings$event_streams)
+  expect_equal(m$resources$name, "beds")
+  expect_equal(m$resources$expression, "places_beds")
+  rx <- m$reactions
+  sick <- rx[rx$event == "to_sick", ]
+  expect_equal(sick$expression[1:2], c("as.numeric(seize(beds))", "1 - got_beds"))
+  expect_true(all(startsWith(sick$condition[-(1:2)], "got_beds == 1")))
+  dead <- rx[rx$event == "to_dead", ]
+  expect_equal(dead$action[1:3], c("set", "set", "release"))
+  expect_equal(dead$expression[1:3], c("queue_time(beds)",
+                                       "ifelse(leave_queue(beds), 0, queued_beds)", "to_sick"))
+  expect_equal(dead$condition[1:3], c("queued_beds == 1", "queued_beds == 1",
+                                      "state == \"Sick\""))
+  expect_equal(rx$condition[rx$event == "horizon_end" & rx$target == "waited_beds"],
+               "queued_beds == 1")
+  v <- pex_validate(m)
+  expect_false(any(v$status %in% c("warning", "error")))
+  expect_match(m$description, "People moving to Sick each need one of 5 Beds", fixed = TRUE)
+  # A move to the state drawn again while a person waits is not drawn: the
+  # queue holds each person once.
+  fy <- data.frame(from = "Healthy", to = "Sick", number = 30)
+  again <- .pex_wizard_model(q(3, first_year = fy))
+  rx2 <- again$reactions
+  expect_true(all(startsWith(rx2$condition[rx2$event == "year_in_healthy" &
+                                             rx2$target == "to_sick"], "queued_beds == 0")))
+  res <- pex_run(again)$resources
+  expect_true(all(res$queued > 0 & res$left_queue > 0 & res$max_queue <= res$queued))
+  # The number of places stays as given, also with ranges.
+  pr <- .pex_wizard_model(q(5, ranges = 0.2))$parameters
+  expect_true(is.na(pr$dsa_low[pr$name == "places_beds"]))
+  # With few places people wait; with more places than people, the results are
+  # the model's without them, on one clock with each event's own numbers.
+  r <- pex_run(m)
+  w <- r$outcomes[r$outcomes$variable == "waited_beds", ]
+  expect_true(all(w$value > 0))
+  weeks <- formatC(365.25 / 7 * w$value_undisc[1L], format = "f", digits = 1, big.mark = ",")
+  expect_match(.pex_wizard_review_sim(q(5), r)$facts[1L],
+               paste0("; ", weeks, " weeks waiting for Beds per person; average cost"),
+               fixed = TRUE)
+  open <- .pex_wizard_model(wizard_sim(patients = 200))
+  open$settings$constrained <- TRUE
+  open$settings$event_streams <- TRUE
+  expect_identical(pex_run(.pex_wizard_model(q(1000)))$summary[c("cost", "qaly")],
+                   pex_run(open)$summary[c("cost", "qaly")])
+})
+
 test_that("the checks of a simulation's answers say what to change", {
   check <- function(step, ...) .pex_wizard_check(wizard_sim(...), step)
   expect_match(check(3, age_sd = 10), "^Step 3\\..*needs the age")
@@ -1622,6 +1673,18 @@ test_that("the checks of characteristics that people gain say what to change (L4
   expect_match(check(trait_gains = c(Smoker = 5, Smoker = 6)), "more than once")
   expect_match(check(trait_gain_events = c(Woman = "Sneeze")),
                "^Step 5\\. Sneeze happens in no state in step 4, so people cannot gain")
+})
+
+test_that("the checks of a place people wait for say what to change (L47, D398)", {
+  check <- function(...) .pex_wizard_check(wizard_sim(queue = list(...)), 4)
+  expect_null(check(state = "Sick", name = "Beds", units = 3))
+  expect_null(check(state = "", name = "", units = NA))
+  expect_match(check(state = "Healthy", name = "Beds", units = 3),
+               paste("^Step 4\\. People wait for a place in Healthy: it must be a living state",
+                     "that a move of the table reaches, not where everyone starts"))
+  expect_match(check(state = "Sick", name = "", units = 3), "Name the places people wait for")
+  expect_match(check(state = "Sick", name = "Beds", units = 2.5), "whole number of 1 or more")
+  expect_match(check(state = "Sick", name = "Beds", units = 0), "whole number of 1 or more")
 })
 
 test_that("the checks of the years that effects and yearly costs last say what to change", {
@@ -2174,6 +2237,11 @@ test_that("step 8 simulates fewer people when events are frequent", {
                       horizon = "lifetime"),
                100)
   expect_equal(people(patients = 50, events = "Fall", event_rates = fall(10), horizon = 20), 50)
+  beds <- list(state = "Sick", name = "Beds", units = 3)
+  expect_equal(people(patients = 20000, queue = beds), 20000)
+  expect_equal(people(patients = 20000, events = "Fall", event_rates = fall(10), horizon = 20,
+                      queue = beds),
+               20000)
 })
 
 test_that("step 8 counts the events of the average person, with the characteristics", {
@@ -2473,6 +2541,16 @@ test_that(".pex_wizard_answers reads the characteristics that people gain (L47)"
   expect_null(.pex_wizard_answers(\(x) inputs[[x]])$trait_gain_events)
 })
 
+test_that(".pex_wizard_answers reads a place people wait for (L47, D398)", {
+  inputs <- list(wz_strategies = "A\nB", wz_states = "Well\nSick\nDead", wz_start = "Well",
+                 wz_type = "des", wz_patients = 1000, wz_horizon = 10, wz_discount = 3,
+                 wz_wtp = 1, wz_queue_state = "Sick", wz_queue_name = "Beds", wz_queue_units = 4)
+  a <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_equal(a$queue, list(state = "Sick", name = "Beds", units = 4))
+  inputs$wz_type <- "markov"
+  expect_null(.pex_wizard_answers(\(x) inputs[[x]])$queue)
+})
+
 test_that(".pex_wizard_answers reads the years that effects and yearly costs last", {
   id <- .pex_wizard_id
   inputs <- list(wz_strategies = "A\nB\nC", wz_states = "Well\nDead", wz_start = "Well",
@@ -2532,6 +2610,14 @@ test_that("steps 6 and 7 ask for one-off costs and drops where people arrive", {
   }
   for (x in c(id("wz_da", "Healthy"), id("wz_da", "Dead"))) {
     expect_false(grepl(x, qol, fixed = TRUE), label = x)
+  }
+})
+
+test_that("step 4 of a simulation asks for a place people wait for (L47, D398)", {
+  skip_if_not_installed("shiny")
+  html <- as.character(.pex_wizard_ui())
+  for (x in c("wz_queue_state", "wz_queue_name", "wz_queue_units")) {
+    expect_match(html, paste0('id="', x, '"'), fixed = TRUE, label = x)
   }
 })
 
