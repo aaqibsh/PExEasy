@@ -765,6 +765,11 @@ recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
 
+The gamma curve taken by qcurve() (31 December 2026, L48 answered (c), D400; the owner's choice
+changes the expected result): tests/testthat/test-pex_des_curve_f.R, "qcurve() and hcurve()
+refuse what is not a curve", gave "gamma" as a family that is refused; it now gives "beta",
+which still is.
+
 Resources in a simulation that is not constrained refused (31 December 2026, D392; the owner's
 choice changes the expected result): tests/testthat/test-pex_des_f.R, "a model with resources
 warns when it is not constrained, draws in reactions or never releases", renamed "resources need
