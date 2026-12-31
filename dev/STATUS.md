@@ -67,13 +67,15 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   rebuilt, unchanged. The owner's answers on the two limits found (31
   December, "1b; 2a"): round 7, each event's own random numbers (7a, the
   setting `event_streams`, D397, done) and then simple queues in the
-  builder (7b, a place people wait for in step 4, D398, done); round 8, L42 (fitted curves with each person's covariates
-  in the builder's simulations, which take no curves yet), now, before the
-  testing pass. Round 6: the reference
+  builder (7b, a place people wait for in step 4, D398, done); round 8, L42
+  (fitted curves with each person's covariates in the builder's
+  simulations, before the testing pass): 8a qcurve() and hcurve(), 8b the
+  builder's curves, 8c filled from the Fit page, done (D399); one choice
+  found, which curves beyond the six (L48). Round 6: the reference
   cases and thresholds checked (T8, L37, D395; no national unit costs,
   L46), done; the drafts of T22 in dev/reports/, for the owner to send.
-  Next: round 8 (L42), then the survey's recount T30; then the testing
-  pass, on the owner's call.
+  Next: the owner's answer on L48 (more curves in the builder), then the
+  survey's recount T30; then the testing pass, on the owner's call.
   Stages 1 to 6d (29 December): every
   model type formulas can express, DSA and PSA by Excel's data tables,
   simulations by a macro that replays PExEasy's random numbers, checked in
