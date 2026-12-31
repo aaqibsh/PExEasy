@@ -12,9 +12,10 @@
 #'
 #' The UK tables are those that NICE's Decision Support Unit recommends for
 #' the QALY shortfall (Technical Support Document 23, updated September
-#' 2026): `"uk_5l"`, the EQ-5D-5L valued with the UK value set of 2026 in the
-#' Health Survey for England of 2017 and 2018 (Hernández Alava and Wailoo
-#' 2026), as NICE adopted that value set in August 2026, and `"uk_3l"`, the
+#' 2026): `"uk_5l"`, the EQ-5D-5L valued with the UK value set of 2026 (Rowen
+#' et al. 2026, [pex_eq5d()]'s `"uk_5l"`) in the Health Survey for England of
+#' 2017 and 2018 (Hernández Alava and Wailoo 2026), as NICE adopted that value
+#' set in August 2026, and `"uk_3l"`, the
 #' EQ-5D-3L in the Health Survey for England of 2014 (Hernández Alava, Pudney
 #' and Wailoo 2022). Both are their models' means for each year of age from
 #' 16 (the youngest age surveyed) to 100. `"ara_brazier"` is Ara and
@@ -284,6 +285,15 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
                decrements = rbind(MO = c(0.069, 0.314), SC = c(0.104, 0.214),
                                   UA = c(0.036, 0.094), PD = c(0.123, 0.386),
                                   AD = c(0.071, 0.236))),
+  # Rowen et al. (2026), the UK's EQ-5D-5L value set (Table 4, as in EuroQol's
+  # scoring code), NICE's from 27 August 2026; EuroQol: "The value set is an
+  # ancillary product that is free to use by anyone" (D394).
+  uk_5l = list(levels = 5L, constant = 0, worst = 0,
+               decrements = rbind(MO = c(0.032, 0.058, 0.179, 0.279),
+                                  SC = c(0.038, 0.060, 0.162, 0.206),
+                                  UA = c(0.049, 0.086, 0.184, 0.212),
+                                  PD = c(0.056, 0.066, 0.371, 0.479),
+                                  AD = c(0.041, 0.126, 0.313, 0.391))),
   # Devlin et al. (2018), England's EQ-5D-5L value set (Table 2, CC BY 4.0).
   england_5l = list(levels = 5L, constant = 0, worst = 0,
                     decrements = rbind(MO = c(0.058, 0.076, 0.207, 0.274),
@@ -299,11 +309,14 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
 #' with a constant taken off any state other than full health and, for value
 #' sets such as the UK's EQ-5D-3L, a further decrement when any dimension is
 #' at its worst level. Built in: `"uk_3l"`, the UK's EQ-5D-3L time trade-off
-#' value set (Dolan 1997; 33333 is -0.594), and `"england_5l"`, England's
-#' EQ-5D-5L value set of Devlin et al. (2018; 55555 is -0.285). Check which
-#' value set your HTA body's reference case asks for. Other countries'
-#' additive value sets can be given as a list in the same form, from their
-#' publications.
+#' value set (Dolan 1997; 33333 is -0.594); `"uk_5l"`, the UK's EQ-5D-5L value
+#' set of Rowen et al. (2026; 55555 is -0.567), which NICE's reference case
+#' uses for topics started after 27 August 2026, valuing EQ-5D-5L answers
+#' directly rather than mapped to the EQ-5D-3L (D394); and `"england_5l"`,
+#' England's EQ-5D-5L value set of Devlin et al. (2018; 55555 is -0.285),
+#' which NICE does not recommend. Check which value set your HTA body's
+#' reference case asks for. Other countries' additive value sets can be given
+#' as a list in the same form, from their publications.
 #'
 #' @param states The health states: five-digit text such as `"11223"`, or a
 #'   matrix or data frame of five columns (mobility, self-care, usual
@@ -318,12 +331,16 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
 #'   Medical Care 35(11), 1095-1108. Devlin NJ, Shah KK, Feng Y, Mulhern B,
 #'   van Hout B (2018). Valuing health-related quality of life: an EQ-5D-5L
 #'   value set for England. Health Economics 27(1), 7-22
-#'   (\doi{10.1002/hec.3564}).
+#'   (\doi{10.1002/hec.3564}). Rowen D, Mukuria C, Bray N, Carlton J,
+#'   Longworth L, Meads D, Oluboyede Y, O'Neill C, Yang Y (2026). A United
+#'   Kingdom value set for the EQ-5D-5L. Value in Health 29(5), 858-869
+#'   (\doi{10.1016/j.jval.2026.03.008}).
 #' @seealso [pex_utility_norms()]
 #' @export
 #'
 #' @examples
 #' pex_eq5d(c("11111", "11112", "21232", "33333"))
+#' pex_eq5d(c("21111", "32432", "55555"), "uk_5l")
 pex_eq5d <- function(states, value_set = "uk_3l") {
   fn <- "pex_eq5d"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)

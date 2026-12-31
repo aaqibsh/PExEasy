@@ -53,9 +53,10 @@ utilities of \code{\link[=pex_general_qalys]{pex_general_qalys()}}.
 \details{
 The UK tables are those that NICE's Decision Support Unit recommends for
 the QALY shortfall (Technical Support Document 23, updated September
-2026): \code{"uk_5l"}, the EQ-5D-5L valued with the UK value set of 2026 in the
-Health Survey for England of 2017 and 2018 (Hernández Alava and Wailoo
-2026), as NICE adopted that value set in August 2026, and \code{"uk_3l"}, the
+2026): \code{"uk_5l"}, the EQ-5D-5L valued with the UK value set of 2026 (Rowen
+et al. 2026, \code{\link[=pex_eq5d]{pex_eq5d()}}'s \code{"uk_5l"}) in the Health Survey for England of
+2017 and 2018 (Hernández Alava and Wailoo 2026), as NICE adopted that value
+set in August 2026, and \code{"uk_3l"}, the
 EQ-5D-3L in the Health Survey for England of 2014 (Hernández Alava, Pudney
 and Wailoo 2022). Both are their models' means for each year of age from
 16 (the youngest age surveyed) to 100. \code{"ara_brazier"} is Ara and
