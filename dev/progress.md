@@ -669,6 +669,13 @@ round 8, before the testing pass).
   functions table (item 99) now writes; test-pex_io_f.R, "the R script runs
   the PSA of every scenario and subgroup and a DCEA", expects the DCEA's
   line without the `patients = 1000` the script now writes.
+  test-pex_app_wizard_f.R (the whole file run: 103 tests, 4 failing, the
+  same on main): ".pex_wizard_review asks about answers that are allowed
+  but unusual", "the reviews ask about unusual events, in the order of the
+  steps", "the reviews take both years of the moves that differ in the
+  first year" and "the reviews ask about years that change nothing and
+  count events while effects last" each get one review prompt more than
+  they expect.
 
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
