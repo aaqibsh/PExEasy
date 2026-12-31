@@ -346,12 +346,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-205 features rated again after they were built (to 2026-12-27); not counted in the tables above.
+210 features rated again after they were built (to 2026-12-31); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 432 | 18 | 25 | 1 |
+| With the updates | 434 | 18 | 23 | 1 |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -560,4 +560,9 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | C41 Combined discrete and continuous simulation | No | Partial | 2026-12-27 | a89b53f |
 | L24 Change parameters while a simulation runs | No | Yes | 2026-12-27 | a89b53f |
 | M15 Step through a run and inspect it | Partial | Yes | 2026-12-27 | a89b53f |
+| K30 Model translated into code or a spreadsheet | Partial | Yes | 2026-12-31 | a2094f3 |
+| K33 Interactive value dossiers | No | Yes | 2026-12-31 | a2094f3 |
+| K14 Simulation statistics as worksheet functions | No | Partial | 2026-12-31 | a2094f3 |
+| D19 Links to spreadsheet models | Partial | Partial | 2026-12-31 | a2094f3 |
+| L33 Runs inside desktop spreadsheet software | No | No | 2026-12-31 | a2094f3 |
 

@@ -83,8 +83,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   Round 6: the reference
   cases and thresholds checked (T8, L37, D395; no national unit costs,
   L46), done; the drafts of T22 in dev/reports/, for the owner to send.
-  Next: the survey's recount T30; then the testing pass, on the owner's
-  call. The owner, 31 December: the Lab of
+  Then T30, the survey's recount, done on 31 December: 434 of 476
+  features Yes, 18 Partial, 23 No (K30 and K33 Yes, K14 Partial); the
+  pages keep the count of 26 December until the testing pass. Next: the
+  testing pass, on the owner's call. The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every
@@ -165,8 +167,8 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   good): Open, Check test and release, After the release, Gaps and limits,
   Cancelled, Done. Its private page comes from `Rscript dev/master/build.R`.
 - Before the testing pass: the owner's answers of 31 December (MASTER.md,
-  "To build now"); nothing waits on the owner's choice. The testing pass
-  starts on the owner's call.
+  "To build now"), all built; nothing waits on the owner's choice. The
+  testing pass starts on the owner's call.
   After the release: 143, 150 to 153, 253, 257, 261. GitHub Issues collect
   others' bugs and ideas; an item gets an issue only if others could help
   (D379 9C).

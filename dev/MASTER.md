@@ -23,7 +23,8 @@ is open (the choices you answered and the features built before the testing pass
 section 6, the gaps they closed under "Gaps closed"); round 9, the EQ-5D-3L to 5L mapping
 (L39), done (D401), the UK's columns of the DSU's tables shipped (your choice L49 (a)); round
 10, the interactive value dossiers (256), moved to now as you asked and done as one web page
-file without scripts, the reason at its top (your choice (a), D402). Earlier that day: rounds 1 to 8d built from
+file without scripts, the reason at its top (your choice (a), D402). Then T30, the survey's recount:
+434 of 476 features Yes, 18 Partial, 23 No. Earlier that day: rounds 1 to 8d built from
 your answers to every open choice (D389 to D400); your rule that the testing pass starts on
 your call; the survey's recount renumbered T30, as T20 was taken. Before, on 30 December
 2026: the live Excel model done where feasible (72); the engine profiled, with no change (86);
@@ -49,12 +50,8 @@ experimental arm not adjusted).
 
 ### To build now, before the testing pass
 
-Your answers of 31 December 2026, in Claude's order, a pull request each; then the testing
-pass, on your call. What is built is in section 6 ("Built before the testing pass").
-
-| # | Feature | Your choice | Size | Status |
-|---|---|---|---|---|
-| T30, T22 | The survey's recount and the drafts of the reports | Once the last feature is in; you send the reports at the release. | S | T22's drafts done (round 6, dev/reports/); T30 to do, after round 8 |
+Your answers of 31 December 2026, in Claude's order, a pull request each: all built (section 6,
+"Built before the testing pass"). The testing pass waits on your call.
 
 ### To build after the testing pass
 
@@ -76,7 +73,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T5 | The macOS check |  | Claude | Before release | To do |
 | T6 | A code review and a security review of everything changed since 11.9 | Then everything that fails is fixed. | Claude | Before release | To do |
 | T7 | The test gaps filled | The PSA edge cases of `run_sim_parallel()`, the DSA and PSA buttons in `testServer()`, tests of the browser code; tests that name the EVSI by moment matching, the noisy-OR and noisy-MAX nodes of `pex_network()` and `pex_plot_formula()` (found by the side chat, 30 December); the app test of the site's workflow, written before D379 ran the site's check on pull requests. | Claude | Before release | To do |
-| T30 | The tools survey's count made again (numbered T20 until 31 December 2026, a number the release already had) | The owner, 30 December: the homepage, the Why page and the videos keep the count of 26 December until the testing pass. The recount takes in everything built by then (the updates file ends on 27 December; K30, the live workbook, is now in full); E36's evidence names `pex_plot_survival_psa()`, which is not a function. The side chat then changes the pages, the videos and the narration in one go. | Claude | At the testing pass | To do |
+| T30 | The tools survey's count made again (numbered T20 until 31 December 2026, a number the release already had) | The owner, 30 December: the homepage, the Why page and the videos keep the count of 26 December until the testing pass. The recount takes in everything built by then (the updates file ends on 27 December; K30, the live workbook, is now in full); E36's evidence names `pex_plot_survival_psa()`, which is not a function. The side chat then changes the pages, the videos and the narration in one go. | Claude | Done on 31 December 2026; anything built later added at the testing pass | Done: 434 Yes, 18 Partial, 23 No and 1 out of scope of 476 features (432, 18 and 25 on 27 December): K30 and K33 now Yes, K14 Partial, D19's and L33's notes, and E36's evidence (pex_psa_curves()) corrected (dev/surveys/tools-survey-2/results.md). The pages keep the count of 26 December until the testing pass, as you chose |
 
 ### Checks by hand
 
@@ -235,6 +232,7 @@ Your answers of 31 December 2026 to every open choice, a pull request each.
 | L39 | The EQ-5D-3L to 5L mapping | NICE's interim methods statement of 27 August 2026 asks for EQ-5D-3L answers mapped to the UK 5L value set (the NICE DSU's mapping, Hernández Alava et al. 2023, its April 2026 release with the value set of Rowen et al. 2026). Your choice, 31 December 2026 ("Build"): before the testing pass, if its licence allows. | Done (round 9, D401): `pex_eq5d_map()` and the app's EQ-5D tool, the UK's columns of the DSU's tables built in, other countries' from the DSU's table given; the DSU's own R function gives the same results exactly |
 | L49 | The NICE DSU's EQ-5D mapping tables shipped | Option (a): the UK's columns, the values unchanged, with the citation, as eq5dsuite and eq5d ship them (the DSU states no licence). | Done (round 9, D401): inst/pexeasy/eq5d_map_uk.rds, listed in inst/COPYRIGHTS |
 | 256 | Interactive value dossiers | Your choice, 31 December 2026: now, after round 9, before the testing pass; option (a), one web page file without scripts, as the report, the reason for that given up front ("1a with reason upfront for so"): sections that open and close, the model's parts written in from the model, and the results for other inputs switched by buttons of HTML alone; the Present page's link for re-running the model. | Done (round 10, D402): `pex_dossier()`, the model's `dossier` rows (page 8 of the app) and Save and export's card; one page without scripts, the reason at its top, the inputs' buttons made of HTML and CSS alone |
+| T30, T22 | The survey's recount and the drafts of the reports | Once the last feature is in; you send the reports at the release. | Done: T22's drafts (round 6, dev/reports/); T30, the recount, on 31 December 2026 (section 2) |
 
 ### Trees and cohort models
 
