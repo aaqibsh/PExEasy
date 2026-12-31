@@ -1,5 +1,6 @@
 # PExEasy 1.0.0
 
+* Simulations whose patients arrive over time: `next_event_time()` now gives the time of the patient's next event since the patient arrived, as `time` and `get_event()` do, in PExEasy and in the live workbook; it gave the time on the analysis's clock, so `next_event_time() - time` was too large by the arrival time (D389).
 * The builders' step 8 writes average costs as the results do, with the currency before the amount (₹163,787 or EUR 163,787) where it came after.
 * The acceptability curves reach past the model's threshold: a threshold set in the app or by a builder above the curves' highest threshold raises it to a round number at least twice the threshold, where it stayed at 100,000 and hid a threshold of 200,000; a model opened keeps its own.
 * The fit page's card for treatment switching offers the two-stage method and IPCW besides RPSFTM, and bootstraps the hazard ratio of the adjusted data; using an IPCW adjustment fits the curves to the weighted periods (L44).

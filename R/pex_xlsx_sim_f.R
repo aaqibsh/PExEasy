@@ -789,7 +789,9 @@
       x <- sub(m$exclude_inf %||% FALSE)
       return(out(paste0("PexHasEvent(", cx$events[[ev]], ", ", x$val, ")"), "s", x$pre))
     },
-    next_event_time = return(out("PexNextEventTime()")))
+    # On the patient's clock with arrivals, as the other times (D389).
+    next_event_time = return(out(if (isTRUE(cx$arrives)) "(PexNextEventTime() - gArrival)" else
+                                   "PexNextEventTime()")))
   stop(f, "() has no macro translation yet")
 }
 

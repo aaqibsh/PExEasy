@@ -1222,7 +1222,8 @@
     if (what %in% c("from", "to") &&
         (name %in% c("curtime", "prevtime") || .pex_des_time_plain(v))) next
     if (what == "discount" && name %in% c("drc", "drq")) next
-    end <- if (identical(v, quote(next_event()$time))) {
+    end <- if (identical(v, quote(next_event()$time)) ||
+               identical(v, quote((next_event()$time - arrival)))) {
       paste0(" (next_event_time() gives no time at a patient's last event, and Inf when the ",
              "events left never happen).")
     } else {

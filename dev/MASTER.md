@@ -5,9 +5,8 @@ and release, what waits until after the release, the known gaps of the code, wha
 cancelled, and what is done. Claude keeps it. Item numbers never change, so items can be
 picked by number; done and cancelled items keep theirs, as decisions and notes cite them.
 
-**Waiting on you:** the choices in section 1, the builder's characteristics that change
-(L42, L47) first; the authors' names and the description (T18);
-your checks, trial and pilot (T11 to T14 and T16).
+**Waiting on you:** the authors' names and the description (T18); your checks, trial and pilot
+(T11 to T14 and T16); your call to start the testing pass, once the work in section 1 is done.
 
 **The release waits on:** the testing pass (T1 to T7), the checks by hand (T8 to T10), your
 checks, trial and pilot (T11 to T16), the names and the description (T18), and the tutorial
@@ -16,12 +15,17 @@ and videos (T27).
 **Your standing choices:** infectious-disease and transmission models never; meta-analysis and
 evidence synthesis are a separate project; the live Excel model (72) built in full where
 feasible, with an alternative where PExEasy's method cannot be copied (30 December 2026);
-testing once the website and its look are final, with a pilot just before the release.
+testing once the website and its look are final, with a pilot just before the release; the
+testing pass starts only on your call, once the work before it is done (31 December 2026).
 
-Last change, 30 December 2026: the live Excel model done where feasible (72); the engine
-profiled, with no change (86); the largest files and functions split (88, L32); treatment
-switching adjusted by IPCW (L44); outcomes in their own units in the DSA and scenarios (part
-of L34); the website's story live (266).
+Last change, 31 December 2026: your answers to every open choice (section 1, "To build now");
+next_event_time() on the patient's own clock with arrivals (D389, round 1); your rule that the
+testing pass starts on your call; T29 marked done (main is protected); the survey's recount
+renumbered T30, as T20 was taken. Before, on 30 December
+2026: the live Excel model done where feasible (72); the engine profiled, with no change (86);
+the largest files and functions split (88, L32); treatment switching adjusted by IPCW (L44);
+outcomes in their own units in the DSA and scenarios (part of L34); the website's story live
+(266).
 
 ## 1. Open: your choice and what to build
 
@@ -30,15 +34,7 @@ or more.
 
 ### Waiting on your choice
 
-Claude's view is in each row; the first holds up the work before the testing pass.
-
-| # | Choice | The options, and Claude's view | Status |
-|---|---|---|---|
-| L47 | Characteristics that change during a simulation, in the builder (with L42) | When a person's risk factor changes partway through a health state, the times already drawn for their next events no longer fit. (a) Draw those times again from the new risk, each person keeping their luck: exact, as the simulation pages work. (b) Check and draw again once a year: simpler, but approximate and slower. (c) Let the characteristics change costs and quality of life only. Claude's view: (a). | Waiting on you |
-| L34 | The rest of L34 | A simulation's PSA, DSA and scenarios with outcomes in their own units, now or after the testing pass. Claude's view: after; it is mostly wiring. | Waiting on you |
-| 72 | The live Excel model's open points | A general population's table by sex, taken with the cohort's shares; resources in a model that is not constrained (Claude's view: refuse them in plain words); the workbook's limits found at stage 9 (D384). | Waiting on you |
-| | The clock `next_event_time` reads when patients arrive over time | The analysis's clock or the patient's own (D330); for the testing pass. | Waiting on you |
-| L39, L46 | Licences | Whether EQ-5D value sets with the 5L to 3L mapping (L39) and national lists of unit costs (L46) may be shipped, once their licences and yearly updates are checked. | Waiting on you |
+Nothing now: you answered every open choice on 31 December 2026 (below).
 
 Taken as Claude advised, unless you say otherwise: item 86 closed with no change (a compiled
 engine for the desktop only would break one source for two builds); the limits of
@@ -47,8 +43,18 @@ experimental arm not adjusted).
 
 ### To build now, before the testing pass
 
-The builder's characteristics that change (gaps L42 and L47), once you choose how they act
-(above).
+Your answers of 31 December 2026, in Claude's order, a pull request each; then the testing
+pass, on your call.
+
+| # | Feature | Your choice | Size | Status |
+|---|---|---|---|---|
+| D330 | next_event_time() with arrivals | The patient's own clock, as every other time in formulas (D389). | S | Done (round 1) |
+| L47, L42 | The builder's characteristics that change, each patient's covariates, and queues | Option (a): when a person's risk factor changes partway through a health state, the times of the events they are waiting for are drawn again from the new risk, each person keeping their luck (exact, as the simulation pages work), through first-year rates, effect durations and fading; each patient's covariates for fits with covariates (L42); simple queues (a number of units, first come first served). The others were (b) a check and new draw once a year and (c) characteristics that change costs and quality of life only. | L | To do |
+| L34 | The rest of L34 | A simulation's PSA, DSA and scenarios with outcomes in their own units, now. | S-M | To do |
+| 72 | The live Excel model's open points | (1) A general population's table by sex for a cohort model's risk of death or utilities, taken with the cohort's share of men and mixed by the share of each sex still alive, in the engine and the workbook (option B; "2b is fine because we are both detailed strong and also ethics or right"). (2) Resources in a simulation that is not constrained refused in plain words, as the workbook does. (3) R's four rejection draws (gamma, beta, Poisson, binomial) ported to the macro, and streams for patients who share resources; kept as the sheets say: the two-way PSA's probabilities as PExEasy's numbers, a simulation's threshold to 1e-6 and the refusal of circular calculations. | M | To do |
+| L39 | The UK's EQ-5D-5L value set of 2026 in `pex_eq5d()` | If its licence and form allow (NICE adopted it in August 2026, and the utility norms use it); the 5L to 3L mapping and other countries' sets after the release, as users ask. No national unit costs shipped (L46). | S | To do |
+| T8, T9, L37 | The data checks | Before the testing pass, as they change data the tests then check. | S | To do |
+| T30, T22 | The survey's recount and the drafts of the reports | Once the last feature is in; you send the reports at the release. | S | To do |
 
 ### To build after the testing pass
 
@@ -70,14 +76,14 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T5 | The macOS check |  | Claude | Before release | To do |
 | T6 | A code review and a security review of everything changed since 11.9 | Then everything that fails is fixed. | Claude | Before release | To do |
 | T7 | The test gaps filled | The PSA edge cases of `run_sim_parallel()`, the DSA and PSA buttons in `testServer()`, tests of the browser code; tests that name the EVSI by moment matching, the noisy-OR and noisy-MAX nodes of `pex_network()` and `pex_plot_formula()` (found by the side chat, 30 December); the app test of the site's workflow, written before D379 ran the site's check on pull requests. | Claude | Before release | To do |
-| T20 | The tools survey's count made again | The owner, 30 December: the homepage, the Why page and the videos keep the count of 26 December until the testing pass. The recount takes in everything built by then (the updates file ends on 27 December; K30, the live workbook, is now in full); E36's evidence names `pex_plot_survival_psa()`, which is not a function. The side chat then changes the pages, the videos and the narration in one go. | Claude | At the testing pass | To do |
+| T30 | The tools survey's count made again (numbered T20 until 31 December 2026, a number the release already had) | The owner, 30 December: the homepage, the Why page and the videos keep the count of 26 December until the testing pass. The recount takes in everything built by then (the updates file ends on 27 December; K30, the live workbook, is now in full); E36's evidence names `pex_plot_survival_psa()`, which is not a function. The side chat then changes the pages, the videos and the narration in one go. | Claude | At the testing pass | To do |
 
 ### Checks by hand
 
 | # | Task | Details | Who | When | Status |
 |---|---|---|---|---|---|
-| T8 | The reference cases and NICE's severity values against the current documents |  | Claude | Before release | To do |
-| T9 | The price index snapshot rebuilt | The inflation and currency data. | Claude | Before release | To do |
+| T8 | The reference cases and NICE's severity values against the current documents |  | Claude | Before the testing pass | To do |
+| T9 | The price index snapshot rebuilt | The inflation and currency data. | Claude | Before the testing pass | To do |
 | T10 | The workbook and the Word files opened in LibreOffice |  | Claude | Before release | To do |
 | T11 | One workbook opened in Excel and one report in Word | Claude has neither. The live workbook matters most, as the pages lead with it: a Markov example (change an input, then F9 on Live DSA and Live PSA) and a simulation's .xlsm (allow macros, run the macro); a file Excel offers to repair is Claude's to fix. | You | Before release | Waiting on you |
 | T12 | Your trial of the preview | After the testing pass. | You | Before release | Waiting on you |
@@ -100,7 +106,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T25 | GitHub's "forked from WARDEN" label removed | GitHub's support removes it on request. | You | At release | Optional |
 | T26 | An email to NICE's Decision Support Unit about the utility norms | D226. | You | Before release | Optional |
 | T27 | A tutorial and short videos (item 108) | Screen recordings of building and analysing a model, made after the pilot's feedback, just before the release (your choice, 26 December 2026). | Both | Just before release | To do |
-| T29 | main protected: pull requests only, the check `pkgdown` required | GitHub refuses the setting to Claude. Settings, Branches, Add rule: pattern `main`; Require a pull request (0 approvals); Require status checks: `pkgdown`; admins may bypass (D379). | You | Now | Waiting on you |
+| T29 | main protected: pull requests only, the check `pkgdown` required | Set by you; seen on 31 December 2026: main protected, the check `pkgdown` required, admins may bypass (D379). | You | Done | Done |
 | T28 | CRAN | If ever: the maintainer's details, WARDEN's author's view of the corrected copy, `R CMD check --as-cran`. | Both | If ever | Optional |
 
 ## 3. After the release
@@ -165,10 +171,10 @@ and 3; closed gaps are under Done.
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
 | L34 | A simulation's outcomes in their own units in its PSA, DSA and scenarios | `pex_outcomes()` compares a simulation's outcomes of kind "other" given a direction (column `better`) in its base case, and the one-way and scenario analyses give a cohort model's or tree's outcomes in their own units, with the cost of each one avoided (D387); a simulation's PSA, DSA and scenarios do not yet. | Partial | With the simulation analyses' outputs |
-| L39 | EQ-5D: two built-in value sets and no 5L-3L mapping | `pex_eq5d()` has the UK 3L and England 5L built in and takes other additive sets as lists; the 5L to 3L mapping (NICE DSU) is not included. | Not built yet | Add verified value sets and the mapping |
-| L42 | Covariate fits give curves at the average patient | `pex_fit_survival(standardize = TRUE)` gives standardised curves over the data's people, as `pex_survival_fit(standardize =)` (11.208); the simulation builder's use of each patient's covariates waits with L47. | Partial | Builder part with L47 |
-| L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Add national lists once their licences and yearly updates are checked |
-| L47 | The builder makes no characteristics that change, nor queues | Treatment sequences have their own dialogue; characteristics gained during a simulation and capacity limits are made on the simulation's pages after Create, as the builder's step 3 says. | Partial | Build them in the builder once mid-state re-draws are designed for first-year rates, effect durations and fading |
+| L39 | EQ-5D: two built-in value sets and no 5L-3L mapping | `pex_eq5d()` has the UK 3L and England 5L built in and takes other additive sets as lists; the 5L to 3L mapping (NICE DSU) is not included. | Not built yet | The UK's 2026 value set before the testing pass if its licence allows; the mapping and other countries' sets after the release, as users ask (your choice, 31 December 2026) |
+| L42 | Covariate fits give curves at the average patient | `pex_fit_survival(standardize = TRUE)` gives standardised curves over the data's people, as `pex_survival_fit(standardize =)` (11.208); the simulation builder's use of each patient's covariates waits with L47. | Partial | Builder part with L47, before the testing pass |
+| L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Keep: no national lists shipped, as their licences and yearly updates would put stale or unlicensed figures into models (D317; your choice, 31 December 2026) |
+| L47 | The builder makes no characteristics that change, nor queues | Treatment sequences have their own dialogue; characteristics gained during a simulation and capacity limits are made on the simulation's pages after Create, as the builder's step 3 says. | Partial | Build them in the builder before the testing pass: option (a), the events a person waits for drawn again from the new risk, each keeping their luck, through first-year rates, effect durations and fading; simple queues (your choice, 31 December 2026) |
 
 ### The simulation engine (WARDEN's code)
 
@@ -183,7 +189,7 @@ and 3; closed gaps are under Done.
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
 | L31 | The inflation and currency data are a snapshot | They age until rebuilt. | Data | T9 |
-| L37 | Ireland's and Poland's thresholds are unsettled | Ireland's 45,000 EUR predates the 2021 agreement, which names none; Poland's is a rule (three times GDP per capita) without its current value. | Data | Check at the testing pass (D273) |
+| L37 | Ireland's and Poland's thresholds are unsettled | Ireland's 45,000 EUR predates the 2021 agreement, which names none; Poland's is a rule (three times GDP per capita) without its current value. | Data | Check before the testing pass, with T8 (D273; your choice, 31 December 2026) |
 
 ### Code health
 
