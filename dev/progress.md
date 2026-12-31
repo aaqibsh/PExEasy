@@ -589,9 +589,9 @@ larger than first thought: the builder's simulations take no curves yet).
   where C goes on), and R's shortcuts that take no uniform (a standard
   deviation of 0) had to be followed on the stream, with R's state kept before
   such a draw. One-way reruns against pex_run_dsa(): cancer_sim 3.7e-15,
-  beds_sim 8.5e-16, where main's macro differed by 1.9e-2; ssd_sim and
-  sick_sicker_microsim as before; scotcvd_sim's (main's macro stopped) and
-  the other simulation workbooks' checks running at the commit. Tests run
+  beds_sim 8.5e-16, where main's macro differed by 1.9e-2; scotcvd_sim
+  2.3e-15 over 8 runs, where main's macro stopped; ssd_sim and
+  sick_sicker_microsim as before. Tests run
   once: test-pex_xlsx_sim_f.R (107). Also added: seeded draws keep their seed
   as a parameter (the macro makes R's set.seed()); the status line counts the
   parts of patients' draws out of step with R's. Left: Poisson-gamma event
