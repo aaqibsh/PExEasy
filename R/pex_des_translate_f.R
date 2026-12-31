@@ -40,6 +40,7 @@
              switch(resources[[nm]],
                     shared = paste0("shared_value(", nm, ") or shared_add(", nm, ", 1)"),
                     sessions = paste0("book_session(", nm, ")"),
+                    stock = paste0("stock_level(", nm, ") or stock_add(", nm, ", 10)"),
                     paste0("n_free(", nm, ") or seize(", nm, ")")), ".")
       }
       if (!nm %in% symbols) fail("unknown name '", nm, "'.")
@@ -58,7 +59,8 @@
           fail(fname, "() can only be used in reactions to events.")
         }
         a <- as.list(e)[-1L]
-        n_args <- if (fname == "shared_add") 2L else 1L
+        n_args <- switch(fname, shared_add = , stock_add = , time_to_stock = 2L,
+                         stock_flow = 3L, 1L)
         # seize() may give the patient's priority in the queue (item 136):
         # a formula, lower numbers first, 1 by default.
         if (fname == "seize" && length(a) == 2L) {
@@ -74,9 +76,13 @@
         if (length(a) != n_args || !is.null(names(a)) || !is.symbol(a[[1L]])) {
           example <- names(resources)[resources == kind][1L]
           if (is.na(example)) example <- .pex_des_kind_examples[[kind]]
-          fail(fname, "() takes the name of ", what,
-               if (fname == "shared_add") " and the number to add", ", such as ", fname, "(",
-               example, if (fname == "shared_add") ", 1", ").")
+          more <- switch(fname, shared_add = c(" and the number to add", ", 1"),
+                         stock_add = c(" and the amount to add", ", 10"),
+                         time_to_stock = c(" and the level", ", 0"),
+                         stock_flow = c(" and its inflow and outflow rate", ", 50, 0.1"),
+                         c("", ""))
+          fail(fname, "() takes the name of ", what, more[1L], ", such as ", fname, "(",
+               example, more[2L], ").")
         }
         nm <- as.character(a[[1L]])
         if (!nm %in% names(resources)) {
@@ -89,6 +95,13 @@
           problem <- .pex_des_refusal(a[[2L]], "amount", nm)
           if (!is.null(problem)) fail(problem, ".")
           walk(a[[2L]])
+        }
+        rule <- switch(fname, stock_add = "stock_amount", stock_flow = "stock_rate",
+                       time_to_stock = "stock_level", NULL)
+        for (arg in a[-1L][!is.null(rule)]) {
+          problem <- .pex_des_refusal(arg, rule, nm)
+          if (!is.null(problem)) fail(problem, ".")
+          walk(arg)
         }
         return(invisible(NULL))
       }
@@ -577,6 +590,18 @@
             "share, such as a counter), 'sessions' (group sessions at set times) or ",
             "'batches' (groups that start when full), not ", .pex_q(rs$kind[k]), ".")
   }
+  # Stocks with a flow (survey C41): their flow, and patients who share them.
+  for (k in which(rs$kind == "stock")) {
+    flow <- .pex_res_stock(rs$schedule[k])
+    if (is.character(flow)) {
+      log$add("error", "Resources", rs$name[k], "Resource ", .pex_q(rs$name[k]), ": its flow ",
+              "cannot be read (column schedule): ", flow, ".")
+    }
+    if (!isTRUE(model$settings$constrained)) {
+      log$add("error", "Resources", rs$name[k], "Resource ", .pex_q(rs$name[k]), ": a stock ",
+              "needs the patients to share it: set constrained on (Settings).")
+    }
+  }
   # Batches that start when full (survey C31): patients who share them.
   for (k in which(rs$kind == "batches")) {
     if (!isTRUE(model$settings$constrained)) {
@@ -599,7 +624,7 @@
   }
   # Units that change at set times (item 117, D347).
   for (k in which(nzchar(trimws(rs$schedule %||% character(nrow(rs)))) &
-                    rs$kind != "sessions")) {
+                    !rs$kind %in% c("sessions", "stock"))) {
     where <- paste0("Resource ", .pex_q(rs$name[k]))
     if (!identical(rs$kind[k], "units")) {
       log$add("error", "Resources", rs$name[k], where, ": units over time are for a resource ",
@@ -953,6 +978,14 @@
     out <- call(".pex_res_seize", expr[[2L]], as.character(expr[[2L]]))
     if (length(expr) == 3L) out$priority <- .pex_des_rename(expr[[3L]])
     return(out)
+  }
+  # A stock with a flow (survey C41), at the current time.
+  stock <- c(stock_level = ".pex_stock_level", stock_add = ".pex_stock_add",
+             stock_flow = ".pex_stock_flow", time_to_stock = ".pex_stock_time")
+  if (is.symbol(fn) && as.character(fn) %in% names(stock)) {
+    args <- lapply(as.list(expr)[-c(1L, 2L)], .pex_des_rename)
+    return(as.call(c(list(as.name(stock[[as.character(fn)]]), expr[[2L]]), args,
+                     list(as.name("curtime")))))
   }
   # A place in a group session (item 222), at the current time.
   if (identical(fn, as.name("book_session"))) {

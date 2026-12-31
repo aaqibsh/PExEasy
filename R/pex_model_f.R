@@ -1595,6 +1595,15 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `shared_value(s)`. The patients share the resources only in a model with
 #'   the setting `constrained` of [pex_settings()], whose events of all the
 #'   patients of a strategy are processed in time order. A resource of kind
+#'   `"stock"` (survey C41) is a level the patients share, such as a tank, a
+#'   waiting list or a budget, fed by an inflow and drained by an outflow in
+#'   proportion to it (dx/dt = inflow - outflow x, exactly): `expression`
+#'   gives its level at the start and `schedule` its flow, "inflow; outflow"
+#'   per year (blank: none); `stock_level(s)` reads it in any formula, and in
+#'   reactions `stock_add(s, amount)` adds to it and `stock_flow(s, inflow,
+#'   outflow)` changes its flow from then on, each giving the new level, and
+#'   `time_to_stock(s, level)` gives the years until the flow alone takes it
+#'   to `level` (`Inf` if never), for an event. A resource of kind
 #'   `"batches"` (survey C31) gathers patients into batches that start when
 #'   full: `expression` gives the patients in each batch, a whole number of at
 #'   least 1; a reaction's action `"join"`, with the batch as its target and

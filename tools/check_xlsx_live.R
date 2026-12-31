@@ -681,6 +681,32 @@ live_models <- function() {
                              action = c("schedule", "join", "set", "set", "end"),
                              target = c("arrive", "batch", "t_start", "cost", ""),
                              expression = c("0", "group", "time", "c * (1 + q)", ""))),
+    # A stock with a flow (survey C41): doses delivered and spoiling, taken by
+    # patients who arrive over two years; strategy B doubles the delivery
+    # when the stock falls below 5, and each patient schedules the time the
+    # stock would reach 0.
+    stock_sim = pex_model(
+      type = "des", name = "stock", strategies = c("A", "B"),
+      settings = pex_settings(patients = 40, simulation_seed = 5, constrained = TRUE,
+                              arrival = "runif(1, 0, 2)"),
+      parameters = data.frame(name = c("c", "start"), value = c(20, 10)),
+      items = data.frame(name = c("got", "seen", "empty_in", "cost", "q"),
+                         level = "patient_strategy", expression = c("0", "0", "0", "0", "0"),
+                         output = c(TRUE, TRUE, TRUE, FALSE, FALSE)),
+      events = data.frame(name = c("arrive", "leave")),
+      outcomes = data.frame(variable = c("cost", "q"), kind = c("cost", "qaly"),
+                            accrual = c("instant", "ongoing")),
+      resources = data.frame(name = "doses", kind = "stock", expression = "start",
+                             schedule = "15; 0.1"),
+      reactions = data.frame(
+        event = c("", "arrive", "arrive", "arrive", "arrive", "arrive", "arrive", "leave"),
+        strategy = c("", "", "", "", "B", "", "", ""),
+        action = c("schedule", "set", "set", "set", "set", "set", "schedule", "end"),
+        target = c("arrive", "seen", "got", "cost", "q", "empty_in", "leave", ""),
+        expression = c("0", "stock_level(doses)", "ifelse(stock_level(doses) >= 1, 1, 0)",
+                       "ifelse(got == 1, stock_add(doses, -1) * 0 + c, 0)",
+                       "ifelse(stock_level(doses) < 5, stock_flow(doses, 30, 0.1) * 0, 0)",
+                       "min(time_to_stock(doses, 0), 99)", "time + 0.5", ""))),
     wizard_curves = wizard_curves(),
     wizard_curves2 = wizard_curves2(),
     curve_sim_weibull = curve_sim("weibull", "1.3", "9 * exp(-0.03 * (age - 60))"),

@@ -21,21 +21,23 @@
 # functions of formulas that use them with the kind of resource each takes,
 # those that only reactions to events can use, and the methods of WARDEN's
 # resources that the others call, as r$method().
-.pex_des_resource_kinds <- c("units", "shared", "sessions", "batches")
+.pex_des_resource_kinds <- c("units", "shared", "sessions", "batches", "stock")
 .pex_des_resource_funs <- c(seize = "units", n_free = "units", n_using = "units",
                             utilization = "units", queue_size = "units",
                             had_to_queue = "units", queue_time = "units",
                             leave_queue = "units",
                             shared_value = "shared", shared_add = "shared",
-                            book_session = "sessions")
+                            book_session = "sessions", stock_level = "stock",
+                            stock_add = "stock", stock_flow = "stock",
+                            time_to_stock = "stock")
 .pex_des_event_only <- c("seize", "had_to_queue", "queue_time", "shared_add", "leave_queue",
-                         "book_session")
+                         "book_session", "stock_add", "stock_flow")
 # The names of the kinds of resources in messages, and examples of their names.
 .pex_des_kind_words <- c(units = "a resource of units", shared = "a shared value",
                          sessions = "a resource of group sessions",
-                         batches = "a resource of batches")
+                         batches = "a resource of batches", stock = "a stock")
 .pex_des_kind_examples <- c(units = "beds", shared = "counter", sessions = "groups",
-                            batches = "batch")
+                            batches = "batch", stock = "tank")
 
 # A resource of group sessions (item 222): patients are seen in groups, in
 # sessions held every `interval` (in the simulation's time) from `first`,
@@ -57,6 +59,21 @@
   s$counts <- counts
   sessions$modify(s)
   s$first + (j - 1L) * s$interval
+}
+
+# A stock's flow (survey C41), "inflow; outflow": the level x changes by
+# dx/dt = inflow - outflow x, in its units per year; blank: no flow. A list
+# of `inflow` and `outflow`, or the reason it cannot be read.
+.pex_res_stock <- function(text) {
+  text <- trimws(text %||% "")
+  if (!nzchar(text)) return(list(inflow = 0, outflow = 0))
+  parts <- trimws(strsplit(text, ";", fixed = TRUE)[[1L]])
+  v <- suppressWarnings(as.numeric(parts))
+  if (length(v) != 2L || anyNA(v) || any(!is.finite(v))) {
+    return(paste0("write the stock's inflow per year and its outflow rate per year, two ",
+                  "numbers separated by ';', such as '50; 0.1'"))
+  }
+  list(inflow = v[1L], outflow = v[2L])
 }
 
 # A schedule of sessions, "interval" or "interval; first" (item 222): a list
@@ -160,6 +177,16 @@
                  is.finite(.value)),
     words = paste0("shared_add(): the amount added to '%s' must be one finite number, or TRUE ",
                    "or FALSE, not ")),
+  # A stock's change, flow and level (survey C41).
+  stock_amount = list(
+    ok = quote(is.numeric(.value) && length(.value) == 1L && is.finite(.value)),
+    words = "stock_add(): the amount added to '%s' must be one finite number, not "),
+  stock_rate = list(
+    ok = quote(is.numeric(.value) && length(.value) == 1L && is.finite(.value)),
+    words = "stock_flow(): the inflow and outflow of '%s' must each be one finite number, not "),
+  stock_level = list(
+    ok = quote(is.numeric(.value) && length(.value) == 1L && is.finite(.value)),
+    words = "time_to_stock(): the level of '%s' must be one finite number, not "),
   from = list(ok = quote(is.numeric(.value) && length(.value) == 1L && is.finite(.value)),
               words = "adj_val(): from must be one finite number, not "),
   to = list(ok = quote(is.numeric(.value) && length(.value) == 1L && is.finite(.value)),
@@ -319,6 +346,14 @@
   # share, and its time given on the patient's (item 222).
   if (identical(e[[1L]], as.name(".pex_book_session"))) {
     return(call("(", call("-", e, arrival)))
+  }
+  # A stock's level, change and time to a level (survey C41) are on the
+  # analysis's clock, which its patients share: its last argument stays
+  # curtime, and what it gives is a level or a length of time.
+  if (is.name(e[[1L]]) && as.character(e[[1L]]) %in%
+      c(".pex_stock_level", ".pex_stock_add", ".pex_stock_flow", ".pex_stock_time")) {
+    for (j in seq_along(e)[-c(1L, length(e))]) e[[j]] <- .pex_des_since_arrival(e[[j]])
+    return(e)
   }
   for (j in seq_along(e)[-1L]) {
     if (!is.null(e[[j]]) && !identical(e[[j]], quote(expr = ))) {

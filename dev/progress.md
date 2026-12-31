@@ -949,6 +949,24 @@ the engine and the live workbook's macro; batch_sim added to
 tools/check_xlsx_live.R and passing in LibreOffice with wizard_queue and
 clinic_sim. Tests: test-pex_des_f.R (8 expectations), run once. Changed
 tests: none.
+Round 16, C41, plan: a resource kind "stock", a continuous level the
+strategy's patients share (a tank, a waiting list, a budget), fed by an
+inflow and drained by an outflow in proportion to it, dx/dt = a - b x:
+its `expression` the level at the start, its `schedule` "a; b" (blank: no
+flow). stock_level(s) gives the level now (any formula); in reactions,
+stock_add(s, amount) adds to it and stock_flow(s, a, b) changes its flow
+from now; time_to_stock(s, level) gives the years until the flow alone
+takes it to the level (Inf if never), for an event. Exact: x(t) = e + (x0 -
+e) exp(-b t) with e = a / b, or x0 + a t when b = 0, so R and the live
+workbook's macro agree to rounding. On one clock (constrained). A rate that
+is a general formula of the level stays out (the patients' own continuous
+values keep their linear, exponential and logistic laws).
+Round 16 done (D408): the stock as planned, its calls kept on the
+analysis's clock in .pex_des_since_arrival() (found when the first run
+showed no flow between arrivals: the time since arrival had been passed);
+stock_sim in tools/check_xlsx_live.R passing in LibreOffice with batch_sim
+and clinic_sim. Tests: test-pex_continuous_f.R (43 expectations), run once.
+Changed tests: none.
 
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a

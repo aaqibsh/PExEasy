@@ -13,7 +13,10 @@
 #' time to the next event) and `time_to_level()` the years it takes to reach
 #' `level` (`Inf` if it never does), which a reaction schedules as an event:
 #' a treatment that changes the rate then moves the event with
-#' `change_time`. Laws: `"linear"`, x(t) = x0 + rate t; `"exponential"`, x(t) =
+#' `change_time`. A level the patients share, such as a tank or a waiting
+#' list, with an inflow and an outflow, is a resource of kind `"stock"`
+#' ([pex_model()]). Laws: `"linear"`, x(t) = x0 + rate t; `"exponential"`,
+#' x(t) =
 #' x0 exp(rate t), x0 above 0; `"logistic"`, rising (rate above 0) or falling
 #' towards `top` or 0, x0 between 0 and `top`.
 #'
@@ -183,4 +186,81 @@ mean_level <- function(x0, rate, t, law = "linear", top = NA) {
       scenario = c("Smaller effect (ratio 0.8)", "Dialysis at an eGFR of 10"),
       input = c("slope_ratio", "threshold"), value = c(0.8, 10))
   )
+}
+
+# Stocks with a flow (survey C41, D408): a level the patients of a strategy
+# share, such as a tank, a waiting list or a budget, fed by an inflow and
+# drained by an outflow in proportion to it, dx/dt = a - b x, which
+# reactions change by an amount (stock_add()) or give another flow
+# (stock_flow()). Its value holds the level at the time `at` of its last
+# change and its flow; between changes it follows the flow exactly.
+
+# A stock's level at the start, its formula's value: one finite number.
+.pex_stock_start <- function(v, name) {
+  if (!(is.numeric(v) && length(v) == 1L && is.finite(v))) {
+    stop("Resource '", name, "': the stock's level at the start must be one finite number.",
+         call. = FALSE)
+  }
+  v
+}
+
+# The level `dt` years after it was `x0`, under the flow a - b x.
+.pex_stock_path <- function(x0, a, b, dt) {
+  if (b == 0) return(x0 + a * dt)
+  e <- a / b
+  e + (x0 - e) * exp(-b * dt)
+}
+
+# The years from the level x until the flow a - b x takes it to `level`;
+# Inf if it never does.
+.pex_stock_time_to <- function(x, a, b, level) {
+  if (x == level) return(0)
+  t <- if (b == 0) {
+    if (a == 0) Inf else (level - x) / a
+  } else {
+    e <- a / b
+    r <- if (x == e) NA_real_ else (level - e) / (x - e)
+    if (isTRUE(r > 0)) -log(r) / b else Inf
+  }
+  if (is.finite(t) && t >= 0) t else Inf
+}
+
+.pex_stock_level <- function(stock, now) {
+  s <- stock$value()
+  .pex_stock_path(s$level, s$inflow, s$outflow, now - s$at)
+}
+
+.pex_stock_add <- function(stock, amount, now) {
+  if (!(is.numeric(amount) && length(amount) == 1L && is.finite(amount))) {
+    stop("stock_add(): the amount must be one finite number.", call. = FALSE)
+  }
+  s <- stock$value()
+  s$level <- .pex_stock_path(s$level, s$inflow, s$outflow, now - s$at) + amount
+  s$at <- now
+  stock$modify(s)
+  s$level
+}
+
+.pex_stock_flow <- function(stock, inflow, outflow, now) {
+  ok <- function(v) is.numeric(v) && length(v) == 1L && is.finite(v)
+  if (!ok(inflow) || !ok(outflow)) {
+    stop("stock_flow(): the inflow and the outflow rate must each be one finite number.",
+         call. = FALSE)
+  }
+  s <- stock$value()
+  s$level <- .pex_stock_path(s$level, s$inflow, s$outflow, now - s$at)
+  s$at <- now
+  s$inflow <- inflow
+  s$outflow <- outflow
+  stock$modify(s)
+  s$level
+}
+
+.pex_stock_time <- function(stock, level, now) {
+  if (!(is.numeric(level) && length(level) == 1L && is.finite(level))) {
+    stop("time_to_stock(): the level must be one finite number.", call. = FALSE)
+  }
+  s <- stock$value()
+  x <- .pex_stock_path(s$level, s$inflow, s$outflow, now - s$at)
+  .pex_stock_time_to(x, s$inflow, s$outflow, level)
 }

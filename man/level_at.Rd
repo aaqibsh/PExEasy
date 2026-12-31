@@ -37,7 +37,10 @@ years on, \code{mean_level()} its mean over those years (to count it over the
 time to the next event) and \code{time_to_level()} the years it takes to reach
 \code{level} (\code{Inf} if it never does), which a reaction schedules as an event:
 a treatment that changes the rate then moves the event with
-\code{change_time}. Laws: \code{"linear"}, x(t) = x0 + rate t; \code{"exponential"}, x(t) =
+\code{change_time}. A level the patients share, such as a tank or a waiting
+list, with an inflow and an outflow, is a resource of kind \code{"stock"}
+(\code{\link[=pex_model]{pex_model()}}). Laws: \code{"linear"}, x(t) = x0 + rate t; \code{"exponential"},
+x(t) =
 x0 exp(rate t), x0 above 0; \code{"logistic"}, rising (rate above 0) or falling
 towards \code{top} or 0, x0 between 0 and \code{top}.
 }

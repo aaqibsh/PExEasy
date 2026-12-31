@@ -92,8 +92,9 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   round 12, M14, breakpoints in step-by-step simulations, done (D404);
   round 13, M29, two edited copies of a model merged, done (D405); round
   14, K14, L52 and H37, done (D406); round 15, C31, batches that start
-  when full, done (D407). Next: round 16 (C41, continuous flows inside a
-  simulation); then the testing pass, on the owner's call. The owner, 31 December: the Lab of
+  when full, done (D407); round 16, C41, stocks with a flow, done (D408).
+  Next: round 17 (C38, patients who move during a run); then the testing
+  pass, on the owner's call. The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every
