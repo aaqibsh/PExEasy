@@ -152,7 +152,12 @@
               "input.set_mortality_table != '' || input.set_utility_norms != ''",
               shiny::textInput("set_start_age", "Age at the start", "", width = "100%",
                                placeholder = "A number or a parameter, such as age_start",
-                               updateOn = "blur")),
+                               updateOn = "blur"),
+              # A table with a second key, such as sex (D393).
+              shiny::textInput("set_population_shares",
+                               "Shares at the start of a table's second key (such as sex)",
+                               "", width = "100%", updateOn = "blur",
+                               placeholder = "Such as 1: share_men; 2: 1 - share_men")),
             shiny::p(class = "text-muted small",
                      "A table of the yearly probability of death by age, such as a country's",
                      "life table (5. Parameters, Lookup tables): in each cycle, the risk of",

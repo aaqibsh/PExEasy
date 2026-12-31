@@ -271,9 +271,10 @@
 #'   simulation engine, in which the patients of a strategy share the model's
 #'   `resources` (see [pex_model()]): the events of all of them are processed
 #'   in time order, so a patient can wait for a unit another patient holds.
-#'   `FALSE` (the default) simulates the patients one after another: the
-#'   units of a resource carry over from patient to patient, and a shared
-#'   value keeps its starting value.
+#'   `FALSE` (the default) simulates the patients one after another, so a
+#'   model with resources is refused: each patient would find free every unit
+#'   the patients before gave back, and a shared value would keep its starting
+#'   value (D392).
 #' @param state_item `NA` (none) or the name of an item of a simulation, of
 #'   the level `"patient"` or `"patient_strategy"`, that holds each patient's
 #'   health state: one number, one text or `TRUE`/`FALSE` after each event,
@@ -331,6 +332,16 @@
 #'   divided by its value at the age at the start (`start_age`); the table's
 #'   values hold from their ages to the next. Values counted on entering a
 #'   state or at the start are not changed.
+#' @param population_shares `NA` (none) or, where `mortality_table` (and
+#'   `utility_norms`) have a second key, such as sex, the cohort's share in
+#'   each value of the key at the start, as `"key: share"` pairs separated
+#'   by `;`, each share a number or a formula of the parameters, such as
+#'   `"1: share_men; 2: 1 - share_men"`, adding up to 1 (D393). The shares
+#'   follow those still alive: each group dies by its own table, so the
+#'   cohort's risk of death in a cycle is that of the mix of the groups'
+#'   survivors, and its utility norm the groups' norms weighted by their
+#'   shares of the general population's time alive in the cycle. Utility
+#'   norms with a second key need the risk of death by the same key.
 #' @param perspective `"payer"` (the default) or `"societal"` (D278): the
 #'   costs counted in the results and analyses. The payer's perspective
 #'   leaves out the cost categories, or a simulation's cost outcomes, whose
@@ -391,7 +402,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          patient_weight = NA, constrained = FALSE, state_item = NA,
                          group_item = NA,
                          arrival = NA, mortality_table = NA, start_age = NA,
-                         utility_norms = NA,
+                         utility_norms = NA, population_shares = NA,
                          perspective = c("payer", "societal"), warmup = 0,
                          psa_copula = c("gaussian", "t"), psa_copula_df = 4,
                          psa_rng = "Mersenne-Twister",
@@ -469,6 +480,14 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   if (is.na(utility_norms) || !nzchar(trimws(utility_norms))) {
     utility_norms <- NA_character_
   }
+  if (length(population_shares) != 1L || !is.atomic(population_shares) ||
+      !(is.na(population_shares) || is.character(population_shares))) {
+    stop("pex_settings(): 'population_shares' must be NA or text such as ",
+         "\"1: share_men; 2: 1 - share_men\".", call. = FALSE)
+  }
+  if (is.na(population_shares) || !nzchar(trimws(population_shares))) {
+    population_shares <- NA_character_
+  }
   if (length(start_age) != 1L || !is.atomic(start_age) ||
       !(is.na(start_age) || is.character(start_age) || is.numeric(start_age))) {
     stop("pex_settings(): 'start_age' must be NA, a number or a formula of the parameters.",
@@ -537,6 +556,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     mortality_table = .pex_utf8(trimws(mortality_table)),
     start_age = .pex_utf8(start_age),
     utility_norms = .pex_utf8(trimws(utility_norms)),
+    population_shares = .pex_utf8(trimws(population_shares)),
     perspective = perspective,
     # The years before a simulation's statistics of resources start (item 136).
     warmup = as.numeric(warmup),

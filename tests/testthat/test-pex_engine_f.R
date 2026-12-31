@@ -1334,7 +1334,7 @@ test_that("the risk of death is at least the general population's (D225)", {
   expect_null(.pex_floor_text(pex_test_two_state()))
 })
 
-test_that("a general population's table with a second key is refused in plain words", {
+test_that("a general population's table with a second key asks for the cohort's shares", {
   x <- unclass(pex_test_two_state("0.01"))
   x$tables <- data.frame(name = "gp", x = c(0, 60, 0, 60), y = c(0.05, 0.2, 0.06, 0.25),
                          by = c(1, 1, 2, 2))
@@ -1342,9 +1342,55 @@ test_that("a general population's table with a second key is refused in plain wo
   x$settings$utility_norms <- "gp"
   x$settings$start_age <- "50"
   msgs <- pex_validate(.pex_as_model(x))$message
-  expect_match(msgs, "The table 'gp' has a second key; the general population's risk", all = FALSE)
-  expect_match(msgs, "The table 'gp' has a second key; the general population's utilities",
+  expect_match(msgs, "The general population's table 'gp' has a second key: give the cohort's",
                all = FALSE)
+})
+
+test_that("a general population's table by sex mixes the groups by those still alive (D393)", {
+  men <- pex_life_table("GBR", "male")
+  women <- pex_life_table("GBR", "female")
+  model <- function(tables, shares = NA, norms = NA, n_cycles = 50, ...) {
+    x <- unclass(pex_test_two_state(p = "0.001", n_cycles = n_cycles, ...))
+    x$tables <- tables
+    x$settings$mortality_table <- "lt"
+    x$settings$utility_norms <- norms
+    x$settings$start_age <- "50"
+    x$settings$population_shares <- shares
+    .pex_as_model(x)
+  }
+  keyed <- data.frame(name = "lt", x = c(men$age, women$age), y = c(men$q, women$q),
+                      by = rep(1:2, c(nrow(men), nrow(women))))
+  both <- pex_life_table("GBR", "both", male_share = 0.6, start_age = 50)
+  mixed <- pex_run(model(keyed, "1: 0.6; 2: 0.4"))
+  single <- pex_run(model(data.frame(name = "lt", x = both$age, y = both$q, by = NA)))
+  expect_equal(mixed$trace, single$trace, tolerance = 1e-12)
+  only_men <- pex_run(model(keyed, "1: 1; 2: 0"))
+  men_alone <- pex_run(model(data.frame(name = "lt", x = men$age, y = men$q, by = NA)))
+  expect_equal(only_men$summary, men_alone$summary, tolerance = 1e-12)
+  # Utilities by sex: the groups' means weighted by their time alive.
+  constant <- data.frame(name = rep(c("lt", "un"), each = 2), x = 0,
+                         y = c(0.02, 0.01, 0.9, 0.8), by = c(1, 2, 1, 2))
+  r <- pex_run(model(constant, "1: 0.3; 2: 0.7", "un", utility = "1", cost = "0",
+                     correction = "start", discount_costs = 0, discount_effects = 0,
+                     n_cycles = 30))
+  w <- c(0.3, 0.7)
+  lam <- -log(c(0.98, 0.99))
+  qaly <- 0
+  for (t in 1:30) {
+    alive <- (exp(-lam * (t - 1)) - exp(-lam * t)) / lam
+    qaly <- qaly + sum(w * exp(-lam * (t - 1))) * sum(w * alive * c(0.9, 0.8)) /
+      sum(w * alive) / sum(w * c(0.9, 0.8))
+  }
+  expect_equal(r$summary$qaly, qaly, tolerance = 1e-12)
+  msgs <- \(...) pex_validate(model(...))$message
+  expect_match(msgs(keyed, "1: 0.6"), "must give each key", all = FALSE)
+  expect_match(msgs(keyed, "1: 0.6; men: 0.4"), "each pair is a key", all = FALSE)
+  expect_error(pex_run(model(keyed, "1: 0.6; 2: 0.5")), "must add up to 1")
+  norms_only <- rbind(data.frame(name = "lt", x = both$age, y = both$q, by = NA),
+                      data.frame(name = "un", x = 0, y = c(0.9, 0.8), by = c(1, 2)))
+  expect_match(msgs(norms_only, "1: 0.6; 2: 0.4", "un"), "must come from a table with the same",
+               all = FALSE)
+  expect_false(any(grepl("not change the results", msgs(keyed, "1: 0.6; 2: 0.4"))))
 })
 
 test_that("discount rates can change after some years (D249)", {

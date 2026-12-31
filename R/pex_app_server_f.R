@@ -528,6 +528,12 @@
                       gsub("[\r\n]", "", s$start_age)
                     } else {
                       ""
+                    },
+                    set_population_shares = if (length(s$population_shares) == 1L &&
+                                                !is.na(s$population_shares)) {
+                      gsub("[\r\n]", "", s$population_shares)
+                    } else {
+                      ""
                     })
       description <- gsub("\r\n?", "\n", m$description)
       for (id in names(numbers)) {
@@ -1067,6 +1073,11 @@
     shiny::observeEvent(input$set_start_age, {
       if (is_echo("set_start_age")) return()
       change_settings(start_age = input$set_start_age)
+    }, ignoreInit = TRUE)
+    # The cohort's shares in a table's second key at the start (D393).
+    shiny::observeEvent(input$set_population_shares, {
+      if (is_echo("set_population_shares")) return()
+      change_settings(population_shares = input$set_population_shares)
     }, ignoreInit = TRUE)
     # Utilities that fall with age as the general population's (D226).
     shiny::observeEvent(input$set_utility_norms, {

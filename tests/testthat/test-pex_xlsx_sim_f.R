@@ -66,7 +66,7 @@ test_that("a simulation's live workbook is an .xlsm with its random numbers and 
   clinic <- pex_example("clinic_sim")
   clinic$settings$constrained <- FALSE
   expect_error(pex_write_xlsx(clinic, tempfile(fileext = ".xlsx"), live = TRUE),
-               "has resources its patients do not share")
+               "The patients do not share the resources")
 })
 
 test_that("an outcome counted per cycle passes its cycles to the macro", {

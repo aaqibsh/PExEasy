@@ -31,6 +31,20 @@ test_that("the live sheets hold the engine's totals for each type of model (D384
   }
 })
 
+test_that("a live workbook mixes the general population's tables by sex with the shares (D393)", {
+  x <- unclass(pex_test_two_state(p = "0.001", n_cycles = 10))
+  x$tables <- data.frame(name = rep(c("lt", "un"), each = 2), x = 0,
+                         y = c(0.02, 0.01, 0.9, 0.8), by = c(1, 2, 1, 2))
+  x$settings$mortality_table <- "lt"
+  x$settings$utility_norms <- "un"
+  x$settings$start_age <- "50"
+  x$settings$population_shares <- "1: 0.3; 2: 0.7"
+  m <- .pex_as_model(x)
+  out <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))
+  expect_true(all(c("pex_share_1", "pex_share_2", "pex_u0") %in% out$names$name))
+  expect_true(all(c("lt_1_survint", "un_2_integral") %in% out$names$name))
+})
+
 test_that("a live workbook keeps its inputs for pex_read_xlsx() and refuses what it cannot write", {
   file <- tempfile(fileext = ".xlsx")
   pex_write_xlsx(pex_example("hiv"), file, live = TRUE)
@@ -38,8 +52,7 @@ test_that("a live workbook keeps its inputs for pex_read_xlsx() and refuses what
   clinic <- pex_example("clinic_sim")
   clinic$settings$constrained <- FALSE
   expect_error(pex_write_xlsx(clinic, file, live = TRUE),
-               paste0("has resources its patients do not share (constrained is off), which the ",
-                      "workbook's macro does not run yet"), fixed = TRUE)
+               "The patients do not share the resources", fixed = TRUE)
   m <- pex_example("hiv")
   m$parameters$confidential[1L] <- TRUE
   expect_error(pex_write_xlsx(m, file, live = TRUE), "confidential values")

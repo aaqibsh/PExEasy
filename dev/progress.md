@@ -479,11 +479,63 @@ larger than first thought: the builder's simulations take no curves yet).
   test-pex_outcomes_f.R and the whole file (12 blocks, 62 expectations,
   none failing), and the browser workers' block of test-pex_des_f.R.
 
+### Round 4: item 72's three points (D392, D393, and the macro's draws)
+
+- 4a, resources in a simulation that is not constrained refused (D392):
+  pex_validate()'s warning becomes an error, in plain words, naming the
+  setting; the help of `constrained` and the guide say so. Tests run once:
+  the resources blocks of test-pex_des_f.R, the two workbook blocks and the
+  app's block of the setting (9). Three tests changed (below). Found, for
+  the testing pass: in test-pex_des_f.R's block on resources, the row added
+  to the resources table has fewer columns than the table now has, so its
+  rbind() fails (a test written but not run, D157).
+- 4b, a general population's table by sex (D393). Plan: the setting
+  `population_shares` ("key: share" pairs, formulas of the parameters),
+  compiled with the age at the start; checks in plain words (no shares, keys
+  missing, utilities by key without the risk of death by the same keys,
+  shares not adding up to 1 at run time); the engine's floor and norms per
+  key, mixed by the shares still alive (the death curve) and by the time
+  alive in each cycle (the utilities), a single table computed as before;
+  the workbook's Live parameters, Live tables (from column 5) and Live
+  cycles; the app's box; the methods' sentence. Also fixed: the check of
+  unused inputs left out the settings' tables and the formulas of the age
+  and shares at the start.
+- Result (31 December 2026): by sex with shares 0.6 and 0.4 equals
+  pex_life_table("GBR", "both", male_share = 0.6) (trace to 4e-16), shares 1
+  and 0 equal the men's table, utilities by sex equal a hand computation (to
+  2e-16); fixed shares instead would give 0.024 life years less at age 50.
+  The 35 examples identical. LibreOffice: hiv_floor_norms_by_sex,
+  cancer_psm_floor_by_sex and hiv_rates_floor_by_sex passed (totals to
+  3.5e-15), with hiv_floor_norms, cancer_psm_floor, hiv_rates_floor,
+  sick_sicker_floor, cancer_psm_norms_varying, built_curves_floor,
+  sick_sicker_time_floor and hiv again. Tests run once: the two blocks of
+  test-pex_engine_f.R (9; the older block of D225 fails as before, for the
+  testing pass) and the new block of test-pex_xlsx_live_sheets_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+Resources in a simulation that is not constrained refused (31 December 2026, D392; the owner's
+choice changes the expected result): tests/testthat/test-pex_des_f.R, "a model with resources
+warns when it is not constrained, draws in reactions or never releases", renamed "resources need
+constrained, and draws in reactions or a missing release warn", expects an error where it
+expected a warning; "patients share two beds in a
+constrained simulation, as worked by hand" ran the model unconstrained and compared it with four
+beds: it now expects the refusal and checks the four beds alone (nobody waits);
+tests/testthat/test-pex_xlsx_live_sheets_f.R, "a live workbook keeps its inputs for
+pex_read_xlsx() and refuses what it cannot write", and tests/testthat/test-pex_xlsx_sim_f.R, "a
+simulation's live workbook is an .xlsm with its random numbers and macro", expected the
+workbook's message for the unconstrained clinic and now expect PExEasy's refusal, which comes
+first.
+
+A general population's table by sex (31 December 2026, D393; the owner's choice changes the
+expected result): tests/testthat/test-pex_engine_f.R, "a general population's table with a
+second key is refused in plain words", renamed "a general population's table with a second key
+asks for the cohort's shares", expects the request for the shares where it expected the
+refusal.
 
 A simulation's outcomes compared in their own units (30 December 2026, D387; the decision adds
 the outcomes' column `better`): tests/testthat/test-pex_des_f.R, "a simulation model has its

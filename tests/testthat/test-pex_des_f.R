@@ -1916,8 +1916,8 @@ test_that("resources, their functions and the release action are checked", {
   expect_identical(nrow(des_checks(blank)), 0L)
 })
 
-test_that("a model with resources warns when it is not constrained, draws in reactions or never releases", {
-  expect_des_check(beds_model(FALSE), "Resources", "one after another", "warning")
+test_that("resources need constrained, and draws in reactions or a missing release warn", {
+  expect_des_check(beds_model(FALSE), "Resources", "one after another", "error")
   expect_false(any(grepl("one after another", des_checks(beds_model(), "warning")$message)))
   draws <- beds_model()
   draws$reactions$expression[5] <- "time + runif(1)"
@@ -2822,15 +2822,13 @@ test_that("patients share two beds in a constrained simulation, as worked by han
   expect_equal(a$n_seen, c(1, 2, 4, 5))
   expect_equal(a$waited, c(NA, NA, 0.2, NA))
   expect_identical(res$events$count[res$events$strategy == "A"], c(5L, 4L))
-  open <- pex_run(beds_model(FALSE))
-  expect_equal(open$summary$ly_undisc, rep((2.2 + 8 + 7 + 6) / 4, 2))
-  b <- open$patients[open$patients$strategy == "B", ]
-  expect_equal(b$n_seen, c(0, 0, 0, 0))
-  expect_true(all(is.na(b$waited)))
-  # Four beds do not run out: as if not constrained.
+  expect_error(pex_run(beds_model(FALSE)), "The patients do not share the resources")
+  # Four beds do not run out: nobody waits.
   four <- beds_model()
   four$parameters$value <- 4
-  expect_equal(pex_run(four)$summary, open$summary)
+  open <- pex_run(four)
+  expect_equal(open$summary$ly_undisc, rep((2.2 + 8 + 7 + 6) / 4, 2))
+  expect_true(all(is.na(open$patients$waited)))
   # A one-way analysis of the number of beds.
   dsa <- beds_model()
   dsa$parameters$dsa_low <- 1

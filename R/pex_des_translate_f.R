@@ -640,13 +640,17 @@
                        "by ", paste(.pex_q(ends[nzchar(ends)]), collapse = " and "), "."))
     }
   }
+  # Resources need the patients of a strategy on one clock (item 72, D392):
+  # simulated one after another, each patient would find free every unit the
+  # patients before gave back, and a shared value would keep its starting
+  # value, so the queues and their numbers would mean nothing.
   constrained <- isTRUE(model$settings$constrained)
   if (nrow(rs) > 0L && !constrained) {
-    log$add("warning", "Resources", "", "The patients do not share the resources: the ",
-            "model is not constrained, so its patients are simulated one after another. ",
-            "Each patient finds free every unit the patients before gave back, and a shared ",
-            "value keeps its starting value. Set constrained on for the patients of a ",
-            "strategy to share them.")
+    log$add("error", "Resources", "", "The patients do not share the resources: the model ",
+            "is not constrained, so its patients are simulated one after another, each ",
+            "finding free every unit the patients before gave back, and a shared value keeps ",
+            "its starting value. Tick Patients share the resources (constrained) in the ",
+            "settings, or remove the resources.")
   }
   if (any(vapply(log$rows, `[`, "", 1L) == "error")) return(invisible(NULL))
   in_events <- which(nzchar(rx$event))

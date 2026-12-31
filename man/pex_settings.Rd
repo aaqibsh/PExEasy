@@ -34,6 +34,7 @@ pex_settings(
   mortality_table = NA,
   start_age = NA,
   utility_norms = NA,
+  population_shares = NA,
   perspective = c("payer", "societal"),
   warmup = 0,
   psa_copula = c("gaussian", "t"),
@@ -166,9 +167,10 @@ the weights need not add up to 1). Used only when patients are drawn.}
 simulation engine, in which the patients of a strategy share the model's
 \code{resources} (see \code{\link[=pex_model]{pex_model()}}): the events of all of them are processed
 in time order, so a patient can wait for a unit another patient holds.
-\code{FALSE} (the default) simulates the patients one after another: the
-units of a resource carry over from patient to patient, and a shared
-value keeps its starting value.}
+\code{FALSE} (the default) simulates the patients one after another, so a
+model with resources is refused: each patient would find free every unit
+the patients before gave back, and a shared value would keep its starting
+value (D392).}
 
 \item{state_item}{\code{NA} (none) or the name of an item of a simulation, of
 the level \code{"patient"} or \code{"patient_strategy"}, that holds each patient's
@@ -232,6 +234,17 @@ are multiplied by the table's mean over the cohort's ages in the cycle,
 divided by its value at the age at the start (\code{start_age}); the table's
 values hold from their ages to the next. Values counted on entering a
 state or at the start are not changed.}
+
+\item{population_shares}{\code{NA} (none) or, where \code{mortality_table} (and
+\code{utility_norms}) have a second key, such as sex, the cohort's share in
+each value of the key at the start, as \code{"key: share"} pairs separated
+by \verb{;}, each share a number or a formula of the parameters, such as
+\code{"1: share_men; 2: 1 - share_men"}, adding up to 1 (D393). The shares
+follow those still alive: each group dies by its own table, so the
+cohort's risk of death in a cycle is that of the mix of the groups'
+survivors, and its utility norm the groups' norms weighted by their
+shares of the general population's time alive in the cycle. Utility
+norms with a second key need the risk of death by the same key.}
 
 \item{perspective}{\code{"payer"} (the default) or \code{"societal"} (D278): the
 costs counted in the results and analyses. The payer's perspective
