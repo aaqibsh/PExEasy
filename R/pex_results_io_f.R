@@ -24,7 +24,7 @@
 .pex_model_fingerprint <- function(model) {
   neutral <- c("observed", "parameter_groups", "budget", "price_changes", "budget_scenarios",
                "budget_prevalent", "calibration_targets", "calibration_parameters",
-               "review_notes", "expected", "present", "dossier", "cell_links", "sealed")
+               "review_notes", "expected", "present", "dossier", "front", "cell_links", "sealed")
   tryCatch({
     x <- unclass(model)
     for (nm in neutral) x[[nm]] <- NULL

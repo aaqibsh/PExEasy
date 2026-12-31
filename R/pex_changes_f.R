@@ -26,7 +26,7 @@
   patient_data = c("patient", "variable"), nodes = "name",
   node_values = c("strategy", "node", "value"), review_notes = c("section", "row", "note"),
   present = c("kind", "name", "label"), dossier = c("part", "name"),
-  cell_links = c("parameter", "field"),
+  cell_links = c("parameter", "field"), front = c("strategy", "node"),
   sealed = c("section", "name"),
   functions = "name")
 
@@ -50,7 +50,7 @@
   timed_changes = "Changes at set times", outcomes = "Outcomes",
   patient_data = "Patient data", nodes = "Tree", node_values = "Tree values",
   review_notes = "Review notes", present = "Present page", dossier = "Dossier",
-  cell_links = "Cells of a workbook",
+  cell_links = "Cells of a workbook", front = "Tree in front",
   sealed = "Sealed parts")
 
 # The app's names of the columns that are not keys (the value of a scenario
@@ -68,7 +68,7 @@
   reply = "Reply", status = "Status", author = "Author", source = "Source",
   confidential = "Confidential", perspective = "Perspective", discount = "Discounted",
   better = "Better when", arguments = "Arguments", schedule = "Units over time",
-  text = "Text", cell = "Cell")
+  text = "Text", cell = "Cell", probability = "Probability", state = "State")
 .pex_change_settings <- c(
   cycle_length = "Cycle length (years)", cycle_unit = "Cycle unit",
   time_unit = "Unit of time of the simulation", start_date = "Start date",
@@ -305,6 +305,7 @@ pex_changes <- function(old, new) {
                                                     substr(df$label, 1L, 40L))),
              dossier = paste0(df$part, ifelse(nzchar(df$name), paste0(": ", df$name), "")),
              cell_links = paste0(df$parameter, ", ", df$field),
+             front = paste0(df$strategy, ": ", df$node),
              sealed = paste0(df$section, ifelse(nzchar(df$name), paste0(": ", df$name), "")),
              budget_scenarios = paste0(df$scenario, ": year ", num(df$year), ", ",
                                        df$strategy),

@@ -75,6 +75,15 @@
 #' @param rules For a simulation, `TRUE` writes under each event the items its
 #'   reactions set and gives its hover text each rule, `item = formula` and
 #'   its condition (item 243).
+#' @param open For a decision tree, how many levels of linked subtrees (item
+#'   106) are drawn open, copied where they are linked (survey L13): `Inf`
+#'   (the default) all, `0` none, each linked node then drawn as a circle with
+#'   an arrow whose hover text names the node whose branches it takes.
+#' @param front For a Markov model with a tree in front ([pex_tree_front()]),
+#'   `TRUE` (the default) draws the tree and the states as one picture: the
+#'   tree from the left, each end node leading to its state in a column of
+#'   the states, and the transitions between the states as arcs beside the
+#'   column; `FALSE` draws the state diagram alone.
 #' @return A string with an SVG image, whose `width` and `height` give its
 #'   natural size in pixels (that of its `viewBox`). Arrowheads are drawn
 #'   with each arrow rather than as markers, so the image defines no ids and
@@ -91,7 +100,7 @@
 #'                         strategy = "Sumatriptan")
 pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive = FALSE,
                             collapse = NULL, reduce = FALSE, labels = c("name", "description"),
-                            shares = NULL, rules = FALSE) {
+                            shares = NULL, rules = FALSE, open = Inf, front = TRUE) {
   model <- .pex_read_model(model, "pex_diagram_svg")
   labels <- match.arg(labels)
   if (is.null(strategy)) strategy <- model$strategies$name[1L]
@@ -102,7 +111,12 @@ pex_diagram_svg <- function(model, strategy = NULL, values = FALSE, interactive 
       tryCatch(pex_tree_rollback(model, strategy), error = function(e) NULL)
     }
     return(.pex_tree_diagram_svg(model, strategy, rb, collapse = collapse, reduce = reduce,
-                                 labels = labels))
+                                 labels = labels, open = open))
+  }
+  # A tree in front of the Markov model, drawn with its states (survey L13).
+  if (identical(model$type, "markov") && isTRUE(front) && NROW(model$front) > 0L &&
+      nrow(model$states) > 0L) {
+    return(.pex_front_svg(model, strategy))
   }
   st <- model$states
   S <- nrow(st)

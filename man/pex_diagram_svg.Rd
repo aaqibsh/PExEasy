@@ -13,7 +13,9 @@ pex_diagram_svg(
   reduce = FALSE,
   labels = c("name", "description"),
   shares = NULL,
-  rules = FALSE
+  rules = FALSE,
+  open = Inf,
+  front = TRUE
 )
 }
 \arguments{
@@ -51,6 +53,17 @@ bottom (item 196).}
 \item{rules}{For a simulation, \code{TRUE} writes under each event the items its
 reactions set and gives its hover text each rule, \code{item = formula} and
 its condition (item 243).}
+
+\item{open}{For a decision tree, how many levels of linked subtrees (item
+106) are drawn open, copied where they are linked (survey L13): \code{Inf}
+(the default) all, \code{0} none, each linked node then drawn as a circle with
+an arrow whose hover text names the node whose branches it takes.}
+
+\item{front}{For a Markov model with a tree in front (\code{\link[=pex_tree_front]{pex_tree_front()}}),
+\code{TRUE} (the default) draws the tree and the states as one picture: the
+tree from the left, each end node leading to its state in a column of
+the states, and the transitions between the states as arcs beside the
+column; \code{FALSE} draws the state diagram alone.}
 }
 \value{
 A string with an SVG image, whose \code{width} and \code{height} give its

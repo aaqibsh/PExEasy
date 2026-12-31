@@ -446,7 +446,15 @@
     }, align = "lrrr")
 
     output$diagram <- shiny::renderUI({
-      .pex_diagram_html(pex_diagram_svg(model(), input$tr_strategy, interactive = TRUE))
+      .pex_diagram_html(pex_diagram_svg(model(), input$tr_strategy, interactive = TRUE,
+                                        front = isTRUE(input$dg_front)))
+    })
+    # A model with a tree in front (survey L13) can draw it with its states;
+    # the states alone are drawn to be edited with the mouse.
+    output$dg_front_choice <- shiny::renderUI({
+      if (NROW(model()$front) > 0L) {
+        shiny::checkboxInput("dg_front", "Draw the tree in front of the states", FALSE)
+      }
     })
     # The model drawn with the mouse (D312): pex-app.js sends the clicks on
     # the transitions' diagram. A click on an arrow opens its probability; a
@@ -540,7 +548,8 @@
                                         values = isTRUE(input$tree_values),
                                         collapse = input$tree_collapse,
                                         reduce = isTRUE(input$tree_reduce),
-                                        labels = input$tree_labels %||% "name"))
+                                        labels = input$tree_labels %||% "name",
+                                        open = as.numeric(input$tree_open %||% "Inf")))
     })
     # The watch window (item 198): the chosen parameters' and calculations'
     # base values, and each strategy's cost and QALYs.
@@ -886,11 +895,14 @@
         stats::setNames(st$changes, c("From time", "Changed", "To"))
       }
     }, digits = 4)
-    # The nodes with branches can be collapsed (item 186).
+    # The nodes with branches can be collapsed (item 186), those of the linked
+    # subtrees opened among them (survey L13).
     shiny::observe({
       m <- model()
       if (!identical(m$type, "decision_tree")) return()
-      inner <- unique(m$nodes$parent[nzchar(m$nodes$parent)])
+      open <- as.numeric(input$tree_open %||% "Inf")
+      shown <- tryCatch(.pex_tree_expand(m, levels = open)$nodes, error = function(e) m$nodes)
+      inner <- unique(shown$parent[nzchar(shown$parent)])
       shiny::updateSelectizeInput(session, "tree_collapse", choices = inner,
                                   selected = intersect(shiny::isolate(input$tree_collapse),
                                                        inner))

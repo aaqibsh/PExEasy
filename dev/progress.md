@@ -987,6 +987,25 @@ beds_sim_plan, carers_sim_groups and wizard_queue; the app's Access to care
 puts the facilities' times into table travel. Tests: test-pex_spatial_f.R,
 test-pex_des_f.R and test-pex_app_f.R, run once. Changed tests: none.
 
+Round 18, L13, plan: submodels drawn inside one another. (a) A tree's
+linked subtrees opened level by level: pex_diagram_svg(open = Inf), 0
+drawing each linked node closed (a circle with an arrow, its template named
+in the hover), k opening k levels of links (.pex_tree_expand(levels = k));
+the app's tree card chooses the levels, and its collapse choices include
+the copied nodes. (b) A tree in front of a Markov model as one picture:
+pex_tree_front() keeps the tree as joined in a section `front` (strategy,
+node, parent, probability, state, description), which changes no result;
+pex_diagram_svg(front = TRUE) draws the tree, its end nodes into a column
+of the Markov model's states, and the states' transitions as arcs beside
+the column. (c) The app's Markov diagram card draws it when the model has
+one, and a card puts a saved tree in front: the tree's file, each end
+node's state, and Join.
+Round 18 done (D410): as planned, with a fix to .pex_tree_expand() found
+while opening links a level at a time (each pass now copies the tree as it
+stood at its start, so a template holding a link opened earlier in the pass
+is no longer refused). Tests: test-pex_tree_f.R, test-pex_nested_f.R and
+test-pex_app_f.R (26 expectations), run once. Changed tests: none.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

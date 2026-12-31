@@ -3707,3 +3707,37 @@ test_that("the Access to care page puts the facilities' travel times in a table 
                  pex_travel_times(fac[1, ], fac[2, ], ex$network)[1, 1])
   })
 })
+
+test_that("the app opens linked subtrees level by level and puts a tree in front (survey L13)", {
+  skip_if_not_installed("shiny")
+  x <- unclass(pex_example("migraine_tree"))
+  x$nodes$link[x$nodes$name == "Recurrence"] <- "Emergency room"
+  shiny::testServer(.pex_server(.pex_as_model(x)), {
+    session$setInputs(tree_strategy = "Sumatriptan", tree_open = "0")
+    expect_match(output$tree_diagram$html, "&#8618;", fixed = TRUE)
+    session$setInputs(tree_open = "Inf")
+    expect_false(grepl("&#8618;", output$tree_diagram$html, fixed = TRUE))
+  })
+  s <- pex_example("sick_sicker")
+  tree <- pex_model(
+    type = "decision_tree", name = "Test first",
+    strategies = s$strategies[, c("name", "description")],
+    parameters = data.frame(name = "p_pos", value = 0.3),
+    nodes = data.frame(name = c("Test", "Positive", "Negative"), parent = c("", "Test", "Test")),
+    node_values = data.frame(strategy = "", node = c("Positive", "Negative"),
+                             value = "probability", expression = c("p_pos", "C")))
+  f <- tempfile(fileext = ".json")
+  pex_write_json(tree, f)
+  shiny::testServer(.pex_server(s), {
+    session$setInputs(front_file = data.frame(name = "tree.json", size = 1,
+                                              type = "application/json", datapath = f))
+    expect_match(as.character(output$front_leaves$html), "Negative", fixed = TRUE)
+    session$setInputs(front_leaf_1 = "Sick", front_leaf_2 = "Healthy", front_join = 1)
+    expect_identical(unique(model()$front$state[nzchar(model()$front$state)]),
+                     c("Sick", "Healthy"))
+    expect_match(output$front_note$html, "The tree is in front", fixed = TRUE)
+    expect_match(as.character(output$dg_front_choice$html), "dg_front", fixed = TRUE)
+    session$setInputs(tr_strategy = "A", dg_front = TRUE)
+    expect_match(output$diagram$html, "Tree in front of the states", fixed = TRUE)
+  })
+})

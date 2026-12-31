@@ -39,7 +39,9 @@ written \code{C} (or \verb{#}) is one minus its siblings'. The tree's life years
 are not carried: the Markov model counts life years from its trace. The
 Markov model's own starting shares are replaced. Parameters,
 calculations, tables and functions of the same name in both models must
-be the same.
+be the same. The tree is kept as joined in the model's section \code{front},
+which changes no result, so that \code{\link[=pex_diagram_svg]{pex_diagram_svg()}} draws the tree and the
+states as one picture (survey L13).
 }
 \examples{
 t <- pex_example("migraine_tree")

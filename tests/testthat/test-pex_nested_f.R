@@ -42,3 +42,31 @@ test_that("pex_tree_front() refuses end nodes without a state and clashing input
   expect_error(pex_tree_front(s, t2, c(Responds = "Healthy", `No response` = "Sick",
                                        Untreated = "Sicker")), "different rows")
 })
+
+test_that("the tree in front is kept, drawn with the states and changes no result (survey L13)", {
+  s <- pex_example("sick_sicker")
+  tree <- .front_tree(s$strategies[, c("name", "description")])
+  m <- pex_tree_front(s, tree, c(Responds = "Healthy", `No response` = "Sick",
+                                 Untreated = "Sicker"))
+  fr <- m$front[m$front$strategy == "A", ]
+  expect_identical(fr$node, c("Diagnosis", "Treated", "Responds", "No response", "Untreated"))
+  expect_identical(fr$state, c("", "", "Healthy", "Sick", "Sicker"))
+  expect_identical(fr$probability, c("", "p_treat", "p_resp", "C", "C"))
+  plain <- m
+  plain$front <- plain$front[0, ]
+  expect_equal(pex_run(plain)$summary, pex_run(m)$summary)
+  svg <- pex_diagram_svg(m, "A")
+  expect_match(svg, "Tree in front of the states for strategy A", fixed = TRUE)
+  expect_match(svg, "<title>State Sicker</title>", fixed = TRUE)
+  expect_match(pex_diagram_svg(m, "A", front = FALSE), "State diagram for strategy A",
+               fixed = TRUE)
+  f <- tempfile(fileext = ".json")
+  pex_write_json(m, f)
+  expect_identical(pex_read_json(f)$front, m$front)
+  m2 <- m
+  m2$front$state[m2$front$node == "Untreated"] <- "Dead"
+  expect_identical(unique(pex_changes(m, m2)$section), "Tree in front")
+  m2$front$state[m2$front$node == "Untreated"] <- "Gone"
+  expect_match(pex_validate(m2)$message, "leads to 'Gone', which is not a state",
+               fixed = TRUE, all = FALSE)
+})

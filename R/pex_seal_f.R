@@ -9,7 +9,7 @@
 
 # Parts that a seal cannot cover: the seals themselves, and the parts that
 # others write on a model they reuse.
-.pex_seal_never <- c("sealed", "review_notes", "present", "dossier")
+.pex_seal_never <- c("sealed", "review_notes", "present", "dossier", "front")
 
 #' Seal parts of a model
 #'
