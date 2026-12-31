@@ -834,6 +834,73 @@ pass, if its licence allows.
   file and 240 random cases, gives PExEasy's results exactly. This round's
   own new tests, not yet on main, were rewritten for the built-in tables.
 
+### Round 10: interactive value dossiers (item 256)
+
+The owner's ask of 31 December 2026: item 256 now, after round 9, before
+the testing pass; its form option (a), "1a with reason upfront for so": one
+web page file without scripts, as the report, the reason for that given up
+front.
+
+- Design. A model section `dossier`, saved with the model as the Present
+  page is (items 218, 238, 239): a row per part, in order, with `part`,
+  `name` and `text`. Parts: summary (key messages), disease (the disease
+  and its burden), technology, evidence (clinical evidence), model (the
+  economic model), results, uncertainty, budget (budget impact), references,
+  custom (a heading of one's own, in `name`) and input (a parameter, in
+  `name`, and its values, in `text`, whose results are switched by buttons in
+  the results part). `name` replaces a part's heading. The modeller writes
+  `text` in a light markup: a blank line between paragraphs, "- " for list
+  items, "### " for a subheading, rows between "|" for a table, web
+  addresses (https:// or http://) as links, **bold** and *italic*;
+  everything escaped first. Without rows: the parts the model fills.
+- pex_dossier(model, file, dsa, scenarios, psa, wtp, link, title): one page,
+  with the report's Content-Security-Policy (nothing runs, nothing loads):
+  the title, the date and PExEasy's version; "About this page" up front, the
+  reason it has no scripts (it opens in any browser, offline, and is safe to
+  send, as nothing in it can run or load anything; its results are written
+  from the model; the results for other inputs were computed in advance;
+  the modeller's link to re-run the model, if given); the contents; each
+  part open, closing on a click (details and summary). Parts the model
+  fills, after the modeller's text: summary, the base case's sentence;
+  technology, the strategies; model, the key points, the states and the
+  inputs; results, the base case and the switch of inputs; uncertainty, the
+  analyses given; budget, the budget impact where the model has one. The
+  switch: one row of buttons per input (radio buttons and labels, HTML
+  alone), each combination's results (pex_precompute()) shown by CSS
+  :checked rules, at most 3 inputs and 200 combinations, for the model
+  types pex_precompute() takes; the base case's value chosen at first.
+- The model section: its template, reader, checks (warnings, as the page
+  changes no result), the file's sections, the changes' names, the
+  sections that change no result (results, validate, seals), pex_model()'s
+  argument, the app's grid.
+- The app: a panel "Dossier" beside "Present page": the grid, the markup and
+  the reason, and a button that downloads the dossier with the analyses
+  that have run (as the slides).
+- Tests: the page (no script, the policy, the note up front, the contents,
+  the parts), the markup (escaping, lists, tables, links of http(s) only,
+  bold and italic), the switch (its buttons and rules; each panel's numbers
+  equal pex_precompute()'s), the checks of the rows, the file round trip,
+  the app's download.
+- Done (D402): pex_dossier() in R/pex_dossier_f.R; the section `dossier`
+  in the model's template, reader, file, checks (both kinds of model),
+  changes, seals and the sections that change no result; the app's grid on
+  page 8 and the card on Save and export. Found while testing: input rows
+  without a results part had nowhere to show (now a warning); the
+  simulations' checks did not run the dossier's (now they do); the
+  analyses' headings went down two levels instead of one (fixed). Tests:
+  test-pex_dossier_f.R (43 expectations) and the app's download test, run
+  once; the test files the section touches run once: changes, io, model,
+  results_io, seal and report. Changed tests: none. The dossier's column
+  `text` got its label in the changes, which the test of labels asks of
+  every section. Failures found there that main has too, from tests written
+  but not run (D157), for the testing pass: the labels of seven other
+  sections (strategies, expected, tables, resources, nodes, present,
+  sealed); the JSON's order of correlations and samples; the R script's
+  DCEA line; pex_analysis_settings()'s names; the calibration targets'
+  column n; the list of distributions in pex_validate(); two warnings of
+  Dirichlet groups; the results encoder's attributes; the report's
+  resources in a model that is not constrained (now refused, D392).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

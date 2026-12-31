@@ -49,7 +49,8 @@ pex_model(
   functions = NULL,
   constraints = NULL,
   present = NULL,
-  expected = NULL
+  expected = NULL,
+  dossier = NULL
 )
 }
 \arguments{
@@ -466,6 +467,11 @@ difference allowed; blank for half a unit in the sixth significant digit)
 and \code{note}. \code{\link[=pex_check_expected]{pex_check_expected()}} compares them with the model's results;
 \code{\link[=pex_set_expected]{pex_set_expected()}} fills them in from the current results. They change
 no result.}
+
+\item{dossier}{The value dossier's parts as the modeller writes them (item
+256), changing no result: a row per part, in order, with \code{part}, \code{name}
+(a heading of one's own, or an input's parameter) and \code{text}; see
+\code{\link[=pex_dossier]{pex_dossier()}}.}
 }
 \value{
 An object of class \code{pex_model}.

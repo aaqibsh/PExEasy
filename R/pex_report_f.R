@@ -331,8 +331,9 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
   invisible(html)
 }
 
-# The page of a report or of its short summary (`kind`), around its body.
-.pex_report_page <- function(name, kind, body) {
+# The page of a report, of its short summary or of a value dossier (`kind`),
+# around its body, with the CSS `css` added.
+.pex_report_page <- function(name, kind, body, css = NULL) {
   paste(c(
     "<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
     # Nothing in the page may run code or load anything, whatever the model holds.
@@ -340,7 +341,8 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
            "img-src data:; style-src 'unsafe-inline'\">"),
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
     paste0("<title>", .pex_xml(name), " | PExEasy ", kind, "</title>"),
-    "<style>", .pex_report_css, if (kind == "summary") .pex_methods_css, "</style>", "</head>",
+    "<style>", .pex_report_css, if (kind == "summary") .pex_methods_css, css, "</style>",
+    "</head>",
     "<body>", "<main>", body, "</main>", "</body>", "</html>"), collapse = "\n")
 }
 

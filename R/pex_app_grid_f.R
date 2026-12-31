@@ -244,6 +244,16 @@
                  .pex_col("max", "Highest (samples of a PSA)", "number"),
                  .pex_col("step", "Step", "number"),
                  .pex_col("choices", "Choices (separated by ;)")),
+  # The value dossier's parts (item 256).
+  dossier = list(.pex_col("part", "Part", "select",
+                          c("summary", "disease", "technology", "evidence", "model", "results",
+                            "uncertainty", "budget", "references", "custom", "input"),
+                          labels = c("Key messages", "Disease and burden", "Technology",
+                                     "Clinical evidence", "Economic model", "Results",
+                                     "Uncertainty", "Budget impact", "References",
+                                     "Part of one's own", "Input (buttons)")),
+                 .pex_col("name", "Heading, or the input's parameter"),
+                 .pex_col("text", "Text, or the input's values")),
   review_notes = list(.pex_col("section", "Part of the model", "select",
                                setdiff(.pex_sections, "review_notes"),
                                labels = unname(.pex_change_sections[setdiff(.pex_sections,
@@ -518,7 +528,7 @@
                               "budget_scenarios", "budget_prevalent", "calibration_targets",
                               "calibration_parameters", "reactions", "outcomes",
                               "patient_data", "timed_changes", "review_notes", "functions",
-                              "present")) {
+                              "present", "dossier")) {
       x <- unclass(model)
       x[[section]] <- rows
       list(model = .pex_as_model(x), ids = ids, error = NULL)

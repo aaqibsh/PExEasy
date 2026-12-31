@@ -172,6 +172,16 @@
         pex_slides(model(), file, results = base_run()$results, psa = fresh(psa_res()),
                    dsa = fresh(dsa_res()), scenarios = fresh(scen_res()))
       })
+    # The value dossier (item 256, D402), with the analyses that have run; a
+    # link that is not a web address is left out.
+    output$dl_dossier <- shiny::downloadHandler(
+      filename = function() paste0(file_stub(), "_dossier.html"),
+      content = function(file) {
+        link <- trimws(input$dossier_link %||% "")
+        pex_dossier(model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
+                    psa = fresh(psa_res()),
+                    link = if (grepl("^https?://[^[:space:]]+$", link)) link)
+      })
     # The checklist chosen (D319): CHEERS 2022, Philips or AdViSHE.
     cheers <- shiny::reactive({
       switch(input$chk_which %||% "cheers", philips = pex_philips(model()),
