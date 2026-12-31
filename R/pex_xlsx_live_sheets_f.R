@@ -584,6 +584,7 @@
   }
   for (nm in names(base$tables_keyed)) out[[nm]] <- base$tables_keyed[[nm]]
   base$tables <- out
+  base$tables_sheet <- sh$name
   invisible(NULL)
 }
 

@@ -1707,6 +1707,26 @@ or a strategy that changes the order of a patient's events, changes no
 other event's numbers (D397). It suits any simulation whose strategies
 reorder events, constrained or not.
 
+Two more kinds of resource gather or feed the patients. Batches (`kind =
+"batches"`, D407) hold the patients who join them with the action `"join"`
+until a batch is full, then give all of its patients the event the reaction
+names at once, such as the start of a group class. A stock (`kind =
+"stock"`, D408) is a level the patients share, such as a vaccine store, a
+waiting list or a budget, fed by an inflow and drained by an outflow in
+proportion to it, exactly: `stock_level()` reads it, `stock_add()` and
+`stock_flow()` change it in reactions, and `time_to_stock()` gives the years
+until it reaches a level, for an event such as running out.
+
+Patients can also move between places during a run (D409). A patient's
+place is an item holding the place's number, and the minutes from one place
+to another come from a table with two keys, read in items and reactions by
+`lookup(travel, from, to)`: a reaction schedules the arrival at `time +
+lookup(travel, place, 2) / 525960` (minutes over 525,960 are years), and
+the reaction to the arrival sets the place. `pex_travel_table()` makes that
+table from `pex_travel_times()`, along roads or straight lines, and on the
+page *Access to care* the button *Facilities' travel times as table travel*
+puts the facilities' times into the model.
+
 ## Simulations in the app
 
 In both versions of the app, *Model type* on the Start page offers

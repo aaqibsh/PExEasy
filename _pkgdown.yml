@@ -291,6 +291,7 @@ reference:
       - pex_sd_example
       - pex_access
       - pex_travel_times
+      - pex_travel_table
       - pex_road_network
       - pex_assign_facilities
       - pex_locate_facilities

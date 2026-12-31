@@ -3689,3 +3689,21 @@ test_that("the Access to care page computes access and chooses a site (item 145)
     expect_match(output$acc_sites, "Sites to open: Site")
   })
 })
+
+test_that("the Access to care page puts the facilities' travel times in a table (survey C38)", {
+  skip_if_not_installed("shiny")
+  shiny::testServer(.pex_server(pex_example("ssd_sim")), {
+    ex <- pex_access_example()
+    session$setInputs(acc_people = .pex_net_csv(ex$people),
+                      acc_facilities = .pex_net_csv(ex$facilities[1:3, ]),
+                      acc_edges = .pex_net_csv(ex$edges), acc_nodes = .pex_net_csv(ex$nodes),
+                      acc_speed = 50, acc_detour = 1.3)
+    session$setInputs(acc_to_table = 1)
+    tab <- model()$tables
+    tab <- tab[tab$name == "travel", ]
+    expect_identical(nrow(tab), 9L)
+    fac <- ex$facilities[1:3, ]
+    expect_equal(tab$y[tab$x == 1 & tab$by == 2],
+                 pex_travel_times(fac[1, ], fac[2, ], ex$network)[1, 1])
+  })
+})

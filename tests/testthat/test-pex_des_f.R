@@ -3506,3 +3506,48 @@ test_that("lower priority numbers are served first, and a higher priority can pr
   b$reactions <- b$reactions[b$reactions$action != "release", ]
   expect_true(any(grepl("one event must release it", pex_validate(.pex_as_model(b))$message)))
 })
+
+test_that("patients read the model's tables and travel between places (survey C38)", {
+  times <- matrix(c(0, 30, 50, 30, 0, 20, 50, 20, 0), 3, dimnames = list(c("a", "b", "c"), NULL))
+  colnames(times) <- rownames(times)
+  tab <- rbind(pex_travel_table(times),
+               data.frame(name = "wait", x = c(0, 1, 3), y = c(0.02, 0.05, 0.01), by = NA))
+  m <- pex_model(
+    type = "des", name = "moves", strategies = c("A", "B"),
+    settings = pex_settings(patients = 12, simulation_seed = 3),
+    parameters = data.frame(name = "c_min", value = 2),
+    tables = tab,
+    items = data.frame(
+      name = c("place", "home", "to_b", "minutes", "waited", "cost", "q"),
+      level = c("patient", "patient", "patient", "patient_strategy", "patient_strategy",
+                "patient_strategy", "patient_strategy"),
+      expression = c("ifelse(runif(1) < 0.5, 1, 3)", "place", "lookup(travel, home, 2)", "0", "0",
+                     "0", "1"),
+      output = c(TRUE, FALSE, TRUE, TRUE, TRUE, FALSE, FALSE)),
+    events = data.frame(name = c("start", "ill", "arrive", "death")),
+    outcomes = data.frame(variable = c("cost", "q"), kind = c("cost", "qaly"),
+                          accrual = c("instant", "ongoing")),
+    reactions = data.frame(
+      event = c("", "", "", "ill", "ill", "ill", "arrive", "arrive", "death"),
+      action = c("schedule", "schedule", "schedule", "set", "set", "schedule", "set", "set", "end"),
+      target = c("start", "ill", "death", "minutes", "waited", "arrive", "place", "cost", ""),
+      expression = c("0", "runif(1, 0, 4)", "5", "lookup(travel, place, 2)",
+                     "lookup_linear(wait, time)", "time + minutes / 525960", "2",
+                     "cost + c_min * minutes", "")))
+  expect_identical(pex_validate(m)$section, character(0))
+  p <- pex_run(m)$patients
+  expect_identical(p$minutes, p$to_b)
+  expect_true(all(p$place == 2))
+  expect_true(all(p$to_b %in% c(30, 20)))
+  expect_true(all(p$waited >= 0.01 & p$waited <= 0.05))
+  bad <- m
+  bad$items$expression[3L] <- "travel"
+  expect_match(pex_validate(bad)$message, "table 'travel' can only be used inside lookup()",
+               fixed = TRUE, all = FALSE)
+  bad$items$expression[3L] <- "lookup(travel)"
+  expect_match(pex_validate(bad)$message, "lookup() needs a table's name and a value",
+               fixed = TRUE, all = FALSE)
+  bad$items$expression[3L] <- "lookup(home, 2)"
+  expect_match(pex_validate(bad)$message, "lookup() needs a table's name and a value",
+               fixed = TRUE, all = FALSE)
+})

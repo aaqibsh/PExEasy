@@ -622,6 +622,17 @@
     return(.pex_vb_resource(f, args, cx))
   }
   if (f %in% .pex_des_group_funs) return(.pex_vb_group(f, args, cx))
+  # A model's table (survey C38), read from the sheet Live tables.
+  if (f %in% c("lookup", "lookup_linear") && length(cx$tables) > 0L) {
+    x <- .pex_vb_expr(args[[2L]], cx)
+    by <- if (length(args) >= 3L) .pex_vb_expr(args[[3L]], cx) else out("Empty")
+    if (x$shape != "s" || by$shape != "s") {
+      stop(f, "() of several values has no macro translation yet")
+    }
+    return(out(paste0("PexLookup(", cx$tables[[as.character(args[[1L]])]], ", ", x$val, ", ",
+                      by$val, ", ", if (f == "lookup_linear") "True" else "False", ")"),
+               pre = c(x$pre, by$pre)))
+  }
   sub <- function(x) .pex_vb_expr(x, cx)
   ind <- function(lines) if (length(lines)) paste0("    ", lines) else character()
   scalar_only <- function(parts) {
@@ -1079,6 +1090,24 @@
       c(unlist(lapply(p, `[[`, "pre"), use.names = FALSE), disc$pre))
 }
 
+# The lines that read the model's tables from the sheet Live tables (survey
+# C38): each table's rows of keys and values, and for a table with a second
+# key each value's rows and the cell of the value.
+.pex_vb_load_tables <- function(tables, sheet) {
+  groups <- lapply(tables, \(t) if (is.null(t$groups)) list(t) else t$groups)
+  if (length(tables) == 0L) return("PexTabStart 0, 0, 0")
+  rows <- unlist(lapply(groups, \(g) lapply(g, \(x) x$rows)))
+  c(paste0("PexTabStart ", length(tables), ", ", sum(lengths(groups)), ", ", length(rows)),
+    unlist(lapply(seq_along(tables), function(t) {
+      vapply(groups[[t]], function(g) {
+        r <- range(g$rows)
+        paste0("PexTabGroup ", t, ", ", .pex_vb_str(names(tables)[t]), ", ", .pex_vb_str(sheet),
+               ", ", .pex_vb_str(paste0("B", r[1L], ":C", r[2L])), ", ",
+               .pex_vb_str(if (is.null(tables[[t]]$groups)) "" else paste0("A", r[1L])))
+      }, "")
+    })))
+}
+
 # A temporary of the Sub being made.
 # The functions of a resource (D90) and the kind of resource each takes.
 .pex_vb_res_funs <- c(seize = "units", n_free = "units", n_using = "units",
@@ -1382,6 +1411,9 @@
   nr <- NROW(rs)
   cx$res <- stats::setNames(seq_len(nr), rs$name[seq_len(nr)])
   cx$res_kind <- stats::setNames(rs$kind[seq_len(nr)], rs$name[seq_len(nr)])
+  # The model's tables (survey C38) by number, in the order of Live tables.
+  tl <- layout$tables
+  cx$tables <- stats::setNames(seq_along(tl), names(tl))
   shared <- isTRUE(model$settings$constrained)
   cx$dist <- .pex_vb_dist()
   cx$shape <- stats::setNames(rep("s", nrow(it)), it$name)
@@ -1788,6 +1820,7 @@
   procs <- c(
     procedure("Private Sub PexModelInfo()", info),
     procedure("Private Sub PexResources()", resources),
+    procedure("Private Sub PexLoadTables()", .pex_vb_load_tables(tl, layout$tables_sheet)),
     procedure("Private Sub PexResInfo()", res_info),
     procedure("Private Function PexGroupLive() As Variant",
               paste0("PexGroupLive = ", if (group_slot > 0L) cx$var[[group_item]] else "Null"),
@@ -1880,7 +1913,8 @@
     `reactions of an action the macro does not know` =
       any(!rx$action %in% c("set", "set_random_n", "schedule", "change_time", "remove",
                             "release", "signal", "join", "end")))
-  # (Tables are read by the calculations only, which the workbook computes.)
+  # (Tables are read from the sheet Live tables, by the calculations and by
+  # the macro's lookups, survey C38.)
   if (any(checks)) {
     return(paste0("the simulation has ", names(checks)[checks][1L], ", which the workbook's ",
                   "macro does not run yet"))
@@ -2104,7 +2138,8 @@
     n_parts = 3L + if (isTRUE(model$settings$event_streams)) nrow(model$events) else 0L,
     sim_sheet = sim$name,
     status_row = status_row, mean_row = mean_row, patient_row = patient_row,
-    patient_data = pd_layout)
+    patient_data = pd_layout, tables = base$tables %||% list(),
+    tables_sheet = base$tables_sheet %||% "")
   code <- .pex_vb_model(model, layout)
   c("Option Explicit", "", strsplit(.pex_vba_sim_head, "\n")[[1L]][-1L], "", code$decl,
     strsplit(.pex_vba_sim_engine, "\n")[[1L]][-1L], "",

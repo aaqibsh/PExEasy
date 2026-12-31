@@ -453,6 +453,12 @@
   if (any(prep$resource_kinds == "sessions")) {
     logged <- c(logged, list(call("<-", as.name(".pex_book_session"), .pex_book_session)))
   }
+  # The model's tables, which patients' formulas read (survey C38).
+  if (length(prep$tables) > 0L) {
+    logged <- c(logged, list(call("<-", as.name(".pex_lookup"), .pex_lookup),
+                             call("<-", as.name(".pex_lookup_linear"), .pex_lookup_linear)),
+                lapply(names(prep$tables), \(tn) call("<-", as.name(tn), prep$tables[[tn]])))
+  }
   # Stocks with a flow (survey C41).
   if (any(prep$resource_kinds == "stock")) {
     logged <- c(logged, lapply(c(".pex_stock_start", ".pex_stock_path", ".pex_stock_level",

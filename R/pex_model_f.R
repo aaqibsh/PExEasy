@@ -1304,7 +1304,10 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   columns `name`, `x` and `y`, or a named list of data frames with columns
 #'   `x` and `y`. An optional column `by` gives a table a second key, such as
 #'   sex coded 0 and 1 (item 195): its rows with each value of `by` are a
-#'   table of their own, read by `lookup(table, x, by)` with an exact `by`.
+#'   table of their own, read by `lookup(table, x, by)` with an exact `by`. A
+#'   simulation's items and reactions read tables too (survey C38), such as
+#'   the minutes between places from [pex_travel_table()], for patients who
+#'   move during a run.
 #' @param transitions Data frame with `strategy`, `from`, `to`, `expression`
 #'   (a formula, or `"C"` / `"#"` for one minus the other probabilities in the
 #'   row). Missing transitions are 0.

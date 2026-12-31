@@ -707,6 +707,44 @@ live_models <- function() {
                        "ifelse(got == 1, stock_add(doses, -1) * 0 + c, 0)",
                        "ifelse(stock_level(doses) < 5, stock_flow(doses, 30, 0.1) * 0, 0)",
                        "min(time_to_stock(doses, 0), 99)", "time + 0.5", ""))),
+    # Patients who move during a run (survey C38): from two places to a
+    # hospital by road and home again, the minutes read from a table with
+    # two keys made by pex_travel_table(); strategy Fast goes to the nearer
+    # hospital, a second table read between its keys.
+    transfers_sim = local({
+      ex <- pex_access_example()
+      sites <- ex$facilities[1:3, c("id", "x", "y")]
+      tab <- rbind(pex_travel_table(pex_travel_times(sites, sites, ex$network)),
+                   data.frame(name = "wait", x = c(0, 1, 3), y = c(0.02, 0.05, 0.01), by = NA))
+      pex_model(
+        type = "des", name = "transfers", strategies = c("Usual", "Fast"),
+        settings = pex_settings(patients = 30, simulation_seed = 2),
+        parameters = data.frame(name = c("c_min", "rate_ill"), value = c(2, 0.5)),
+        tables = tab,
+        items = data.frame(
+          name = c("place", "home", "minutes", "t_ill", "cost", "q"),
+          level = c("patient", "patient", "patient_strategy", "patient", "patient_strategy",
+                    "patient_strategy"),
+          expression = c("ifelse(runif(1) < 0.5, 1, 3)", "place", "0", "rexp(1, rate_ill)", "0",
+                         "1"),
+          output = c(TRUE, FALSE, TRUE, FALSE, FALSE, FALSE)),
+        events = data.frame(name = c("start", "ill", "at_hospital", "home_again", "death")),
+        outcomes = data.frame(variable = c("cost", "q"), kind = c("cost", "qaly"),
+                              accrual = c("instant", "ongoing")),
+        reactions = data.frame(
+          event = c("", "", "", "ill", "ill", "at_hospital", "at_hospital", "home_again",
+                    "home_again", "death"),
+          strategy = c("", "", "", "Usual", "Fast", "", "", "", "", ""),
+          action = c("schedule", "schedule", "schedule", "set", "set", "schedule", "schedule",
+                     "set", "set", "end"),
+          target = c("start", "ill", "death", "minutes", "minutes", "at_hospital", "home_again",
+                     "place", "cost", ""),
+          expression = c("0", "t_ill", "5", "lookup(travel, place, 2)",
+                         "min(lookup(travel, place, 1), lookup(travel, place, 2))",
+                         "time + minutes / 525960",
+                         "time + minutes / 525960 + lookup_linear(wait, time)",
+                         "home", "cost + c_min * minutes", "")))
+    }),
     wizard_curves = wizard_curves(),
     wizard_curves2 = wizard_curves2(),
     curve_sim_weibull = curve_sim("weibull", "1.3", "9 * exp(-0.03 * (age - 60))"),

@@ -171,6 +171,17 @@ Private gRPreEnd() As Long
 Private gRResume() As Long
 Private gSSeats() As Long
 Private gBSize() As Long
+Private gTKey() As Double
+Private gTVal() As Double
+Private gTGStart() As Long
+Private gTGLen() As Long
+Private gTGBy() As Double
+Private gTFirst() As Long
+Private gTNG() As Long
+Private gTName() As String
+Private gTByOn() As Boolean
+Private gTNGroups As Long
+Private gTNRows As Long
 Private gBWait() As Variant
 Private gBLen() As Long
 Private gKLevel0() As Double
@@ -558,6 +569,7 @@ Private Sub PexRunAll(res() As Variant)
     ReDim gStreamLast(1 To PEX_N_STREAMS + 1)
     gStreamCap = 1
     PexLoadPatientData
+    PexLoadTables
     gPdRows = Empty
     gArrival = 0
     gPatient = 0
@@ -6545,6 +6557,124 @@ Private Function PexQPeek(ByRef t As Double) As Boolean
     If gHN = 0 Then Exit Function
     t = gHT(1)
     PexQPeek = True
+End Function
+
+' The model's tables (survey C38), read from the sheet Live tables, so that a
+' table changed there changes the simulation: every table's keys and values
+' in order, each group of rows (a table, or one value of its second key)
+' from gTGStart(g) for gTGLen(g) rows; table t's groups are gTFirst(t) on.
+Private Sub PexTabStart(ByVal nTables As Long, ByVal nGroups As Long, ByVal nRows As Long)
+    gTNGroups = 0
+    gTNRows = 0
+    If nTables = 0 Then Exit Sub
+    ReDim gTKey(1 To nRows)
+    ReDim gTVal(1 To nRows)
+    ReDim gTGStart(1 To nGroups)
+    ReDim gTGLen(1 To nGroups)
+    ReDim gTGBy(1 To nGroups)
+    ReDim gTFirst(1 To nTables)
+    ReDim gTNG(1 To nTables)
+    ReDim gTName(1 To nTables)
+    ReDim gTByOn(1 To nTables)
+End Sub
+
+Private Function PexTabNum(ByVal v As Variant, ByVal t As Long) As Double
+    Dim bad As Boolean
+    bad = IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString Or _
+        VarType(v) = vbBoolean
+    If Not bad Then bad = Not (v > -PEX_INF And v < PEX_INF)
+    If bad Then PexStop "Table '" & gTName(t) & "': keys and values must be finite numbers."
+    PexTabNum = CDbl(v)
+End Function
+
+Private Sub PexTabGroup(ByVal t As Long, ByVal nm As String, ByVal sheet As String, _
+                        ByVal rng As String, ByVal byCell As String)
+    Dim v As Variant, n As Long, i As Long, g As Long, r0 As Long, c0 As Long
+    gTName(t) = nm
+    gTByOn(t) = byCell <> ""
+    gTNGroups = gTNGroups + 1
+    g = gTNGroups
+    If gTNG(t) = 0 Then gTFirst(t) = g
+    gTNG(t) = gTNG(t) + 1
+    v = Worksheets(sheet).Range(rng).Value
+    r0 = LBound(v, 1)
+    c0 = LBound(v, 2)
+    n = UBound(v, 1) - r0 + 1
+    gTGStart(g) = gTNRows + 1
+    gTGLen(g) = n
+    For i = 1 To n
+        gTKey(gTNRows + i) = PexTabNum(v(r0 + i - 1, c0), t)
+        gTVal(gTNRows + i) = PexTabNum(v(r0 + i - 1, c0 + 1), t)
+        If i > 1 Then
+            If gTKey(gTNRows + i) <= gTKey(gTNRows + i - 1) Then
+                PexStop "Table '" & nm & "': keys must be strictly increasing."
+            End If
+        End If
+    Next i
+    gTNRows = gTNRows + n
+    If byCell <> "" Then gTGBy(g) = PexTabNum(Worksheets(sheet).Range(byCell).Value, t)
+End Sub
+
+' lookup() and lookup_linear() of table t at x, and at the value of its second
+' key `by` for a table with one: the largest key not above x, as R's
+' findInterval(), or a straight line between the keys, as R's approx() with
+' the last value beyond the last key; below the first key is refused.
+Private Function PexLookup(ByVal t As Long, ByVal x As Variant, ByVal by As Variant, _
+                           ByVal linear As Boolean) As Double
+    Dim g As Long, s As Long, n As Long, i As Long, lo As Long, hi As Long, md As Long
+    Dim fx As Double, fb As Double, fname As String, found As Boolean
+    If linear Then fname = "lookup_linear(" Else fname = "lookup("
+    fname = fname & gTName(t) & ")"
+    If IsArray(x) Then
+        If PexLength(x) = 1 Then x = x(LBound(x))
+    End If
+    If IsArray(x) Or IsNull(x) Or IsEmpty(x) Or VarType(x) = vbString Or _
+        VarType(x) = vbBoolean Then PexStop fname & ": the value to look up must be a number."
+    fx = CDbl(x)
+    g = gTFirst(t)
+    If IsEmpty(by) Then
+        If gTByOn(t) Then PexStop fname & ": the table has a second key; give its value as " & _
+            "the third argument."
+    Else
+        If Not gTByOn(t) Then PexStop fname & ": the table has one key; leave out the " & _
+            "third argument."
+        If IsArray(by) Then
+            If PexLength(by) = 1 Then by = by(LBound(by))
+        End If
+        If IsArray(by) Or IsNull(by) Or VarType(by) = vbString Or VarType(by) = vbBoolean Then
+            PexStop fname & ": the second key must be a number."
+        End If
+        fb = CDbl(by)
+        found = False
+        For i = gTFirst(t) To gTFirst(t) + gTNG(t) - 1
+            If gTGBy(i) = fb Then
+                g = i
+                found = True
+                Exit For
+            End If
+        Next i
+        If Not found Then PexStop fname & ": the second key has no value " & fb & "."
+    End If
+    s = gTGStart(g)
+    n = gTGLen(g)
+    If fx < gTKey(s) Then
+        PexStop fname & ": value " & fx & " is below the first key (" & gTKey(s) & ")."
+    End If
+    lo = 1
+    hi = n
+    Do While lo < hi
+        md = (lo + hi + 1) \ 2
+        If gTKey(s + md - 1) <= fx Then lo = md Else hi = md - 1
+    Loop
+    i = s + lo - 1
+    If Not linear Or lo = n Then
+        PexLookup = gTVal(i)
+    ElseIf fx = gTKey(i) Then
+        PexLookup = gTVal(i)
+    Else
+        PexLookup = gTVal(i) + (gTVal(i + 1) - gTVal(i)) * _
+            ((fx - gTKey(i)) / (gTKey(i + 1) - gTKey(i)))
+    End If
 End Function
 
 ' Stocks with a flow (survey C41): a level the patients share, fed by an

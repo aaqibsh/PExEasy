@@ -431,7 +431,7 @@
     # Bayesian networks and influence diagrams (item 144).
     .pex_network_server(input, output, session)
     .pex_sd_server(input, output, session)
-    .pex_access_server(input, output, session)
+    .pex_access_server(input, output, session, model, set_model, push_grid)
     .pex_data_server(input, output, session, model, set_model, push_grid)
 
     # Repeated runs of a simulation (Results > Repeated runs)
