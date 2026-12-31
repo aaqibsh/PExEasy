@@ -232,6 +232,9 @@
     calc_where = paste0("Calculation ", .pex_q(calc_names)), tables = tables,
     resource_names = model$resources$name, resource_kinds = model$resources$kind,
     resource_expr = comp$resource_expr, constrained = constrained,
+    # Decisions that pex_rl() learns (survey F08).
+    decides = any(grepl("decide(", c(model$items$expression, model$reactions$expression),
+                        fixed = TRUE)),
     # Each event's own random numbers (D397).
     event_streams = isTRUE(model$settings$event_streams),
     # The times of group sessions (item 222).
@@ -452,6 +455,11 @@
                            call("<-", as.name("pick_value"), pick_value)))
   if (any(prep$resource_kinds == "sessions")) {
     logged <- c(logged, list(call("<-", as.name(".pex_book_session"), .pex_book_session)))
+  }
+  # A decision's option (survey F08): its default, or under pex_rl() the
+  # choice of the agent that learns.
+  if (isTRUE(prep$decides)) {
+    logged <- c(logged, list(call("<-", as.name(".pex_decide"), prep$agent %||% .pex_decide)))
   }
   # The model's tables, which patients' formulas read (survey C38).
   if (length(prep$tables) > 0L) {

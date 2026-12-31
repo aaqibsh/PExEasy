@@ -622,6 +622,11 @@
     return(.pex_vb_resource(f, args, cx))
   }
   if (f %in% .pex_des_group_funs) return(.pex_vb_group(f, args, cx))
+  # A decision (survey F08): its default, as in pex_run().
+  if (f == "decide") {
+    a <- as.list(match.call(function(state, options, default = 1) NULL, e))[-1L]
+    return(if (is.null(a$default)) out("1.0") else .pex_vb_expr(a$default, cx))
+  }
   # A model's table (survey C38), read from the sheet Live tables.
   if (f %in% c("lookup", "lookup_linear") && length(cx$tables) > 0L) {
     x <- .pex_vb_expr(args[[2L]], cx)

@@ -981,6 +981,10 @@
   if (!is.call(expr)) return(expr)
   fn <- expr[[1L]]
   if (identical(fn, as.name("next_event_time"))) return(quote(next_event()$time))
+  # A decision (survey F08): its default, or under pex_rl() the agent's choice.
+  if (identical(fn, as.name("decide"))) {
+    return(as.call(c(list(as.name(".pex_decide")), lapply(as.list(expr)[-1L], .pex_des_rename))))
+  }
   # The state of a resource, r$method(), and a shared value's increase
   # (checked: the name of a resource, and in shared_add() the amount).
   if (is.symbol(fn) && as.character(fn) %in% names(.pex_des_resource_methods)) {

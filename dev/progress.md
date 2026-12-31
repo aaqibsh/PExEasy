@@ -1022,6 +1022,33 @@ Round 19 done (D411): as planned; net_ranges passing in LibreOffice with
 net_variant and net_diagnosis. Tests: test-pex_network_f.R (8 new
 expectations), run once. Changed tests: none.
 
+Round 20, F08, plan: reinforcement learning on simulations. A formula
+function decide(state, options, default = 1) for a simulation's items and
+reactions: the option, 1 to options, chosen at a decision point for the
+patient's observed state (a whole number its formula works out, such as
+1 + (age >= 65) + 2 * progressed); in pex_run() and every analysis it gives
+the default (the live workbook's macro too). pex_rl() on a simulation
+learns each strategy's choices by Monte Carlo control: patients simulated
+in batches (each a base-case run with its own seed), each decision taken at
+random with the chance explore (falling from the first value to the
+second) and otherwise the option with the best mean net benefit so far in
+its strategy and state, ties to the default; each decision's return is the
+patient's net benefit, wtp x QALYs - costs (discounted), whose part before
+the decision no option changes. Exploration uses numbers of its own, so the
+simulation's random numbers are an ordinary run's. The learned policy is
+then checked against simulated outcomes: a fresh run of `check` patients
+under it and under each option always taken, all with the same random
+numbers. Result: the policy (strategy, state, option, decisions met, each
+option's mean), the check, the learning curve, and the policy as table rows
+for lookup() in place of decide().
+Round 20 done (D412): as planned, and the check also corrects: with
+patient-level net benefit so noisy, each state's other options are tried
+with the check's patients and random numbers, and one with a paired gain
+above twice its standard error replaces the learned option. decide_sim in
+tools/check_xlsx_live.R passing in LibreOffice. Tests: test-pex_rl_sim_f.R
+(17 expectations), test-pex_app_f.R (2), the builder in helper-pex.R, run
+once. Changed tests: none.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

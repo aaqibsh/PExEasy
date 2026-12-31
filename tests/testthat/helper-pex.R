@@ -2302,3 +2302,29 @@ replay_streams <- function(arms, n_pat, n_run, seed = 1L) {
   rownames(d) <- NULL
   d
 }
+
+# A simulation with a decision at progression, to keep on or to switch (survey F08),
+# switching costing more for older patients.
+pex_test_switch_sim <- function(multiplier = "20") {
+  pex_model(
+    type = "des", name = "switch", strategies = c("A", "B"),
+    settings = pex_settings(patients = 200, simulation_seed = 4, wtp = 20000),
+    parameters = data.frame(name = c("c_switch", "r_prog", "r_death"),
+                            value = c(3000, 0.3, 0.1)),
+    items = data.frame(name = c("old", "sw", "cost", "q"),
+                       level = c("patient", "patient_strategy", "patient_strategy",
+                                 "patient_strategy"),
+                       expression = c("ifelse(runif(1) < 0.5, 1, 0)", "1", "0", "0.8"),
+                       output = c(TRUE, TRUE, FALSE, FALSE)),
+    events = data.frame(name = c("start", "prog", "death")),
+    outcomes = data.frame(variable = c("cost", "q"), kind = c("cost", "qaly"),
+                          accrual = c("instant", "ongoing")),
+    reactions = data.frame(
+      event = c("", "", "", "prog", "prog", "prog", "death"),
+      action = c("schedule", "schedule", "schedule", "set", "set", "change_time", "end"),
+      target = c("start", "prog", "death", "sw", "cost", "death", ""),
+      expression = c("0", "rexp(1, r_prog)", "rexp(1, r_death)", "decide(1 + old, 2)",
+                     paste0("cost + ifelse(sw == 2, c_switch * (1 + ", multiplier, " * old), 0)"),
+                     "ifelse(sw == 2, time + (get_event('death') - time) * 1.5, get_event('death'))",
+                     "")))
+}

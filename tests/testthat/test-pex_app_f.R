@@ -3741,3 +3741,12 @@ test_that("the app opens linked subtrees level by level and puts a tree in front
     expect_match(output$diagram$html, "Tree in front of the states", fixed = TRUE)
   })
 })
+
+test_that("the app learns a simulation's decisions (survey F08)", {
+  skip_if_not_installed("shiny")
+  shiny::testServer(.pex_server(pex_test_switch_sim()), {
+    session$setInputs(rl_episodes = 800, rl_batch = 400, rl_check = 400, rl_run = 1)
+    expect_match(output$rl_text, "Learned policy", fixed = TRUE)
+    expect_match(output$rl_text, "Always option 2", fixed = TRUE)
+  })
+})

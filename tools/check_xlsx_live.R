@@ -745,6 +745,28 @@ live_models <- function() {
                          "time + minutes / 525960 + lookup_linear(wait, time)",
                          "home", "cost + c_min * minutes", "")))
     }),
+    # A decision left to pex_rl() (survey F08), its default in a run.
+    decide_sim = pex_model(
+      type = "des", name = "switch", strategies = c("A", "B"),
+      settings = pex_settings(patients = 200, simulation_seed = 4, wtp = 20000),
+      parameters = data.frame(name = c("c_switch", "r_prog", "r_death"),
+                              value = c(3000, 0.3, 0.1)),
+      items = data.frame(name = c("old", "sw", "cost", "q"),
+                         level = c("patient", "patient_strategy", "patient_strategy",
+                                   "patient_strategy"),
+                         expression = c("ifelse(runif(1) < 0.5, 1, 0)", "1", "0", "0.8"),
+                         output = c(TRUE, TRUE, FALSE, FALSE)),
+      events = data.frame(name = c("start", "prog", "death")),
+      outcomes = data.frame(variable = c("cost", "q"), kind = c("cost", "qaly"),
+                            accrual = c("instant", "ongoing")),
+      reactions = data.frame(
+        event = c("", "", "", "prog", "prog", "prog", "death"),
+        strategy = c("", "", "", "", "B", "", ""),
+        action = c("schedule", "schedule", "schedule", "set", "set", "set", "end"),
+        target = c("start", "prog", "death", "sw", "sw", "cost", ""),
+        expression = c("0", "rexp(1, r_prog)", "rexp(1, r_death)", "decide(1 + old, 2)",
+                       "decide(state = 1 + old, options = 2, default = 2)",
+                       "cost + ifelse(sw == 2, c_switch * (1 + 20 * old), 0)", ""))),
     wizard_curves = wizard_curves(),
     wizard_curves2 = wizard_curves2(),
     curve_sim_weibull = curve_sim("weibull", "1.3", "9 * exp(-0.03 * (age - 60))"),
