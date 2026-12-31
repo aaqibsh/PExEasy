@@ -591,7 +591,8 @@ larger than first thought: the builder's simulations take no curves yet).
   such a draw. One-way reruns against pex_run_dsa(): cancer_sim 3.7e-15,
   beds_sim 8.5e-16, where main's macro differed by 1.9e-2; scotcvd_sim
   2.3e-15 over 8 runs, where main's macro stopped; ssd_sim and
-  sick_sicker_microsim as before. Tests run
+  sick_sicker_microsim as before; the other 52 simulation cases of
+  tools/check_xlsx_live.R pass, none with a draw out of step. Tests run
   once: test-pex_xlsx_sim_f.R (107). Also added: seeded draws keep their seed
   as a parameter (the macro makes R's set.seed()); the status line counts the
   parts of patients' draws out of step with R's. Left: Poisson-gamma event
