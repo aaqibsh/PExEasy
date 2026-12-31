@@ -1,6 +1,6 @@
 # Status
 
-29 December 2026. PExEasy 1.0.0, not yet released. The live site,
+31 December 2026. PExEasy 1.0.0, not yet released. The live site,
 https://pexeasy.ipen.page, runs main; Claude's working branch is
 `claude/magical-faraday-im7csx`.
 
@@ -51,7 +51,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   their own units and simulations' outcomes compared (D387); item 88, the
   app's server and page functions split inside into parts that run in their
   environment, the parse trees identical before and after (D388). Next: gap
-  L42/L47.
+  L42/L47, as the owner chose on 31 December (option (a): the events a
+  person is waiting for drawn again from the new risk, each person keeping
+  their luck); then what the owner chooses of the rest of L34, the live
+  Excel model's open points, the clock with arrivals (D330) and the
+  licences (L39, L46).
   Stages 1 to 6d (29 December): every
   model type formulas can express, DSA and PSA by Excel's data tables,
   simulations by a macro that replays PExEasy's random numbers, checked in
@@ -102,7 +106,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   formulas.
 - Testing waits until the website, its look included, is final; until then
   changes go live as their pull requests merge (the owner, 28 December).
-  Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master
+  The testing pass starts only on the owner's call, once the work before it
+  is done (the owner, 31 December: "Don't do testing pass yet before we
+  complete doing these things and all things for pre release start only
+  with my call"). Then phase 2: the checks before v1.0.0 ([testing.md](testing.md); master
   list T1 to T7, then the owner's items T11 to T14 and T18, and the pilot
   T16). Phase 4: the release of v1.0.0, then the development version
   1.0.0.9000.
@@ -116,7 +123,8 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   Why page none). Its notes are dev/side-homepage*.md; the side chat closed,
   and the owner's next session on the websites (this one and IPEN.Page's home
   page) starts from dev/side-homepage-handoff.md. Owed by the main chat: the
-  survey recount at the testing pass (T20), then the home page's numbers
+  survey recount at the testing pass (T30, numbered T20 until 31 December),
+  then the home page's numbers
   changed in one go (dev/side-homepage.md, its table "To update after the
   testing pass").
 
@@ -125,10 +133,12 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
 - [MASTER.md](MASTER.md), the master list, is the plan (items numbered for
   good): Open, Check test and release, After the release, Gaps and limits,
   Cancelled, Done. Its private page comes from `Rscript dev/master/build.R`.
-- Waiting on the owner's choice: how the builder's characteristics that
-  change act (L42, L47), when to finish L34, and older questions (MASTER.md,
-  "Waiting on your choice"). Before the testing pass: L42 and L47 once
-  chosen.
+- Waiting on the owner's choice (MASTER.md, "Waiting on your choice", with
+  Claude's view in each row): when to finish L34 (Claude's view, 31
+  December: now), the live Excel model's three open points, the clock that
+  `next_event_time()` reads with arrivals (D330) and the licences of L39
+  and L46. Before the testing pass: L42 and L47 (chosen, option (a)), then
+  what the owner chooses of those.
   After the release: 143, 150 to 153, 253, 257, 261. GitHub Issues collect
   others' bugs and ideas; an item gets an issue only if others could help
   (D379 9C).

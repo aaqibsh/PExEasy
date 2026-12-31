@@ -116,7 +116,7 @@ The owner's private preview page of the two pages was a stand-in built without p
 
 ### After the testing pass and the release
 
-- The recount of the survey is the main chat's item T20. Every number that then changes, and each place where it is typed, is in the table "To update after the testing pass" of `side-homepage.md`: the homepage, the Why page, both lengths of the video and the narration. The script that recounts the pages' numbers from the survey's matrix is in `side-homepage.md`, "The recount script".
+- The recount of the survey is the main chat's item T30 (numbered T20 until 31 December 2026). Every number that then changes, and each place where it is typed, is in the table "To update after the testing pass" of `side-homepage.md`: the homepage, the Why page, both lengths of the video and the narration. The script that recounts the pages' numbers from the survey's matrix is in `side-homepage.md`, "The recount script".
 - The video's picture `d8`, if it was not retaken before (see above).
 - Before the launch, a person's look at a live workbook in Excel itself (the main chat's item T11).
 
