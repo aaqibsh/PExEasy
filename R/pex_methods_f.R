@@ -1218,6 +1218,11 @@ li { margin: 0.2em 0; }"
                         .pex_and(model$resources$name), ")")
                }, ".")
       },
+      if (isTRUE(s$event_streams)) {
+        paste0("Each event had random numbers of its own for each patient, the same in every ",
+               "strategy, so that a change in the order of a patient's events changed no other ",
+               "event's numbers (common random numbers).")
+      },
       if (rc == 0 && re == 0) {
         "Costs, QALYs and life years were not discounted."
       } else if (rc == re) {

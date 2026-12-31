@@ -98,6 +98,11 @@ Private gSeedOn As Boolean
 Private gDblMax As Double
 ' The parts of patients' draws that went out of step with R's draws (gOff).
 Private gOff As Long
+' With each event's own random numbers (D397): the part being drawn from
+' (gCurPart) and, for each patient and part, where it was left (gPS: its row,
+' last row, stream, whether on it and in step, whether kept).
+Private gCurPart As Long
+Private gPS() As Double
 Private gWH1 As Long
 Private gWH2 As Long
 Private gWH3 As Long
@@ -632,6 +637,7 @@ Private Sub PexRunStrategy()
         For k = 1 To PEX_N_OUTCOMES
             gWrote(k) = False
         Next k
+        If PEX_EVENT_STREAMS Then PexEvPart ev
         PexReact ev
         PexAddRow gPatient
         If gEnd Then Exit Do
@@ -1371,7 +1377,7 @@ Private Sub PexLoadDraws()
     Dim r As Long, p As Long, s As Long, ph As Long, k As Long
     ReDim gFirst(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES)
     ReDim gLast(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES)
-    ReDim gPartAt(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES, 1 To 4)
+    ReDim gPartAt(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES, 1 To PEX_N_PARTS + 1)
     ReDim gPartOK(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES)
     For p = 0 To PEX_N_PATIENTS
         For s = 0 To PEX_N_STRATEGIES
@@ -1380,20 +1386,25 @@ Private Sub PexLoadDraws()
             gPartOK(p, s) = True
         Next s
     Next p
-    ReDim gContAt(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES)
+    ReDim gContAt(0 To PEX_N_PATIENTS, 0 To PEX_N_STRATEGIES, 1 To PEX_N_PARTS)
     ReDim gBeforeAt(0 To PEX_N_DRAWS + 1)
+    If PEX_EVENT_STREAMS Then
+        ReDim gPS(1 To PEX_N_PATIENTS, 1 To PEX_N_PARTS, 1 To 11)
+    End If
     If PEX_N_DRAWS = 0 Then
         PexParts
         Exit Sub
     End If
     If PEX_N_CONT > 0 Then
-        gSt = Worksheets(PEX_DRAW_SHEET).Range("M" & PEX_DRAW_ROW & ":T" & _
+        gSt = Worksheets(PEX_DRAW_SHEET).Range("M" & PEX_DRAW_ROW & ":U" & _
             (PEX_DRAW_ROW + PEX_N_CONT - 1)).Value
         For r = 1 To PEX_N_CONT
             If Not IsEmpty(gSt(r, 1)) And Not IsEmpty(gSt(r, 2)) Then
                 p = CLng(gSt(r, 1))
                 s = PexStrategyIndex(CStr(gSt(r, 2)))
-                If p >= 1 And p <= PEX_N_PATIENTS And s >= 1 Then gContAt(p, s) = r
+                If IsEmpty(gSt(r, 9)) Then ph = 3 Else ph = CLng(gSt(r, 9))
+                If p >= 1 And p <= PEX_N_PATIENTS And s >= 1 And ph >= 1 And _
+                        ph <= PEX_N_PARTS Then gContAt(p, s, ph) = r
             End If
         Next r
     End If
@@ -1419,7 +1430,7 @@ Private Sub PexLoadDraws()
         ' Each part's first row; a patient's group whose rows have no part keeps
         ' them together.
         If IsEmpty(gD(r, 12)) Then ph = 0 Else ph = CLng(gD(r, 12))
-        If ph >= 1 And ph <= 3 Then
+        If ph >= 1 And ph <= PEX_N_PARTS Then
             If gPartAt(p, s, ph) = 0 Then gPartAt(p, s, ph) = r
         ElseIf p > 0 Then
             gPartOK(p, s) = False
@@ -1433,9 +1444,9 @@ Private Sub PexParts()
     Dim p As Long, s As Long, ph As Long
     For p = 0 To PEX_N_PATIENTS
         For s = 0 To PEX_N_STRATEGIES
-            gPartAt(p, s, 4) = gLast(p, s) + 1
-            If gLast(p, s) = 0 Then gPartAt(p, s, 4) = gFirst(p, s)
-            For ph = 3 To 1 Step -1
+            gPartAt(p, s, PEX_N_PARTS + 1) = gLast(p, s) + 1
+            If gLast(p, s) = 0 Then gPartAt(p, s, PEX_N_PARTS + 1) = gFirst(p, s)
+            For ph = PEX_N_PARTS To 1 Step -1
                 If gPartAt(p, s, ph) = 0 Then gPartAt(p, s, ph) = gPartAt(p, s, ph + 1)
             Next ph
         Next s
@@ -1457,7 +1468,7 @@ Private Sub PexGroup(ByVal p As Long, ByVal s As Long)
     gWH3 = 1 + (19 * p + 23 * s + 1009) Mod 30322
     ' The patient's stream past its recorded draws, where the sheet has it.
     k = 0
-    If p > 0 And s > 0 Then k = gContAt(p, s)
+    If p > 0 And s > 0 Then k = gContAt(p, s, 3)
     gMrgOn = k > 0
     If gMrgOn Then
         For j = 0 To 5
@@ -1479,8 +1490,14 @@ Private Sub PexPart(ByVal ph As Long)
     gInStep = True
     gSeedOn = False
     gMrgOn = False
+    gCurPart = ph
+    If ph = 3 And PEX_EVENT_STREAMS And gGP > 0 Then
+        For j = 1 To PEX_N_PARTS
+            gPS(gGP, j, 11) = 0
+        Next j
+    End If
     If ph = 3 And gGP > 0 And gGS > 0 Then
-        k = gContAt(gGP, gGS)
+        k = gContAt(gGP, gGS, 3)
         If k > 0 Then
             For j = 0 To 5
                 gMrg(j) = CDbl(gSt(k, 3 + j))
@@ -1488,6 +1505,48 @@ Private Sub PexPart(ByVal ph As Long)
             gMrgOn = True
         End If
     End If
+End Sub
+
+' Before a reaction to event ev, with each event's own random numbers (D397):
+' the draws come from the event's part (its rows, its place among them and
+' its stream), each part kept for the patient where it was left.
+Private Sub PexEvPart(ByVal ev As Long)
+    Dim ph As Long, j As Long, p As Long, k As Long
+    If ev <= PEX_N_MODEL_EVENTS Then ph = 3 + ev Else ph = 3
+    If ph = gCurPart Then Exit Sub
+    p = gPatient
+    If p < 1 Or Not gPartOK(p, gStrategy) Then Exit Sub
+    gPS(p, gCurPart, 1) = gRow
+    gPS(p, gCurPart, 2) = gRowEnd
+    For j = 0 To 5
+        gPS(p, gCurPart, 3 + j) = gMrg(j)
+    Next j
+    gPS(p, gCurPart, 9) = -CDbl(gMrgOn)
+    gPS(p, gCurPart, 10) = -CDbl(gInStep)
+    gPS(p, gCurPart, 11) = 1
+    If gPS(p, ph, 11) = 1 Then
+        gRow = CLng(gPS(p, ph, 1))
+        gRowEnd = CLng(gPS(p, ph, 2))
+        For j = 0 To 5
+            gMrg(j) = gPS(p, ph, 3 + j)
+        Next j
+        gMrgOn = gPS(p, ph, 9) <> 0
+        gInStep = gPS(p, ph, 10) <> 0
+    Else
+        gRow = gPartAt(p, gStrategy, ph)
+        gRowEnd = gPartAt(p, gStrategy, ph + 1) - 1
+        gInStep = True
+        gMrgOn = False
+        k = gContAt(p, gStrategy, ph)
+        If k > 0 Then
+            For j = 0 To 5
+                gMrg(j) = CDbl(gSt(k, 3 + j))
+            Next j
+            gMrgOn = True
+        End If
+    End If
+    gSeedOn = False
+    gCurPart = ph
 End Sub
 
 ' R's stream from the state st (D396): a seed's, or R's state before a
@@ -4891,7 +4950,7 @@ Private Sub PexRunShared(res() As Variant)
     ReDim gQOn(1 To PEX_N_PATIENTS, 1 To PEX_N_EVENTS)
     ReDim gPEnd(1 To PEX_N_PATIENTS)
     ReDim gPt(1 To PEX_N_PATIENTS, 1 To PEX_N_STATE + 1)
-    ReDim gPtE(1 To PEX_N_PATIENTS, 1 To 18)
+    ReDim gPtE(1 To PEX_N_PATIENTS, 1 To 19)
     ReDim gHT(1 To 64)
     ReDim gHE(1 To 64)
     ReDim gHV(1 To 64)
@@ -4964,6 +5023,7 @@ Private Sub PexRunShared(res() As Variant)
             For k = 1 To PEX_N_OUTCOMES
                 gWrote(k) = False
             Next k
+            If PEX_EVENT_STREAMS Then PexEvPart ev
             PexReact ev
             PexAddRow p
             If gEnd Then gPEnd(p) = True
@@ -5017,6 +5077,7 @@ Private Sub PexSavePt(ByVal p As Long)
     Next j
     gPtE(p, 17) = -CDbl(gMrgOn)
     gPtE(p, 18) = -CDbl(gInStep)
+    gPtE(p, 19) = gCurPart
 End Sub
 
 Private Sub PexLoadPt(ByVal p As Long)
@@ -5036,6 +5097,7 @@ Private Sub PexLoadPt(ByVal p As Long)
     Next j
     gMrgOn = gPtE(p, 17) <> 0
     gInStep = gPtE(p, 18) <> 0
+    gCurPart = CLng(gPtE(p, 19))
     gSeedOn = False
 End Sub
 

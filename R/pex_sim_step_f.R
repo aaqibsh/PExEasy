@@ -616,6 +616,7 @@ pex_simulation_save <- function(run, file) {
       i = s$i, n_evt = s$n_evt %||% 0, queue = queue,
       pt_stream = enc(s$pt_stream), pt_stream_before = enc(s$pt_stream_before),
       arm_stream = enc(s$arm_stream), arm_stream_before = enc(s$arm_stream_before),
+      evt_states = if (running) enc(s$evt_states),
       this_patient = enc(s$this_patient),
       patient = if (!is.null(s$input_list_pt)) {
         .pex_step_env_save(s$input_list_pt, s$input_list)
@@ -728,7 +729,12 @@ pex_simulation_load <- function(file) {
         .pex_step_env_load(s$patient_arm_environments[[i]], dec(patients[[i]]),
                            s$input_list_arm_base, w)
         kept[[i]] <- dec(streams[[i]])
-        if (!is.integer(kept[[i]])) damaged()
+        # With each event's own stream, the first events' state and the events'.
+        if (!(is.integer(kept[[i]]) ||
+              (is.list(kept[[i]]) && is.integer(kept[[i]]$start) &&
+               all(vapply(kept[[i]]$evt, is.integer, NA))))) {
+          damaged()
+        }
       }
       s$patient_streams <- kept
       s$event_queue <- .pex_step_queue(e$queue, run$prep, dec, w, damaged)
@@ -783,6 +789,7 @@ pex_simulation_load <- function(file) {
         s$event_queue <- .pex_step_queue(e$queue, run$prep, dec, w, damaged)
         assign("cur_evtlist", s$event_queue, envir = s$input_list_arm)
         s$n_evt <- .pex_step_count(e$n_evt, fn)
+        if (!is.null(e$evt_states)) s$evt_states <- dec(e$evt_states)
       } else {
         s$a <- as.integer(a)
         s$event_queue <- NULL

@@ -382,6 +382,13 @@ engine_arm_setup <- function(run, a) {
     # Store patient-arm environment
     patient_arm_environments[[i]] <- input_list_arm
     patient_streams[[i]] <- get(".Random.seed", envir = globalenv())
+    # With each event's own stream, the first events' state and the events'
+    # (PExEasy, D397).
+    if (length(input_list$event_streams)) {
+      patient_streams[[i]] <- list(start = patient_streams[[i]],
+                                   evt = engine_event_streams(evt_stream, n_arms,
+                                                              input_list$event_streams))
+    }
   }
 
   # 3 Process all events for this arm in chronological order -------------
@@ -519,9 +526,26 @@ engine_arm_events <- function(run, max_n = Inf, until = Inf) {
 
 
 
-    assign(".Random.seed", patient_streams[[current_patient_id]], envir = globalenv())
+    ps <- patient_streams[[current_patient_id]]
+    if (is.list(ps)) {
+      # The event's own stream, else the first events' (PExEasy, D397).
+      k_evt <- match(current_event, names(ps$evt))
+      assign(".Random.seed", if (is.na(k_evt)) ps$start else ps$evt[[k_evt]],
+             envir = globalenv())
+    } else {
+      assign(".Random.seed", ps, envir = globalenv())
+    }
     input_list_arm <- react_evt(current_event, current_time, arm, input_list_arm)
-    patient_streams[[current_patient_id]] <- get(".Random.seed", envir = globalenv())
+    if (is.list(ps)) {
+      if (is.na(k_evt)) {
+        ps$start <- get(".Random.seed", envir = globalenv())
+      } else {
+        ps$evt[[k_evt]] <- get(".Random.seed", envir = globalenv())
+      }
+      patient_streams[[current_patient_id]] <- ps
+    } else {
+      patient_streams[[current_patient_id]] <- get(".Random.seed", envir = globalenv())
+    }
 
     patient_arm_environments[[current_patient_id]] <-  input_list_arm
 

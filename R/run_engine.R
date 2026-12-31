@@ -142,6 +142,8 @@ engine_pt_patient <- function(run) {
     pt_stream <- nextRNGStream(run$pt_stream)
     evt_stream <- nextRNGSubStream(pt_stream)
     arm_stream <- evt_stream
+    # Each event's own stream, when the model asks for it (PExEasy, D397).
+    run$evt_starts <- engine_event_streams(evt_stream, run$n_arms, input_list$event_streams)
     assign(".Random.seed", pt_stream, envir = globalenv())
     if((((sens - 1) * n_sim * npats) + ((simulation - 1) * npats) + i) %% ceiling(npats*n_sim*length_sensitivities / min(npats*length_sensitivities*n_sim,50)) == 0){
       run$pb(sprintf("Simulation %g", simulation))
@@ -269,6 +271,8 @@ engine_pt_arm <- function(run) {
 
       # Generate event list
       assign(".Random.seed", evt_stream, envir = globalenv())
+      # Each event's own stream starts afresh in every arm (PExEasy, D397).
+      run$evt_states <- run$evt_starts
 
       .set_last_ctx("Error in setup:initiate_evt", sens=input_list$sens,
                     simulation=input_list$simulation, patient_id=i, arm=arm, .warden_ctx = .warden_ctx)
@@ -399,9 +403,12 @@ engine_pt_events <- function(run, max_n = Inf) {
   temp_log_pt <- run$temp_log_pt
   this_patient <- run$this_patient
   run$this_patient <- NULL
+  evt_states <- run$evt_states
+  run$evt_states <- NULL
   n <- 0
   end <- TRUE
   on.exit({
+    run$evt_states <- evt_states
     run$this_patient <- this_patient
     run$n_evt <- n_evt
     run$input_list_arm <- input_list_arm
@@ -432,7 +439,18 @@ engine_pt_events <- function(run, max_n = Inf) {
         n_evt <- n_evt + 1
         if (n_evt > .max_events) stop_max_events()
 
+        # A reaction to an event with a stream of its own draws from it, and the
+        # first events' stream goes on for the others (PExEasy, D397).
+        k_evt <- if (is.null(evt_states)) NA_integer_ else match(current_event, names(evt_states))
+        if (!is.na(k_evt)) {
+          start_seed <- get(".Random.seed", envir = globalenv())
+          assign(".Random.seed", evt_states[[k_evt]], envir = globalenv())
+        }
         input_list_arm <- react_evt(current_event, current_time, arm, input_list_arm)
+        if (!is.na(k_evt)) {
+          evt_states[[k_evt]] <- get(".Random.seed", envir = globalenv())
+          assign(".Random.seed", start_seed, envir = globalenv())
+        }
 
         #Get extra objects to be exported
         if(is.null(input_out_v)){

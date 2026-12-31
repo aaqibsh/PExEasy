@@ -178,6 +178,9 @@
                                  "Days" = "days")),
             shiny::checkboxInput("set_constrained", "Patients share the resources (constrained)",
                                  FALSE),
+            # Each event's own random numbers (D397).
+            shiny::checkboxInput("set_event_streams",
+                                 "Each event has its own random numbers (event_streams)", FALSE),
             # The years before the statistics of resources start (item 136).
             shiny::numericInput("set_warmup",
                                 "Warm-up before the resources' statistics (years)", 0, min = 0,
@@ -186,7 +189,9 @@
                      "Ticked, the events of all the patients of a strategy are processed in",
                      "time order, so that they share the resources of 3. Events (the",
                      "constrained simulation engine); otherwise the patients are simulated one",
-                     "after another."),
+                     "after another. With its own random numbers, each event draws the same",
+                     "numbers in every strategy whatever happens before it, such as a wait",
+                     "for a resource."),
             shiny::textInput("set_arrival",
                              "Arrival time of each patient (years; blank: all at 0)", "",
                              width = "100%", updateOn = "blur",

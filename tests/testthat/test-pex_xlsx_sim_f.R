@@ -434,6 +434,26 @@ test_that("the recording keeps each draw's part, R's states before draws and see
   expect_false(anyNA(pg$standard))
 })
 
+test_that("each event's own random numbers reach the macro as parts of their own (D397)", {
+  m <- pex_example("thr_sim")
+  m$settings$patients <- 5L
+  m$settings$event_streams <- TRUE
+  rec <- .pex_sim_record(m)
+  rows <- .pex_sim_rows(rec$draws)
+  k <- length(m$events$name)
+  expect_true(all(rows$part %in% c(1L, 2L, 3L, 3L + seq_len(k))))
+  expect_true(any(rows$part > 3L))
+  # Each patient and strategy's rows together, their parts in order.
+  key <- paste(rows$patient, rows$strategy)
+  expect_true(all(vapply(split(seq_along(key), key), \(r) all(diff(r) == 1L), NA)))
+  expect_true(all(vapply(split(rows$part, key), \(x) !is.unsorted(x), NA)))
+  # A stream for every part of every patient's events.
+  expect_length(rec$streams, 5L * 2L * (1L + k))
+  code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
+  expect_true("Private Const PEX_EVENT_STREAMS As Boolean = True" %in% code)
+  expect_true(any(grepl("If PEX_EVENT_STREAMS Then PexEvPart ev", code, fixed = TRUE)))
+})
+
 test_that("a simulation's two-way and threshold analyses are run by its macro (D384, 9b and 9c)", {
   m <- pex_dsa_fill_ranges(pex_example("ssd_sim"))
   m$settings$patients <- 3L

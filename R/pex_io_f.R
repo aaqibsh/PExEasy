@@ -726,7 +726,8 @@ pex_to_r_script <- function(model, path = NULL, all = FALSE) {
   # written only if they are not the defaults.
   s <- model$settings
   optional <- c("patients", "simulation_seed", "accumulate", "patient_rows",
-                "patient_weight", "constrained", "state_item", "arrival", "discount_steps",
+                "patient_weight", "constrained", "event_streams", "state_item", "arrival",
+                "discount_steps",
                 "discount_after", "discount_costs_after", "discount_effects_after",
                 "cycle_after", "cycle_length_after", "warmup",
                 "transitions", "mortality_table", "start_age", "utility_norms",

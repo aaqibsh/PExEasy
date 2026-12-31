@@ -124,7 +124,12 @@ eight steps:
    differ in the first year after people arrive in a state (or start
    there), such as a high risk of death soon after a stroke or an
    operation; and how many times a year, on average, each event happens
-   to a person in each living state.
+   to a person in each living state. A simulation may also have a place
+   that people wait for: a state whose people each need one of a number of
+   places, such as beds. With none free, people wait in turn where they
+   are, and can still move elsewhere or die while they wait; the model
+   counts the years waited, and its patients share the places on one
+   clock, each event with random numbers of its own.
 5. What changes the risks: a hazard ratio for each move and a rate
    ratio for each event, of each strategy against the first and, in a
    simulation, of each characteristic of step 3, with the number of 100
@@ -1675,8 +1680,14 @@ tapply(beds_run$patients$queued, beds_run$patients$strategy, mean)
 
 In a constrained model, a patient's waits for resources can change the
 order of its events, and so which of its random numbers each event gets, so
-`pex_validate()` warns about draws in reactions: draw the numbers in items,
-as the example does.
+`pex_validate()` warns about draws in reactions. Either draw the numbers in
+items, as the example does, or give each event random numbers of its own
+with `pex_settings(event_streams = TRUE)` (*Each event has its own random
+numbers* in *2. Settings*): each patient's reactions to an event then draw
+from that event's own stream, the same in every strategy, so that a wait,
+or a strategy that changes the order of a patient's events, changes no
+other event's numbers (D397). It suits any simulation whose strategies
+reorder events, constrained or not.
 
 ## Simulations in the app
 

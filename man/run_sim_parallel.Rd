@@ -35,7 +35,8 @@ run_sim_parallel(
   accum_backwards = FALSE,
   continue_on_error = FALSE,
   seed = NULL,
-  use_plan = FALSE
+  use_plan = FALSE,
+  event_streams = NULL
 )
 }
 \arguments{
@@ -104,6 +105,14 @@ integer that \code{\link[=set.seed]{set.seed()}} takes. If NULL, it is 1.}
 has set, such as a cluster of computers (\code{future::plan(cluster, workers = ...)}), which is left as it is; \code{ncores} then sets how many chunks the
 work is cut into. If FALSE (the default), a multisession plan of
 \code{ncores} workers is set (PExEasy, item 241).}
+
+\item{event_streams}{NULL, or the names of the model's events: each
+patient's reactions to each of these events then draw from a random
+number stream of their own (the k-th name's: the patient's substream 1 +
+the number of arms + k), the same in every arm, so that a wait for a
+resource, or an arm that changes the order of a patient's events, changes
+no other event's numbers (PExEasy, D397). The draws of the first events
+stay on the patient's first substream, as without it.}
 }
 \value{
 A list of lists with the analysis results

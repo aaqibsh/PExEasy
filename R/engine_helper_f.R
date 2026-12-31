@@ -1332,4 +1332,19 @@ compute_outputs <- function(patdata,input_list) {
   return(final_output)
 }
 
-
+# The start of each event's own random number stream for a patient (PExEasy,
+# D397): substream 1 + n_arms + k of the patient's stream for the k-th name,
+# from its first substream `evt_stream` (substream 1 + a is the a-th arm's
+# items, D103); NULL without event streams.
+engine_event_streams <- function(evt_stream, n_arms, names) {
+  if (!length(names)) return(NULL)
+  s <- evt_stream
+  for (j in seq_len(n_arms)) s <- nextRNGSubStream(s)
+  out <- vector("list", length(names))
+  for (k in seq_along(names)) {
+    s <- nextRNGSubStream(s)
+    out[[k]] <- s
+  }
+  names(out) <- names
+  out
+}

@@ -49,6 +49,13 @@ if(getRversion() >= "2.15.1") {
 #' @param continue_on_error If TRUE, on error  at patient stage will attempt to continue to the next simulation (only works if n_sim and/or n_sensitivity are > 1, not at the patient level)
 #' @param seed Starting seed of the random numbers of the whole analysis: any
 #'   integer that [set.seed()] takes. If NULL, it is 1.
+#' @param event_streams NULL, or the names of the model's events: each
+#'   patient's reactions to each of these events then draw from a random
+#'   number stream of their own (the k-th name's: the patient's substream 1 +
+#'   the number of arms + k), the same in every arm, so that a wait for a
+#'   resource, or an arm that changes the order of a patient's events, changes
+#'   no other event's numbers (PExEasy, D397). The draws of the first events
+#'   stay on the patient's first substream, as without it.
 #'
 #' @return A list of lists with the analysis results
 #' @importFrom doFuture `%dofuture%`
@@ -199,7 +206,8 @@ run_sim_parallel <- function(arm_list=c("int","noint"),
                              accum_backwards = FALSE,
                              continue_on_error = FALSE,
                              seed = NULL,
-                             use_plan = FALSE){
+                             use_plan = FALSE,
+                             event_streams = NULL){
   
   
   # # ---- Error-context beacon (for clean messages; keeps base traceback) ----
@@ -370,6 +378,11 @@ run_sim_parallel <- function(arm_list=c("int","noint"),
   if(is.null(seed)){
     seed <- 1
   }
+  if (!is.null(event_streams) && (!is.character(event_streams) || anyNA(event_streams) ||
+                                  anyDuplicated(event_streams))) {
+    stop("run_sim_parallel(): event_streams must be NULL or the names of events, each once.",
+         call. = FALSE)
+  }
   .rng <- rng_states(seed, n_sim, npats)
 
   progressr::handlers(progressr::handler_txtprogressbar(width=100))
@@ -464,6 +477,7 @@ run_sim_parallel <- function(arm_list=c("int","noint"),
                        timed_freq = timed_freq,
                        debug = debug,
                        accum_backwards = accum_backwards,
+                       event_streams = event_streams,
                        continue_on_error = continue_on_error,
                        log_list = list()
                       )

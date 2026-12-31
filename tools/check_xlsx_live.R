@@ -491,6 +491,23 @@ live_models <- function() {
       trait_gains = c(Smoker = 10), trait_gain_events = c(Woman = "Fall")))
     m
   }
+  # Round 7b: the builder's place people wait for (L47, D398), on one clock
+  # with each event's own random numbers.
+  wizard_queue <- function(units) {
+    .pex_wizard_model(list(
+      name = "Queue", type = "des", strategies = c("No statin", "Statin"),
+      states = c("Healthy", "Sick", "Dead"), start = "Healthy", age = 60, age_sd = 5,
+      other_death = 1, horizon = 10, cycle = "year", patients = 150,
+      moves = data.frame(from = c("Healthy", "Healthy", "Sick"), to = c("Sick", "Dead", "Dead"),
+                         number = c(20, 2, 20)),
+      first_year = data.frame(from = "Healthy", to = "Sick", number = 30),
+      effects = data.frame(strategy = "Statin", from = "Healthy", to = "Sick", hr = 0.5),
+      state_costs = c(Healthy = 100, Sick = 2000), utilities = c(Healthy = 0.9, Sick = 0.6),
+      events = "Fall", event_rates = data.frame(event = "Fall", state = c("Healthy", "Sick"),
+                                                rate = c(0.5, 1)),
+      currency = "EUR", discount = 3, wtp = 30000,
+      queue = list(state = "Sick", name = "Beds", units = units)))
+  }
   # Stage 6d: patients who arrive over time (D330), at random and in turn
   # (with outcomes counted per cycle, whose cycles start at the arrival).
   arriving <- function(ex, arrival) {
@@ -561,10 +578,24 @@ live_models <- function() {
     scotcvd_sim_arrival = arriving("scotcvd_sim", "(patient %% 4) * 0.75"),
     wizard_gain_life = wizard_gain("life"),
     wizard_gain_gompertz = wizard_gain("gompertz"),
+    wizard_queue = wizard_queue(4),
     ssd_sim_changes = ssd_sim_changes,
     ssd_sim_changes_backward = ssd_sim_changes_backward,
     ssd_sim_shared = shared(pex_example("ssd_sim")),
     streams_sim_shared = shared(pex_example("ssd_streams_sim")),
+    # Draws in reactions on one clock (the patients' rows in turn), and each
+    # event's own random numbers (D397), on one clock and not.
+    sick_sicker_microsim_shared = shared(pex_example("sick_sicker_microsim")),
+    sick_sicker_microsim_shared_streams = local({
+      m <- shared(pex_example("sick_sicker_microsim"))
+      m$settings$event_streams <- TRUE
+      m
+    }),
+    thr_sim_streams = local({
+      m <- pex_example("thr_sim")
+      m$settings$event_streams <- TRUE
+      m
+    }),
     ssd_sim_changes_shared = shared(ssd_sim_changes),
     clinic_sim_sessions = clinic_sim_sessions,
     clinic_sim_preempt = clinic_sim_preempt,
@@ -839,6 +870,17 @@ dsa_reruns <- list(ssd_sim_dsarun = list(base = "ssd_sim", patients = 300L),
                                             only = c("p_female", "b_female_sp")),
                    beds_sim_dsarun = list(base = "beds_sim", patients = 60L,
                                           only = c("coef_noint", "HR_int")),
+                   thr_sim_streams_dsarun = list(base = "thr_sim", patients = 100L,
+                                                 settings = list(event_streams = TRUE),
+                                                 vary = c("omr", "rrr", "lngamma"),
+                                                 only = c("omr", "rrr", "lngamma")),
+                   wizard_queue_dsarun = list(base = "wizard_queue", patients = 100L,
+                                              vary = c("p_healthy_sick", "u_sick"),
+                                              only = c("p_healthy_sick", "u_sick")),
+                   sick_sicker_microsim_shared_dsarun = list(
+                     base = "sick_sicker_microsim", patients = 60L,
+                     settings = list(constrained = TRUE, event_streams = TRUE),
+                     vary = c("p_HS1", "rr_S1"), only = c("p_HS1", "rr_S1")),
                    scotcvd_sim_dsarun = list(base = "scotcvd_sim", patients = 40L,
                                              vary = c("simd_mean", "p_male"),
                                              ranges = list(p_diabetes = c(0.05, 0.15),
@@ -1349,8 +1391,10 @@ check <- function(ex) {
   }
   dre <- dsa_reruns[[ex]]
   if (!is.null(dre)) {
-    m <- pex_dsa_fill_ranges(pex_example(dre$base))
+    m <- pex_dsa_fill_ranges(if (dre$base %in% names(extra)) extra[[dre$base]] else
+      pex_example(dre$base))
     m$settings$patients <- dre$patients
+    for (nm in names(dre$settings)) m$settings[[nm]] <- dre$settings[[nm]]
     # Parameters without a distribution: 80% and 120% of a few values.
     for (nm in dre$vary) {
       k <- m$parameters$name == nm
