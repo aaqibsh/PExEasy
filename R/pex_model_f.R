@@ -271,9 +271,10 @@
 #'   simulation engine, in which the patients of a strategy share the model's
 #'   `resources` (see [pex_model()]): the events of all of them are processed
 #'   in time order, so a patient can wait for a unit another patient holds.
-#'   `FALSE` (the default) simulates the patients one after another: the
-#'   units of a resource carry over from patient to patient, and a shared
-#'   value keeps its starting value.
+#'   `FALSE` (the default) simulates the patients one after another, so a
+#'   model with resources is refused: each patient would find free every unit
+#'   the patients before gave back, and a shared value would keep its starting
+#'   value (D392).
 #' @param state_item `NA` (none) or the name of an item of a simulation, of
 #'   the level `"patient"` or `"patient_strategy"`, that holds each patient's
 #'   health state: one number, one text or `TRUE`/`FALSE` after each event,

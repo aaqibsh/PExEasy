@@ -38,8 +38,7 @@ test_that("a live workbook keeps its inputs for pex_read_xlsx() and refuses what
   clinic <- pex_example("clinic_sim")
   clinic$settings$constrained <- FALSE
   expect_error(pex_write_xlsx(clinic, file, live = TRUE),
-               paste0("has resources its patients do not share (constrained is off), which the ",
-                      "workbook's macro does not run yet"), fixed = TRUE)
+               "The patients do not share the resources", fixed = TRUE)
   m <- pex_example("hiv")
   m$parameters$confidential[1L] <- TRUE
   expect_error(pex_write_xlsx(m, file, live = TRUE), "confidential values")

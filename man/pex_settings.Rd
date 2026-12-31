@@ -166,9 +166,10 @@ the weights need not add up to 1). Used only when patients are drawn.}
 simulation engine, in which the patients of a strategy share the model's
 \code{resources} (see \code{\link[=pex_model]{pex_model()}}): the events of all of them are processed
 in time order, so a patient can wait for a unit another patient holds.
-\code{FALSE} (the default) simulates the patients one after another: the
-units of a resource carry over from patient to patient, and a shared
-value keeps its starting value.}
+\code{FALSE} (the default) simulates the patients one after another, so a
+model with resources is refused: each patient would find free every unit
+the patients before gave back, and a shared value would keep its starting
+value (D392).}
 
 \item{state_item}{\code{NA} (none) or the name of an item of a simulation, of
 the level \code{"patient"} or \code{"patient_strategy"}, that holds each patient's

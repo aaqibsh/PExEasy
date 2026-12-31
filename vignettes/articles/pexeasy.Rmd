@@ -1652,9 +1652,10 @@ value, and `shared_add(name, x)` adds to it. Formulas read resources with
 
 With `pex_settings(constrained = TRUE)`, the constrained simulation engine
 processes the events of all the patients of a strategy in time order, so a
-patient who asks for a unit when none is free joins its queue. Otherwise the
-patients are simulated one after another, and each finds free every unit the
-patients before gave back. The example `"beds_sim"`, from WARDEN's article
+patient who asks for a unit when none is free joins its queue. A model with
+resources must be constrained: simulated one after another, each patient would
+find free every unit the patients before gave back, so PExEasy refuses such a
+model in plain words (D392). The example `"beds_sim"`, from WARDEN's article
 on a resource constrained model, is one in which the patients of each
 strategy share 650 beds and a patient who becomes sicker when no bed is free
 dies sooner. With 300 patients and 195 beds, some patients queue for a bed,
