@@ -1084,7 +1084,8 @@
 .pex_vb_res_funs <- c(seize = "units", n_free = "units", n_using = "units",
                       utilization = "units", queue_size = "units", had_to_queue = "units",
                       queue_time = "units", leave_queue = "units", shared_value = "shared",
-                      shared_add = "shared", book_session = "sessions")
+                      shared_add = "shared", book_session = "sessions", stock_level = "stock",
+                      stock_add = "stock", stock_flow = "stock", time_to_stock = "stock")
 
 # A function of a resource: the name of a resource of its kind, then the
 # macro's function of the resource's number (stage 7).
@@ -1094,7 +1095,8 @@
   nm <- if (length(args) >= 1L && is.symbol(args[[1L]])) as.character(args[[1L]]) else ""
   if (!nm %in% names(cx$res) || !identical(cx$res_kind[[nm]], kind)) {
     stop(f, "() takes the name of a resource of ",
-         switch(kind, units = "units", shared = "the kind 'shared'", "group sessions"))
+         switch(kind, units = "units", shared = "the kind 'shared'", stock = "the kind 'stock'",
+                "group sessions"))
   }
   k <- cx$res[[nm]]
   second <- function(default) {
@@ -1110,6 +1112,21 @@
       out(paste0("PexSharedAdd(", k, ", ", d$val, ")"), d$pre)
     },
     shared_value = out(paste0("gSV(", k, ")")),
+    # A stock with a flow (survey C41), on the analysis's clock.
+    stock_level = out(paste0("PexStockLevel(", k, ")")),
+    stock_add = {
+      d <- second("0.0")
+      out(paste0("PexStockAdd(", k, ", ", d$val, ")"), d$pre)
+    },
+    time_to_stock = {
+      d <- second("0.0")
+      out(paste0("PexStockTime(", k, ", ", d$val, ")"), d$pre)
+    },
+    stock_flow = {
+      a <- second("0.0")
+      b <- .pex_vb_expr(args[[3L]], cx)
+      out(paste0("PexStockFlow(", k, ", ", a$val, ", ", b$val, ")"), c(a$pre, b$pre))
+    },
     # A session is booked on the analysis's clock, which the patients share,
     # and its time given on the patient's (item 222).
     book_session = out(if (isTRUE(cx$arrives)) paste0("(PexBook(", k, ") - gArrival)") else
@@ -1730,6 +1747,7 @@
                        paste0("gRSize(", k, ") = gRSize0(", k, ")")),
              sessions = paste0("gSSeats(", k, ") = PexSeats(", r$val, ", ", nm, ")"),
              batches = paste0("gBSize(", k, ") = PexBatchSize(", r$val, ", ", nm, ")"),
+             stock = paste0("gKLevel0(", k, ") = PexStockStart(", r$val, ", ", nm, ")"),
              paste0("gSV(", k, ") = ", r$val)))
   }))
   # What the model fixes for each resource: the event that ends a use of a
@@ -1743,6 +1761,11 @@
                                             cx$events[[ends[[nm]]]]))),
     unlist(lapply(names(plan$resume), \(nm) paste0("gRResume(", cx$res[[nm]], ") = ",
                                                    cx$events[[plan$resume[[nm]]]]))),
+    unlist(lapply(which(rs$kind %in% "stock"), function(k) {
+      flow <- .pex_res_stock(rs$schedule[k])
+      paste0("gKIn0(", k, ") = ", .pex_vb_num(flow$inflow), ": gKOut0(", k, ") = ",
+             .pex_vb_num(flow$outflow))
+    })),
     unlist(lapply(which(rs$kind %in% "sessions"), function(k) {
       times <- .pex_res_sessions(rs$schedule[k])
       c(paste0("gSInt(", k, ") = ", .pex_vb_num(times$interval)),

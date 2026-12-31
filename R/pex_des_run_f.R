@@ -241,6 +241,13 @@
           .pex_res_sessions(model$resources$schedule[k])
         }
       }), model$resources$name),
+    # The flows of stocks (survey C41).
+    stock_flows = stats::setNames(
+      lapply(seq_len(nrow(model$resources)), function(k) {
+        if (identical(model$resources$kind[k], "stock")) {
+          .pex_res_stock(model$resources$schedule[k])
+        }
+      }), model$resources$name),
     capacity_plan = .pex_res_plan(model),
     preempt = .pex_res_preempt_events(model),
     sandbox = .pex_sandbox(), run_items = item_block("run"), cycle_items = cycle_items,
@@ -389,6 +396,11 @@
       call("shared_input", call("list", size = value, waiting = integer(0), joined = numeric(0),
                                 started = 0L, served = 0L, waited = 0),
            constrained = prep$constrained)
+    } else if (kind == "stock") {
+      flow <- prep$stock_flows[[nm]]
+      call("shared_input", call("list", level = call(".pex_stock_start", value, nm), at = 0,
+                                inflow = flow$inflow, outflow = flow$outflow),
+           constrained = prep$constrained)
     } else if (kind == "sessions") {
       times <- prep$session_times[[nm]]
       call("shared_input", call("list", seats = value, interval = times$interval,
@@ -440,6 +452,13 @@
                            call("<-", as.name("pick_value"), pick_value)))
   if (any(prep$resource_kinds == "sessions")) {
     logged <- c(logged, list(call("<-", as.name(".pex_book_session"), .pex_book_session)))
+  }
+  # Stocks with a flow (survey C41).
+  if (any(prep$resource_kinds == "stock")) {
+    logged <- c(logged, lapply(c(".pex_stock_start", ".pex_stock_path", ".pex_stock_level",
+                                 ".pex_stock_add", ".pex_stock_flow", ".pex_stock_time",
+                                 ".pex_stock_time_to"),
+                               \(f) call("<-", as.name(f), get(f))))
   }
   # Batches that start when full (survey C31).
   if (any(prep$resource_kinds == "batches")) {

@@ -309,14 +309,16 @@
                    .pex_col("description", "Description"),
                    .pex_col("kind", "Kind", "select", .pex_des_resource_kinds,
                             labels = c("Units", "Shared value", "Group sessions",
-                                       "Batches that start when full")),
+                                       "Batches that start when full", "Stock with a flow")),
                    .pex_col("expression",
-                            "Units, starting value, places per session or patients per batch",
+                            paste("Units, starting value, places per session, patients per",
+                                  "batch or a stock's level"),
                             "formula"),
                    # Units that change at set times (D347): "2: 700; 5: 600"; a
                    # group session's times, "every; first" (item 222).
                    .pex_col("schedule",
-                            "Units over time (year: units; ...) or sessions (every; first)"),
+                            paste("Units over time (year: units; ...), sessions (every; first)",
+                                  "or a stock's flow (inflow; outflow rate)")),
                    # Costs of the resource (item 136).
                    .pex_col("cost_per_use", "Cost per use", "number"),
                    .pex_col("cost_in_use", "Cost per unit in use per year", "number"),

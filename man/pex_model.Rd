@@ -314,6 +314,14 @@ Any formula of an item or a reaction can read \code{n_free(r)}, \code{n_using(r)
 \code{shared_value(s)}. The patients share the resources only in a model with
 the setting \code{constrained} of \code{\link[=pex_settings]{pex_settings()}}, whose events of all the
 patients of a strategy are processed in time order. A resource of kind
+\code{"stock"} (survey C41) is a level the patients share, such as a tank, a
+waiting list or a budget, fed by an inflow and drained by an outflow in
+proportion to it (dx/dt = inflow - outflow x, exactly): \code{expression}
+gives its level at the start and \code{schedule} its flow, "inflow; outflow"
+per year (blank: none); \code{stock_level(s)} reads it in any formula, and in
+reactions \code{stock_add(s, amount)} adds to it and \code{stock_flow(s, inflow, outflow)} changes its flow from then on, each giving the new level, and
+\code{time_to_stock(s, level)} gives the years until the flow alone takes it
+to \code{level} (\code{Inf} if never), for an event. A resource of kind
 \code{"batches"} (survey C31) gathers patients into batches that start when
 full: \code{expression} gives the patients in each batch, a whole number of at
 least 1; a reaction's action \code{"join"}, with the batch as its target and

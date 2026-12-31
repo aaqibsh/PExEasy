@@ -1,5 +1,6 @@
 # PExEasy 1.0.0
 
+* Simulations take resources of kind stock (survey C41): a level the patients share, such as a tank, a waiting list or a budget, fed by an inflow and drained by an outflow in proportion to it, exactly; stock_level() reads it in any formula, and in reactions stock_add() changes it, stock_flow() gives it another flow and time_to_stock() the years until it reaches a level, for an event; on one clock, also in the live workbook's macro.
 * Simulations take resources of batches that start when full (survey C31): the resource's formula gives the patients in each batch, and a reaction's action join adds a patient; when the batch is full, each of its patients has the event the join names at once, in the order they joined, and each goes on by itself from there; on one clock, also in the live workbook's macro.
 * pex_write_xlsx(live = TRUE): the live PSA gives each strategy's 95% intervals of its costs, QALYs and net benefit by Excel's PERCENTILE(), under the EVPI at the threshold (survey K14).
 * pex_run_psa() takes draws (survey H37): in R, a function of the drawn samples that returns them, changed as it likes, before any sample runs, for values from distributions PExEasy does not have or from other code; model files never hold it.

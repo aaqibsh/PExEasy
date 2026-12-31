@@ -173,6 +173,13 @@ Private gSSeats() As Long
 Private gBSize() As Long
 Private gBWait() As Variant
 Private gBLen() As Long
+Private gKLevel0() As Double
+Private gKIn0() As Double
+Private gKOut0() As Double
+Private gKLevel() As Double
+Private gKAt() As Double
+Private gKIn() As Double
+Private gKOut() As Double
 Private gSInt() As Double
 Private gSFirst() As Double
 Private gSCnt() As Variant
@@ -5988,6 +5995,9 @@ Private Sub PexResDim()
     ReDim gRResume(0 To PEX_N_RES)
     ReDim gSSeats(0 To PEX_N_RES)
     ReDim gBSize(0 To PEX_N_RES)
+    ReDim gKLevel0(0 To PEX_N_RES)
+    ReDim gKIn0(0 To PEX_N_RES)
+    ReDim gKOut0(0 To PEX_N_RES)
     ReDim gSInt(0 To PEX_N_RES)
     ReDim gSFirst(0 To PEX_N_RES)
     gPlN = 0
@@ -6033,7 +6043,14 @@ Private Sub PexResReset()
     ReDim gSLen(0 To PEX_N_RES)
     ReDim gBWait(0 To PEX_N_RES)
     ReDim gBLen(0 To PEX_N_RES)
+    ReDim gKLevel(0 To PEX_N_RES)
+    ReDim gKAt(0 To PEX_N_RES)
+    ReDim gKIn(0 To PEX_N_RES)
+    ReDim gKOut(0 To PEX_N_RES)
     For k = 1 To PEX_N_RES
+        gKLevel(k) = gKLevel0(k)
+        gKIn(k) = gKIn0(k)
+        gKOut(k) = gKOut0(k)
         gRNextVer(k) = 1
         gRSize(k) = gRSize0(k)
         gSV(k) = gSV0(k)
@@ -6528,6 +6545,88 @@ Private Function PexQPeek(ByRef t As Double) As Boolean
     If gHN = 0 Then Exit Function
     t = gHT(1)
     PexQPeek = True
+End Function
+
+' Stocks with a flow (survey C41): a level the patients share, fed by an
+' inflow and drained by an outflow in proportion to it, dx/dt = a - b x,
+' exactly (PExEasy's .pex_stock_*()).
+Private Function PexStockNum(ByVal v As Variant, ByVal msg As String) As Double
+    Dim bad As Boolean
+    If IsArray(v) Then
+        If PexLength(v) = 1 Then v = v(LBound(v))
+    End If
+    bad = IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString Or _
+        VarType(v) = vbBoolean
+    If Not bad Then bad = Not (v > -PEX_INF And v < PEX_INF)
+    If bad Then PexStop msg
+    PexStockNum = CDbl(v)
+End Function
+
+Private Function PexStockStart(ByVal v As Variant, ByVal nm As String) As Double
+    PexStockStart = PexStockNum(v, "Resource '" & nm & "': the stock's level at the start " & _
+        "must be one finite number.")
+End Function
+
+Private Function PexStockPath(ByVal x0 As Double, ByVal a As Double, ByVal b As Double, _
+                              ByVal dt As Double) As Double
+    Dim e As Double
+    If b = 0 Then
+        PexStockPath = x0 + a * dt
+    Else
+        e = a / b
+        PexStockPath = e + (x0 - e) * Exp(-b * dt)
+    End If
+End Function
+
+Private Function PexStockTimeTo(ByVal x As Double, ByVal a As Double, ByVal b As Double, _
+                                ByVal level As Double) As Double
+    Dim t As Double, e As Double, r As Double
+    If x = level Then
+        PexStockTimeTo = 0
+        Exit Function
+    End If
+    t = PEX_INF
+    If b = 0 Then
+        If a <> 0 Then t = (level - x) / a
+    Else
+        e = a / b
+        If x <> e Then
+            r = (level - e) / (x - e)
+            If r > 0 Then t = -Log(r) / b
+        End If
+    End If
+    If Not (t >= 0 And t < PEX_INF) Then t = PEX_INF
+    PexStockTimeTo = t
+End Function
+
+Private Function PexStockLevel(ByVal r As Long) As Double
+    PexStockLevel = PexStockPath(gKLevel(r), gKIn(r), gKOut(r), gTime - gKAt(r))
+End Function
+
+Private Function PexStockAdd(ByVal r As Long, ByVal amount As Variant) As Double
+    Dim d As Double
+    d = PexStockNum(amount, "stock_add(): the amount must be one finite number.")
+    gKLevel(r) = PexStockLevel(r) + d
+    gKAt(r) = gTime
+    PexStockAdd = gKLevel(r)
+End Function
+
+Private Function PexStockFlow(ByVal r As Long, ByVal a As Variant, ByVal b As Variant) As Double
+    Dim fa As Double, fb As Double, msg As String
+    msg = "stock_flow(): the inflow and the outflow rate must each be one finite number."
+    fa = PexStockNum(a, msg)
+    fb = PexStockNum(b, msg)
+    gKLevel(r) = PexStockLevel(r)
+    gKAt(r) = gTime
+    gKIn(r) = fa
+    gKOut(r) = fb
+    PexStockFlow = gKLevel(r)
+End Function
+
+Private Function PexStockTime(ByVal r As Long, ByVal level As Variant) As Double
+    Dim lv As Double
+    lv = PexStockNum(level, "time_to_stock(): the level must be one finite number.")
+    PexStockTime = PexStockTimeTo(PexStockLevel(r), gKIn(r), gKOut(r), lv)
 End Function
 
 ' The patients in each batch of r, its formula's value: one whole number, 1
