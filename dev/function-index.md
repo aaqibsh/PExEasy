@@ -1669,31 +1669,31 @@
 - `.pex_draws_logged()` [L26–88]: `e` with each draw wrapped in a function with the draw's own arguments, so that they are evaluated as the draw evaluates them: recording, the draw is made and logged with its arguments
 - `.pex_sim_draw()` [L109–127]: A draw made through the recording or the replay, with its run, patient and strategy as WARDEN names them where the draw is made (`where`)
 - `.pex_sim_record()` [L178–207]: The base case of a simulation with each draw recorded (`replay` NULL), or replayed from a recording: the engine's output and the draws, in order
-- `.pex_sim_params()` [L275–312]: The name of a recorded draw (draw_tte() with its distribution) and its parameters: a list of the function's name, kind and up to three parameter vectors
-- `.pex_sim_standard()` [L316–343]: The standard values of the values `x` drawn by `name` with parameters `p` (vectors as long as x), as .pex_sim_kinds describes them
-- `.pex_sim_sample_u()` [L348–365]: The uniforms of a draw of sample.int(n, size, replace): R's draw without replacement takes, for each value, a place among those left (as a partial Fisher-Yates shuffle), and the uniform is the midd..
-- `.pex_sim_rows()` [L398–508]: The sheet of the recorded draws: a row for each value drawn, in the order of the run, with the draw's patient (NA in the run's items), strategy (NA in the items of the run and of patients), number ..
-- `.pex_vb_num()` [L522–531]: A number of a formula in VBA: always with a decimal point or an exponent, so that VBA computes with doubles (R's Inf the macro's PEX_INF, NA its Null)
-- `.pex_vb_str()` [L533–533]: Text as a VBA string literal, its quotes doubled
-- `.pex_vb_dist()` [L537–579]: The functions of formulas with a macro function of their name: their R arguments, the macro function, and the arguments passed as TRUE or FALSE
-- `.pex_vb_expr()` [L605–948]: The translation of a formula `e` into VBA in the context `cx`: a list of the statements that come first (`pre`), the value (`val`) and its shape, "s" for one value or "v" for a vector
-- `.pex_vb_call()` [L952–1001]: A function of .pex_vb_dist(): its arguments in R's order, with their defaults
-- `.pex_vb_tmp()` [L1115–1118]: A temporary of the Sub being made
-- `.pex_vb_symbol()` [L1120–1143]: A symbol of a simulation formula in VBA: a built-in (time, patient, the discount rates), or the macro's value of a parameter, calculation, item or table
-- `.pex_vb_draw()` [L1147–1301]: A draw: its arguments in the order R evaluates them, then the draw into a temporary, so that draws keep R's order
-- `.pex_vb_model()` [L1306–1800]: The model's part of the macro: its names, constants and procedures, which the fixed engine (.pex_vba_sim_engine) calls
-- `.pex_xl_sim_unsupported()` [L1806–1823]: What the macro does not run yet: a message naming the first such feature of the simulation `model`, or NULL
-- `.pex_xl_sim()` [L1828–2046]: The sheets Random numbers and Simulation of the live workbook of the simulation `model`, after the parameters and calculations (`base`): gives the macro's code, the model's part after the fixed eng..
+- `.pex_sim_params()` [L278–315]: The name of a recorded draw (draw_tte() with its distribution) and its parameters: a list of the function's name, kind and up to three parameter vectors
+- `.pex_sim_standard()` [L319–346]: The standard values of the values `x` drawn by `name` with parameters `p` (vectors as long as x), as .pex_sim_kinds describes them
+- `.pex_sim_sample_u()` [L351–368]: The uniforms of a draw of sample.int(n, size, replace): R's draw without replacement takes, for each value, a place among those left (as a partial Fisher-Yates shuffle), and the uniform is the midd..
+- `.pex_sim_rows()` [L401–511]: The sheet of the recorded draws: a row for each value drawn, in the order of the run, with the draw's patient (NA in the run's items), strategy (NA in the items of the run and of patients), number ..
+- `.pex_vb_num()` [L525–534]: A number of a formula in VBA: always with a decimal point or an exponent, so that VBA computes with doubles (R's Inf the macro's PEX_INF, NA its Null)
+- `.pex_vb_str()` [L536–536]: Text as a VBA string literal, its quotes doubled
+- `.pex_vb_dist()` [L540–582]: The functions of formulas with a macro function of their name: their R arguments, the macro function, and the arguments passed as TRUE or FALSE
+- `.pex_vb_expr()` [L608–951]: The translation of a formula `e` into VBA in the context `cx`: a list of the statements that come first (`pre`), the value (`val`) and its shape, "s" for one value or "v" for a vector
+- `.pex_vb_call()` [L955–1004]: A function of .pex_vb_dist(): its arguments in R's order, with their defaults
+- `.pex_vb_tmp()` [L1118–1121]: A temporary of the Sub being made
+- `.pex_vb_symbol()` [L1123–1146]: A symbol of a simulation formula in VBA: a built-in (time, patient, the discount rates), or the macro's value of a parameter, calculation, item or table
+- `.pex_vb_draw()` [L1150–1304]: A draw: its arguments in the order R evaluates them, then the draw into a temporary, so that draws keep R's order
+- `.pex_vb_model()` [L1309–1803]: The model's part of the macro: its names, constants and procedures, which the fixed engine (.pex_vba_sim_engine) calls
+- `.pex_xl_sim_unsupported()` [L1809–1826]: What the macro does not run yet: a message naming the first such feature of the simulation `model`, or NULL
+- `.pex_xl_sim()` [L1831–2049]: The sheets Random numbers and Simulation of the live workbook of the simulation `model`, after the parameters and calculations (`base`): gives the macro's code, the model's part after the fixed eng..
 - `.pex_sim_stream()` [L93–105]: WARDEN's random_stream() with its numbers recorded (or replayed) where it is made, and again where draw_n() makes it again once they run out (with the patient and strategy of the formula that calle..
-- `.pex_vb_timed()` [L1005–1051]: qtimecov() and adj_val(): each formula of time (of `at`) becomes a function of the macro, PexTimed<k>(at), which PexTimedValue(k, at) calls
-- `.pex_sim_walker()` [L369–372]: Whether R draws n values with these probabilities by Walker's alias method: with replacement from more than 200 likely values (R's do_sample())
-- `.pex_sim_prob_u()` [L379–392]: The random numbers of m values drawn from 1 to n with probabilities, drawn again from the state before the draw: a uniform for each value, or for Walker's method each value's place k + u, from R_un..
-- `.pex_vb_resource()` [L1062–1091]: A function of a resource: the name of a resource of its kind, then the macro's function of the resource's number (stage 7)
-- `.pex_vb_group()` [L1100–1113]: The functions of linked patients (item 252) as the macro's: of the other patients of the group still in the simulation, as PExEasy's .pex_group_value() reads them, their value kept with their items..
+- `.pex_vb_timed()` [L1008–1054]: qtimecov() and adj_val(): each formula of time (of `at`) becomes a function of the macro, PexTimed<k>(at), which PexTimedValue(k, at) calls
+- `.pex_sim_walker()` [L372–375]: Whether R draws n values with these probabilities by Walker's alias method: with replacement from more than 200 likely values (R's do_sample())
+- `.pex_sim_prob_u()` [L382–395]: The random numbers of m values drawn from 1 to n with probabilities, drawn again from the state before the draw: a uniform for each value, or for Walker's method each value's place k + u, from R_un..
+- `.pex_vb_resource()` [L1065–1094]: A function of a resource: the name of a resource of its kind, then the macro's function of the resource's number (stage 7)
+- `.pex_vb_group()` [L1103–1116]: The functions of linked patients (item 252) as the macro's: of the other patients of the group still in the simulation, as PExEasy's .pex_group_value() reads them, their value kept with their items..
 - `.pex_sim_stream_state()` [L161–174]: Keeps a patient's L'Ecuyer-CMRG state after a draw of its events, for the macro to go on from (stage 9a)
 - `.pex_sim_part()` [L142–153]: The part of a patient's draws a draw belongs to, each drawn by R from a stream of its own (D103): 1 the patient's items, 2 the strategy's items, 3 its events (the start and the reactions)
-- `.pex_sim_unsigned()` [L511–516]: R's L'Ecuyer-CMRG state as unsigned whole numbers, as the macro steps them
-- `.pex_sim_part_starts()` [L214–250]: The state of R's generator where each part of each patient's events starts: patient i's stream is the i-th after set.seed(seed) (L'Ecuyer-CMRG, D103), its events draw from its first substream and, ..
+- `.pex_sim_unsigned()` [L514–519]: R's L'Ecuyer-CMRG state as unsigned whole numbers, as the macro steps them
+- `.pex_sim_part_starts()` [L214–253]: The state of R's generator where each part of each patient's events starts: patient i's stream is the i-th after set.seed(seed) (L'Ecuyer-CMRG, D103), its events draw from its first substream and, ..
 
 **`R/pex_xlsx_live_voi_f.R`** — Live EVPPI (binning and linear regression) and Live EVSI (the Gaussian approximation) (D384, stages 8a and 8b)
 - `.pex_xl_evppi()` [L20–264]: The sheet Live EVPPI of a live workbook with a PSA: the EVPPI per person at the threshold of every parameter that varies in the PSA, by binning and by a linear regression, and of each parameter gro..

@@ -1339,10 +1339,10 @@ compute_outputs <- function(patdata,input_list) {
 engine_event_streams <- function(evt_stream, n_arms, names) {
   if (!length(names)) return(NULL)
   s <- evt_stream
-  for (j in seq_len(n_arms)) s <- parallel::nextRNGSubStream(s)
+  for (j in seq_len(n_arms)) s <- nextRNGSubStream(s)
   out <- vector("list", length(names))
   for (k in seq_along(names)) {
-    s <- parallel::nextRNGSubStream(s)
+    s <- nextRNGSubStream(s)
     out[[k]] <- s
   }
   names(out) <- names

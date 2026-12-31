@@ -227,16 +227,19 @@
   s <- get(".Random.seed", envir = globalenv())
   strategies <- model$strategies$name
   n_events <- if (isTRUE(model$settings$event_streams)) nrow(model$events) else 0L
+  # The web version's sources name no package but its own (D113).
+  next_stream <- getExportedValue("parallel", "nextRNGStream")
+  next_sub <- getExportedValue("parallel", "nextRNGSubStream")
   out <- list()
   for (i in seq_len(npats)) {
-    s <- parallel::nextRNGStream(s)
-    e <- parallel::nextRNGSubStream(s)
+    s <- next_stream(s)
+    e <- next_sub(s)
     parts <- list(e)
     if (n_events > 0L) {
       sub <- e
-      for (j in seq_along(strategies)) sub <- parallel::nextRNGSubStream(sub)
+      for (j in seq_along(strategies)) sub <- next_sub(sub)
       for (k in seq_len(n_events)) {
-        sub <- parallel::nextRNGSubStream(sub)
+        sub <- next_sub(sub)
         parts[[k + 1L]] <- sub
       }
     }
