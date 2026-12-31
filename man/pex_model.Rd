@@ -217,7 +217,8 @@ luck adjustment; \code{"release"} a unit of a resource, see \code{resources};
 \code{"signal"} the event \code{target} to the other patients of the patient's
 group still in the simulation, after the delay of the formula, 0 if it
 is empty, replacing any time they had for it: see \code{group_item} in
-\code{\link[=pex_settings]{pex_settings()}}),
+\code{\link[=pex_settings]{pex_settings()}}; \code{"join"} a batch, its \code{expression} the event each of
+its patients has when it is full, see \code{resources}),
 \code{target} (the item, event, stream or resource), \code{expression} (the
 formula) and \code{condition} (a formula; the row applies only when it is
 \code{TRUE}). At the start only \code{"set"}, \code{"schedule"} and \code{"set_random_n"} can
@@ -313,6 +314,13 @@ Any formula of an item or a reaction can read \code{n_free(r)}, \code{n_using(r)
 \code{shared_value(s)}. The patients share the resources only in a model with
 the setting \code{constrained} of \code{\link[=pex_settings]{pex_settings()}}, whose events of all the
 patients of a strategy are processed in time order. A resource of kind
+\code{"batches"} (survey C31) gathers patients into batches that start when
+full: \code{expression} gives the patients in each batch, a whole number of at
+least 1; a reaction's action \code{"join"}, with the batch as its target and
+an event as its \code{expression}, adds the patient, and when the batch holds
+its size each of its patients has that event at once, in the order they
+joined, and the batch is empty again (each goes on by itself from there).
+A resource of kind
 \code{"sessions"} (item 222) holds group sessions at set times: \code{expression}
 gives the places in each session, a whole number of at least 1, and
 \code{schedule} the time between sessions and optionally the first session's

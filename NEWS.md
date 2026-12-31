@@ -1,5 +1,6 @@
 # PExEasy 1.0.0
 
+* Simulations take resources of batches that start when full (survey C31): the resource's formula gives the patients in each batch, and a reaction's action join adds a patient; when the batch is full, each of its patients has the event the join names at once, in the order they joined, and each goes on by itself from there; on one clock, also in the live workbook's macro.
 * pex_write_xlsx(live = TRUE): the live PSA gives each strategy's 95% intervals of its costs, QALYs and net benefit by Excel's PERCENTILE(), under the EVPI at the threshold (survey K14).
 * pex_run_psa() takes draws (survey H37): in R, a function of the drawn samples that returns them, changed as it likes, before any sample runs, for values from distributions PExEasy does not have or from other code; model files never hold it.
 * pex_profile() reports memory too (survey L52): the most of R's memory the base case and the PSA used above what was in use before them, and the size of their results.

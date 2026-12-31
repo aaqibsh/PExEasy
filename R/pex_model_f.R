@@ -1503,7 +1503,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `"signal"` the event `target` to the other patients of the patient's
 #'   group still in the simulation, after the delay of the formula, 0 if it
 #'   is empty, replacing any time they had for it: see `group_item` in
-#'   [pex_settings()]),
+#'   [pex_settings()]; `"join"` a batch, its `expression` the event each of
+#'   its patients has when it is full, see `resources`),
 #'   `target` (the item, event, stream or resource), `expression` (the
 #'   formula) and `condition` (a formula; the row applies only when it is
 #'   `TRUE`). At the start only `"set"`, `"schedule"` and `"set_random_n"` can
@@ -1594,6 +1595,13 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `shared_value(s)`. The patients share the resources only in a model with
 #'   the setting `constrained` of [pex_settings()], whose events of all the
 #'   patients of a strategy are processed in time order. A resource of kind
+#'   `"batches"` (survey C31) gathers patients into batches that start when
+#'   full: `expression` gives the patients in each batch, a whole number of at
+#'   least 1; a reaction's action `"join"`, with the batch as its target and
+#'   an event as its `expression`, adds the patient, and when the batch holds
+#'   its size each of its patients has that event at once, in the order they
+#'   joined, and the batch is empty again (each goes on by itself from there).
+#'   A resource of kind
 #'   `"sessions"` (item 222) holds group sessions at set times: `expression`
 #'   gives the places in each session, a whole number of at least 1, and
 #'   `schedule` the time between sessions and optionally the first session's

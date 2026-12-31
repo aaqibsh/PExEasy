@@ -481,7 +481,7 @@
         e
       })
     }
-    if (nzchar(rx$expression[k]) && rx$action[k] != "release") {
+    if (nzchar(rx$expression[k]) && !rx$action[k] %in% c("release", "join")) {
       react_expr[k] <- list(check(rx$expression[k], "formula"))
     }
     if (nzchar(rx$condition[k])) cond_expr[k] <- list(check(rx$condition[k], "condition"))
@@ -574,8 +574,15 @@
   for (k in which(!rs$kind %in% .pex_des_resource_kinds)) {
     log$add("error", "Resources", rs$name[k], "Resource ", .pex_q(rs$name[k]), ": the kind ",
             "must be 'units' (whole units, such as beds), 'shared' (a value the patients ",
-            "share, such as a counter) or 'sessions' (group sessions at set times), not ",
-            .pex_q(rs$kind[k]), ".")
+            "share, such as a counter), 'sessions' (group sessions at set times) or ",
+            "'batches' (groups that start when full), not ", .pex_q(rs$kind[k]), ".")
+  }
+  # Batches that start when full (survey C31): patients who share them.
+  for (k in which(rs$kind == "batches")) {
+    if (!isTRUE(model$settings$constrained)) {
+      log$add("error", "Resources", rs$name[k], "Resource ", .pex_q(rs$name[k]), ": batches ",
+              "need the patients to share them: set constrained on (Settings).")
+    }
   }
   # Group sessions (item 222): their times, and patients who share them.
   for (k in which(rs$kind == "sessions")) {
@@ -678,7 +685,7 @@
             "that ends its use, such as death.")
   }
   used <- c(unlist(lapply(c(comp$item_expr, comp$react_expr, comp$cond_expr), all.vars)),
-            released)
+            released, rx$target[rx$action %in% "join"])
   for (nm in setdiff(rs$name[nzchar(rs$name)], used)) {
     log$add("warning", "Resources", nm, "Resource ", .pex_q(nm), " is not used: no formula ",
             "or reaction refers to it.")

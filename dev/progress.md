@@ -944,6 +944,11 @@ Round 14, K14, L52 and H37 (D406): the live PSA's intervals by PERCENTILE()
 every formula cell); memory in pex_profile(); pex_run_psa(draws =). Tests:
 test-pex_xlsx_live_runs_f.R, test-pex_profile_f.R and the new
 test-pex_psa_f.R, run once. Changed tests: none.
+Round 15, C31 (D407): resources of kind batches and the action join, in
+the engine and the live workbook's macro; batch_sim added to
+tools/check_xlsx_live.R and passing in LibreOffice with wizard_queue and
+clinic_sim. Tests: test-pex_des_f.R (8 expectations), run once. Changed
+tests: none.
 
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a

@@ -1517,6 +1517,19 @@
         paste0("PexRelease ", cx$res[[target]], ", ",
                if (nzchar(resume)) cx$events[[resume]] else "0")
       },
+      # A batch that starts when full (survey C31).
+      join = {
+        if (!target %in% names(cx$res) || cx$res_kind[[target]] != "batches") {
+          stop("pex_write_xlsx(live = TRUE): ", where_row(k), ": ", .pex_q(target),
+               " is not a resource of batches.", call. = FALSE)
+        }
+        start <- trimws(rx$expression[k])
+        if (!start %in% events) {
+          stop("pex_write_xlsx(live = TRUE): ", where_row(k), ": ", .pex_q(start),
+               " is not an event.", call. = FALSE)
+        }
+        paste0("PexJoin ", cx$res[[target]], ", ", cx$events[[start]])
+      },
       # The event for the other patients of the group, after the delay (none:
       # at once).
       signal = if (is.null(comp$react_expr[[k]])) paste0("PexSignal ", event_of(), ", 0.0") else
@@ -1716,6 +1729,7 @@
              units = c(paste0("gRSize0(", k, ") = PexUnits(", r$val, ", ", nm, ")"),
                        paste0("gRSize(", k, ") = gRSize0(", k, ")")),
              sessions = paste0("gSSeats(", k, ") = PexSeats(", r$val, ", ", nm, ")"),
+             batches = paste0("gBSize(", k, ") = PexBatchSize(", r$val, ", ", nm, ")"),
              paste0("gSV(", k, ") = ", r$val)))
   }))
   # What the model fixes for each resource: the event that ends a use of a
@@ -1840,9 +1854,9 @@
   shared <- isTRUE(s$constrained)
   checks <- c(
     `resources its patients do not share (constrained is off)` = NROW(rs) > 0L && !shared,
-    `reactions other than set, set_random_n, schedule, change time, remove, release, signal and end` =
+    `reactions of an action the macro does not know` =
       any(!rx$action %in% c("set", "set_random_n", "schedule", "change_time", "remove",
-                            "release", "signal", "end")))
+                            "release", "signal", "join", "end")))
   # (Tables are read by the calculations only, which the workbook computes.)
   if (any(checks)) {
     return(paste0("the simulation has ", names(checks)[checks][1L], ", which the workbook's ",

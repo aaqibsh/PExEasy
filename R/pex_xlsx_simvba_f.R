@@ -170,6 +170,9 @@ Private gRLeft() As Variant
 Private gRPreEnd() As Long
 Private gRResume() As Long
 Private gSSeats() As Long
+Private gBSize() As Long
+Private gBWait() As Variant
+Private gBLen() As Long
 Private gSInt() As Double
 Private gSFirst() As Double
 Private gSCnt() As Variant
@@ -5984,6 +5987,7 @@ Private Sub PexResDim()
     ReDim gRPreEnd(0 To PEX_N_RES)
     ReDim gRResume(0 To PEX_N_RES)
     ReDim gSSeats(0 To PEX_N_RES)
+    ReDim gBSize(0 To PEX_N_RES)
     ReDim gSInt(0 To PEX_N_RES)
     ReDim gSFirst(0 To PEX_N_RES)
     gPlN = 0
@@ -6027,6 +6031,8 @@ Private Sub PexResReset()
     ReDim gRLeft(0 To PEX_N_RES, 1 To PEX_N_PATIENTS)
     ReDim gSCnt(0 To PEX_N_RES)
     ReDim gSLen(0 To PEX_N_RES)
+    ReDim gBWait(0 To PEX_N_RES)
+    ReDim gBLen(0 To PEX_N_RES)
     For k = 1 To PEX_N_RES
         gRNextVer(k) = 1
         gRSize(k) = gRSize0(k)
@@ -6523,6 +6529,49 @@ Private Function PexQPeek(ByRef t As Double) As Boolean
     t = gHT(1)
     PexQPeek = True
 End Function
+
+' The patients in each batch of r, its formula's value: one whole number, 1
+' or more (survey C31).
+Private Function PexBatchSize(ByVal v As Variant, ByVal nm As String) As Long
+    Dim bad As Boolean
+    If IsArray(v) Then
+        If PexLength(v) = 1 Then v = v(LBound(v))
+    End If
+    bad = IsArray(v) Or IsNull(v) Or IsEmpty(v) Or VarType(v) = vbString
+    If Not bad Then bad = v < 1 Or v <> Int(v) Or v > 2147483647#
+    If bad Then
+        PexStop "Resource '" & nm & "': the patients in each batch must be a whole number of " & _
+            "at least 1, not " & PexText(v)
+    End If
+    PexBatchSize = CLng(v)
+End Function
+
+' join: the patient joins the batch r; when it holds its size, each of its
+' patients has the event ev now, in the order they joined, and the batch is
+' empty again; a patient waiting already is not added again
+' (PExEasy's .pex_batch_join()).
+Private Sub PexJoin(ByVal r As Long, ByVal ev As Long)
+    Dim w As Variant, nw() As Long, i As Long
+    w = gBWait(r)
+    For i = 1 To gBLen(r)
+        If w(i) = gPatient Then Exit Sub
+    Next i
+    ReDim nw(1 To gBLen(r) + 1)
+    For i = 1 To gBLen(r)
+        nw(i) = w(i)
+    Next i
+    nw(gBLen(r) + 1) = gPatient
+    gBLen(r) = gBLen(r) + 1
+    If gBLen(r) >= gBSize(r) Then
+        For i = 1 To gBLen(r)
+            PexQPush nw(i), ev, gTime
+        Next i
+        gBLen(r) = 0
+        gBWait(r) = Empty
+    Else
+        gBWait(r) = nw
+    End If
+End Sub
 
 ' book_session(): the patient's place in the first group session of r at or
 ' after the current time that has one free; that session's time.
