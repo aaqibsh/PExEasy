@@ -254,6 +254,13 @@
                                      "Part of one's own", "Input (buttons)")),
                  .pex_col("name", "Heading, or the input's parameter"),
                  .pex_col("text", "Text, or the input's values")),
+  # Parameters' fields linked to cells of a workbook (survey D19).
+  cell_links = list(.pex_col("parameter", "Parameter"),
+                    .pex_col("field", "Field", "select", c("value", "se", "min", "max",
+                                                           "dsa_low", "dsa_high"),
+                             labels = c("Value", "SE", "Minimum", "Maximum", "DSA low",
+                                        "DSA high")),
+                    .pex_col("cell", "Cell, such as Inputs!C5, or a name")),
   review_notes = list(.pex_col("section", "Part of the model", "select",
                                setdiff(.pex_sections, "review_notes"),
                                labels = unname(.pex_change_sections[setdiff(.pex_sections,
@@ -528,7 +535,7 @@
                               "budget_scenarios", "budget_prevalent", "calibration_targets",
                               "calibration_parameters", "reactions", "outcomes",
                               "patient_data", "timed_changes", "review_notes", "functions",
-                              "present", "dossier")) {
+                              "present", "dossier", "cell_links")) {
       x <- unclass(model)
       x[[section]] <- rows
       list(model = .pex_as_model(x), ids = ids, error = NULL)

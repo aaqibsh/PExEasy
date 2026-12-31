@@ -499,6 +499,29 @@
       set_model(pex_dsa_fill_ranges(model()))
       push_grid("parameters")
     })
+    # Parameters updated from the cells of a workbook (survey D19, D403).
+    cells_note <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$cells_file, {
+      f <- input$cells_file
+      m <- tryCatch(suppressWarnings(pex_update_from_xlsx(model(), f$datapath)),
+                    error = function(e) sub("^pex_update_from_xlsx\\(\\): ", "",
+                                            conditionMessage(e)))
+      if (is.character(m)) {
+        cells_note(shiny::p(class = "text-danger", m))
+        return()
+      }
+      u <- attr(m, "updated")
+      attr(m, "updated") <- NULL
+      set_model(m)
+      push_grid("parameters")
+      changed <- u$old %in% NA | u$old != u$new
+      cells_note(shiny::tagList(
+        shiny::p(paste0("Read ", nrow(u), " cell", if (nrow(u) != 1L) "s", " of ", f$name,
+                        "; ", sum(changed), " changed a parameter.")),
+        shiny::renderTable(data.frame(Parameter = u$parameter, Field = u$field, Cell = u$cell,
+                                      Before = u$old, Now = u$new), digits = 6)))
+    })
+    output$cells_result <- shiny::renderUI(cells_note())
     ci <- shiny::reactive({
       p <- model()$parameters
       j <- if (length(input$ci_param) == 1L) match(input$ci_param, p$name) else NA

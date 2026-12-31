@@ -196,15 +196,25 @@ pex_read_csv <- function(files, dec = ".") {
 # dropped. Numbers are written as the shortest text that reads back as the
 # same number, TRUE and FALSE as such, errors as blanks.
 .pex_xlsx_read <- function(file, keep, fn, label = basename(file)) {
+  wb <- .pex_xlsx_open(file, fn, label)
+  out <- list()
+  for (k in which(keep(wb$names) & !is.na(wb$paths))) {
+    xml <- wb$read(wb$paths[k])
+    if (!is.null(xml)) out[[wb$names[k]]] <- .pex_xlsx_table(xml, wb$strings)
+  }
+  out
+}
+
+# A workbook's parts: its sheets' `names` and the `paths` of their XML, its
+# shared `strings`, the XML of `workbook.xml`, and `read()`, which gives the
+# text of any part (NULL for one the workbook does not have).
+.pex_xlsx_open <- function(file, fn, label = basename(file)) {
   listing <- tryCatch(suppressWarnings(utils::unzip(file, list = TRUE)),
                       error = function(e) NULL)
   if (!is.data.frame(listing) || !"xl/workbook.xml" %in% listing$Name) {
     stop(fn, "(): '", label, "' is not an Excel workbook (.xlsx). An older .xls file can be ",
          "saved as .xlsx in Excel.", call. = FALSE)
   }
-  dir <- tempfile("pex_xlsx_")
-  dir.create(dir)
-  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
   read <- function(entry) {
     size <- listing$Length[match(entry, listing$Name)]
     if (is.na(size)) return(NULL)
@@ -212,8 +222,10 @@ pex_read_csv <- function(files, dec = ".") {
       stop(fn, "(): the part '", entry, "' of '", label, "' is larger than PExEasy reads ",
            "(256 MB).", call. = FALSE)
     }
+    dir <- tempfile("pex_xlsx_")
+    dir.create(dir)
+    on.exit(unlink(dir, recursive = TRUE))
     out <- utils::unzip(file, files = entry, exdir = dir, junkpaths = TRUE)
-    on.exit(unlink(out))
     text <- rawToChar(readBin(out, "raw", n = size + 1L))
     Encoding(text) <- "UTF-8"
     .pex_drop_bom(text)
@@ -232,12 +244,7 @@ pex_read_csv <- function(files, dec = ".") {
   shared <- target[grepl("/sharedStrings$", .pex_xml_attr(rtags, "Type"))]
   shared <- if (length(shared)) part(shared[1L]) else "xl/sharedStrings.xml"
   strings <- if (shared %in% listing$Name) .pex_xlsx_strings(read(shared)) else character()
-  out <- list()
-  for (k in which(keep(sheet_names) & !is.na(path))) {
-    xml <- read(path[k])
-    if (!is.null(xml)) out[[sheet_names[k]]] <- .pex_xlsx_table(xml, strings)
-  }
-  out
+  list(names = sheet_names, paths = path, strings = strings, workbook = workbook, read = read)
 }
 
 # The value of the attribute `name` (a regular expression) in each tag, or NA.
@@ -296,11 +303,41 @@ pex_read_csv <- function(files, dec = ".") {
 
 # A sheet's cells as a table of text (see .pex_xlsx_read()).
 .pex_xlsx_table <- function(xml, strings) {
+  cells <- .pex_xlsx_values(xml, strings)
+  if (length(cells$ref) == 0L) return(data.frame())
+  letters <- sub("[0-9]+$", "", cells$ref)
+  rows <- as.integer(sub("^[A-Za-z]+", "", cells$ref))
+  u <- unique(letters)
+  col_of <- vapply(u, function(l) {
+    d <- utf8ToInt(toupper(l)) - 64L
+    sum(d * 26^(rev(seq_along(d)) - 1L))
+  }, numeric(1))
+  cols <- col_of[match(letters, u)]
+  ur <- sort(unique(rows))
+  uc <- sort(unique(cols))
+  m <- matrix(NA_character_, length(ur), length(uc))
+  m[cbind(match(rows, ur), match(cols, uc))] <- cells$value
+  header <- trimws(m[1L, ])
+  body <- m[-1L, , drop = FALSE]
+  named <- !is.na(header) & nzchar(header)
+  header[!named] <- paste0("V", which(!named))
+  df <- as.data.frame(body, stringsAsFactors = FALSE)
+  names(df) <- header
+  df
+}
+
+# A sheet's cells that hold a value: their references (`ref`, such as "C5")
+# and values as text (`value`): numbers as the shortest text that reads back
+# as the same number, the last value a formula computed, TRUE and FALSE as
+# such; errors and empty cells are left out. `number` says which values were
+# numbers in the sheet.
+.pex_xlsx_values <- function(xml, strings) {
+  none <- list(ref = character(0), value = character(0), number = logical(0))
   data <- regmatches(xml, regexpr("(?s)<sheetData\\b[^>]*>.*</sheetData>", xml, perl = TRUE))
-  if (length(data) == 0L) return(data.frame())
+  if (length(data) == 0L) return(none)
   cells <- regmatches(data, gregexpr("(?s)<c\\b[^>]*/>|<c\\b[^>]*>.*?</c>", data,
                                      perl = TRUE))[[1L]]
-  if (length(cells) == 0L) return(data.frame())
+  if (length(cells) == 0L) return(none)
   start <- sub("(?s)^(<c\\b[^>]*?)/?>.*$", "\\1", cells, perl = TRUE)
   ref <- .pex_xml_attr(start, "r")
   if (anyNA(ref)) ref <- .pex_xlsx_refs(data)
@@ -322,26 +359,7 @@ pex_read_csv <- function(files, dec = ".") {
   x <- suppressWarnings(as.numeric(v[num]))
   v[num] <- ifelse(is.finite(x), .pex_num_text(x), v[num])
   filled <- !is.na(v) & nzchar(v)
-  if (!any(filled)) return(data.frame())
-  letters <- sub("[0-9]+$", "", ref[filled])
-  rows <- as.integer(sub("^[A-Za-z]+", "", ref[filled]))
-  u <- unique(letters)
-  col_of <- vapply(u, function(l) {
-    d <- utf8ToInt(toupper(l)) - 64L
-    sum(d * 26^(rev(seq_along(d)) - 1L))
-  }, numeric(1))
-  cols <- col_of[match(letters, u)]
-  ur <- sort(unique(rows))
-  uc <- sort(unique(cols))
-  m <- matrix(NA_character_, length(ur), length(uc))
-  m[cbind(match(rows, ur), match(cols, uc))] <- v[filled]
-  header <- trimws(m[1L, ])
-  body <- m[-1L, , drop = FALSE]
-  named <- !is.na(header) & nzchar(header)
-  header[!named] <- paste0("V", which(!named))
-  df <- as.data.frame(body, stringsAsFactors = FALSE)
-  names(df) <- header
-  df
+  list(ref = toupper(ref[filled]), value = v[filled], number = num[filled])
 }
 
 # Cell references of a sheet whose cells do not give them: each row's number

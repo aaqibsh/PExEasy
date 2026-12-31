@@ -1646,6 +1646,7 @@
   .pex_check_expected(log, model)
   .pex_check_present(log, model)
   .pex_check_dossier(log, model)
+  .pex_check_cell_links(log, model)
   .pex_check_sealed(log, model)
   .pex_check_timed_changes(log, model)
   .pex_check_units(log, model)

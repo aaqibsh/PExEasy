@@ -50,7 +50,8 @@ pex_model(
   constraints = NULL,
   present = NULL,
   expected = NULL,
-  dossier = NULL
+  dossier = NULL,
+  cell_links = NULL
 )
 }
 \arguments{
@@ -472,6 +473,12 @@ no result.}
 256), changing no result: a row per part, in order, with \code{part}, \code{name}
 (a heading of one's own, or an input's parameter) and \code{text}; see
 \code{\link[=pex_dossier]{pex_dossier()}}.}
+
+\item{cell_links}{Parameters' fields linked to cells of a workbook (survey
+D19), changing no result until \code{\link[=pex_update_from_xlsx]{pex_update_from_xlsx()}} reads them: a row
+per link, with \code{parameter}, \code{field} (\code{"value"}, \code{"se"}, \code{"min"}, \code{"max"},
+\code{"dsa_low"} or \code{"dsa_high"}) and \code{cell} (such as \verb{Inputs!C5}, or a name
+defined in the workbook).}
 }
 \value{
 An object of class \code{pex_model}.

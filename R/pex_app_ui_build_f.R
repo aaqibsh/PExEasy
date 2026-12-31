@@ -456,6 +456,20 @@
                                      class = "btn-outline-secondary")),
       bslib::accordion(
         open = FALSE,
+        # Parameters' fields linked to cells of a workbook (survey D19, D403).
+        bslib::accordion_panel(
+          "Cells of a workbook",
+          shiny::p(class = "text-muted",
+                   "Link parameters to cells of your own workbook, such as an inputs sheet:",
+                   "a row per link, with the parameter, its field (value, SE, minimum,",
+                   "maximum, DSA low or high) and the cell, such as Inputs!C5, 'Unit",
+                   "costs'!C5 or a name the workbook defines. Give the workbook here to update",
+                   "the parameters from it, again whenever it changes; a cell with a formula",
+                   "gives the value the workbook last computed. The workbook is only read."),
+          .pex_grid_div("grid_cell_links"),
+          shiny::fileInput("cells_file", "Update the parameters from the workbook (.xlsx)",
+                           accept = c(".xlsx", ".xlsm"), width = "26rem"),
+          shiny::uiOutput("cells_result")),
         # A parameter's distribution from what its source reports, drawn as
         # the PSA would draw it (D256).
         bslib::accordion_panel(

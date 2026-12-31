@@ -768,6 +768,7 @@
   .pex_check_constraints(log, model)
   .pex_check_expected(log, model)
   .pex_check_dossier(log, model)
+  .pex_check_cell_links(log, model)
   .pex_check_tables(log, model)
   .pex_check_des_names(log, model, reserved)
   .pex_check_des_items(log, model)

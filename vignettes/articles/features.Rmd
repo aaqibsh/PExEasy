@@ -161,6 +161,8 @@ Across all four:
   disease, the technology and the evidence around the model and its results,
   and buttons that switch the results between values of chosen inputs.
 - **An Excel workbook** of the inputs, results and samples, and **CSV files**.
+- **Parameters linked to cells of your own workbook**, such as an inputs sheet,
+  updated again whenever the workbook changes.
 - **The model as a live Excel workbook**, for every type of model: its
   formulas compute the model as PExEasy does, so that a change of an input
   changes every result. Excel's data tables run the one-way, two-way and

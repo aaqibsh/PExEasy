@@ -336,6 +336,38 @@ test_that(".pex_parse_utilities reads utilities by age, for both sexes or each",
   expect_error(.pex_parse_utilities(""), "a row for each age")
 })
 
+test_that("the app updates parameters from the linked cells of a workbook (D19)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  raw <- function(x) charToRaw(paste(x, collapse = ""))
+  path <- tempfile(fileext = ".xlsx")
+  writeBin(.pex_zip_raw(list(
+    "xl/workbook.xml" = raw(c("<workbook xmlns:r=\"r\"><sheets><sheet name=\"Inputs\" ",
+                              "sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>")),
+    "xl/_rels/workbook.xml.rels" = raw(c("<Relationships><Relationship Id=\"rId1\" ",
+                                         "Target=\"worksheets/sheet1.xml\"/></Relationships>")),
+    "xl/worksheets/sheet1.xml" = raw(c("<worksheet><sheetData><row r=\"2\"><c r=\"B2\">",
+                                       "<v>0.42</v></c></row></sheetData></worksheet>")))), path)
+  expect_match(as.character(.pex_ui()), "grid_cell_links", fixed = TRUE)
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    g <- .pex_grid_get(model(), "cell_links")
+    rows <- data.frame(parameter = "rr_comb", field = "value", cell = "Inputs!B2")
+    session$setInputs(grid_cell_links = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_identical(model()$cell_links$cell, "Inputs!B2")
+    session$setInputs(cells_file = data.frame(name = "inputs.xlsx", size = 1,
+                                              type = "application/octet-stream",
+                                              datapath = path))
+    expect_identical(model()$parameters$value[model()$parameters$name == "rr_comb"], 0.42)
+    expect_match(output$cells_result$html, "Read 1 cell of inputs.xlsx; 1 changed a parameter.",
+                 fixed = TRUE)
+    session$setInputs(cells_file = data.frame(name = "x.xlsx", size = 1, type = "text/plain",
+                                              datapath = tempfile()))
+    expect_match(output$cells_result$html, "path of a workbook", fixed = TRUE)
+  })
+})
+
 test_that("the app keeps the dossier's rows and downloads the dossier (item 256)", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

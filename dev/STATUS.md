@@ -85,8 +85,12 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   L46), done; the drafts of T22 in dev/reports/, for the owner to send.
   Then T30, the survey's recount, done on 31 December: 434 of 476
   features Yes, 18 Partial, 23 No (K30 and K33 Yes, K14 Partial); the
-  pages keep the count of 26 December until the testing pass. Next: the
-  testing pass, on the owner's call. The owner, 31 December: the Lab of
+  pages keep the count of 26 December until the testing pass. The owner's
+  answer on L50 (31 December): twelve of the survey's missing features
+  before the testing pass, rounds 11 to 20 (MASTER.md, "To build now"):
+  round 11, D19, parameters linked to cells of a workbook, done (D403).
+  Next: round 12 (M14, breakpoints); then the testing pass, on the owner's
+  call. The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every

@@ -916,6 +916,20 @@ Partial, 23 No, 1 out of scope (432, 18, 25 before). results.md changed
 by hand in its section on PExEasy alone: build.py report would write the
 survey's sources' US spellings back over the UK ones (D382).
 
+### Rounds 11 to 20: twelve of the survey's missing features (L50)
+
+The owner's answer of 31 December 2026: the six Claude advised building
+now and the six it would have left until users ask, before the testing
+pass. Round 11, D19 (D403): a model section `cell_links` (parameter,
+field, cell), pex_update_from_xlsx() reading the cells in base R (names
+defined in the workbook, quoted sheets, formulas' kept values; every
+problem at once), the checks' warnings, the app's panel on the Parameters
+page. The workbook reader's opening and cell parsing taken out of
+.pex_xlsx_read() and .pex_xlsx_table() for it; the import's tests and the
+live workbook's read-back tests pass unchanged. Tests:
+test-pex_cells_f.R (20 expectations, workbooks made with .pex_zip_raw())
+and the app's update test, run once. Changed tests: none.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
