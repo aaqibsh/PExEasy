@@ -66,9 +66,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   rebuilt, unchanged. Waiting on the owner's word on a limit each (MASTER.md,
   "Waiting on your choice"): round 2b, simple queues in the builder, and
   round 2c, L42 (fitted curves with each person's covariates in the
-  builder's simulations, which take no curves yet). Next: the data checks
-  T8 and L37 (no national unit costs, L46), the drafts of T22, round 4's
-  rejection draws, then the survey's recount T30.
+  builder's simulations, which take no curves yet). Round 6: the reference
+  cases and thresholds checked (T8, L37, D395; no national unit costs,
+  L46), done; the drafts of T22 in dev/reports/, for the owner to send.
+  Next: round 4's rejection draws, then the survey's recount T30 once the
+  owner has answered on queues and L42.
   Stages 1 to 6d (29 December): every
   model type formulas can express, DSA and PSA by Excel's data tables,
   simulations by a macro that replays PExEasy's random numbers, checked in

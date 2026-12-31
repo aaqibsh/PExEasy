@@ -527,6 +527,23 @@ larger than first thought: the builder's simulations take no curves yet).
 - Also on 31 December: T9, the price data rebuilt from the World Bank,
   unchanged (its data of 16 December 2026 were already in the snapshot).
 
+### Round 6: the reference cases and thresholds (T8, L37, D395) and T22
+
+- Plan: each reference case, NICE's severity weights and the thresholds of
+  Ireland and Poland checked against the current documents; the values,
+  sources and help changed where a document changed; the drafts of the
+  reports to other packages' authors (T22) in dev/reports/.
+- Result (31 December 2026): 16 of 20 bodies hold; TLV's and C2H's sources
+  are their 2026 documents (C2H's scenarios 0% and 4%); Poland's threshold
+  is 270,624 PLN (the notice of 29 October 2026); Ireland's note names the
+  agreement of 2026; NICE's weights hold, and pex_severity()'s help says
+  NICE's 2026 rule on the shortfall's utilities. Four bodies' sites refuse
+  automated reading (CDA-AMC, HIQA, HITAP, HIRA): their numbers agree with
+  indirect sources, to check by hand at the testing pass. Tests run once:
+  the four blocks of the presets and thresholds in test-pex_model_f.R (16).
+  One changed test (below). T22: eight drafts, each checked against the
+  notes; the book's file name checked in voi 1.0.3.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
@@ -545,6 +562,11 @@ pex_read_xlsx() and refuses what it cannot write", and tests/testthat/test-pex_x
 simulation's live workbook is an .xlsm with its random numbers and macro", expected the
 workbook's message for the unconstrained clinic and now expect PExEasy's refusal, which comes
 first.
+
+Poland's threshold (31 December 2026, D395; the check of L37 changes the expected result):
+tests/testthat/test-pex_model_f.R, "pex_thresholds lists thresholds by country with sources
+(D273)", expected Poland's threshold to be missing and now expects 270,624 PLN, the value of
+Statistics Poland's notice of 29 October 2026 that the AOTMiT preset already had.
 
 A general population's table by sex (31 December 2026, D393; the owner's choice changes the
 expected result): tests/testthat/test-pex_engine_f.R, "a general population's table with a

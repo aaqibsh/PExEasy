@@ -18,8 +18,9 @@ The thresholds per QALY that HTA bodies and governments state or use
 (D273), checked in December 2026 with their sources: a value, an upper
 value where they give a range, and notes on how each is used. Thresholds
 change and are rarely hard limits: check the current document before a
-submission. Poland's is a rule, three times GDP per capita, whose current
-value is set by announcements of Statistics Poland, so it has none here.
+submission. Poland's is a rule, three times GDP per capita, whose value is
+set by Statistics Poland's notice each autumn: the value here is that of
+its notice of 29 October 2026 (D395).
 }
 \examples{
 pex_thresholds()[, c("country", "case", "currency", "threshold", "upper")]

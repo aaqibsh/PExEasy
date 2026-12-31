@@ -790,6 +790,13 @@ test_that("pex_apply_preset knows nine more HTA bodies (D328)", {
   expect_equal(presets$scenario_rates[[which(presets$preset == "iets")]], c(0, 0.035, 0.07, 0.12))
 })
 
+test_that("the reference cases follow the documents checked on 31 December 2026 (D395)", {
+  presets <- pex_hta_presets()
+  expect_equal(presets$scenario_rates[[which(presets$preset == "c2h")]], c(0, 0.04))
+  expect_match(presets$source[presets$preset == "tlv"], "point 28")
+  expect_equal(presets$wtp[presets$preset == "aotmit"], pex_thresholds("Poland")$threshold)
+})
+
 test_that("pex_validate checks transitions given as yearly rates", {
   expect_error(pex_settings(transitions = "odds"), "transitions")
   m <- pex_test_three_state()
@@ -2069,7 +2076,7 @@ test_that("pex_thresholds lists thresholds by country with sources (D273)", {
   th <- pex_thresholds()
   expect_true(all(nzchar(th$source)))
   expect_equal(pex_thresholds("Netherlands")$threshold, c(20000, 50000, 80000))
-  expect_true(is.na(pex_thresholds("Poland")$threshold))
+  expect_equal(pex_thresholds("Poland")$threshold, 270624)
   expect_error(pex_thresholds("Atlantis"), "must be among")
 })
 

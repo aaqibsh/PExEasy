@@ -1256,7 +1256,7 @@ print.pex_checklist <- function(x, ...) {
            "Health-benefit price benchmarks", "Standard", "Standard", "Reference value",
            "Statutory"),
   currency = c("GBP", "GBP", "EUR", "EUR", "EUR", "EUR", "USD", "JPY", "THB", "BRL", "PLN"),
-  threshold = c(25000, 25000, 20000, 50000, 80000, 45000, 100000, 5000000, 160000, 40000, NA),
+  threshold = c(25000, 25000, 20000, 50000, 80000, 45000, 100000, 5000000, 160000, 40000, 270624),
   upper = c(35000, 35000, NA, NA, NA, NA, 150000, NA, NA, 120000, NA),
   note = c(
     "From 2026; the upper end where other benefits or uncertainty justify it.",
@@ -1265,14 +1265,16 @@ print.pex_checklist <- function(x, ...) {
     "Reference values by proportional shortfall (burden of disease), not hard limits.",
     "Reference values by proportional shortfall (burden of disease), not hard limits.",
     paste("Used in agreements with industry before 2021 (with 20,000 for some technologies);",
-          "the 2021 agreement names no threshold."),
+          "the agreements of 2021 and of 2026 to 2029 name none, and the NCPE still reports",
+          "results at 20,000 and 45,000."),
     "A range of prices per QALY, from the lower to the upper benchmark.",
-    "Prices are adjusted above it; higher values apply to some products (see the guideline).",
+    paste("Prices are adjusted above it, with steps at 7.5 and 10 million; 7.5, 11.25 and 15",
+          "million where special consideration applies (see the guideline)."),
     "Unchanged since 2013.",
     paste("One GDP per capita in 2022, updated with it; up to three times for rare or severe",
           "diseases and children."),
-    paste("Three times GDP per capita, its value set by each announcement of Statistics",
-          "Poland: set the current value.")),
+    paste("Three times GDP per capita (3 x 90,208), set by Statistics Poland's notice of 29",
+          "October 2026 until the next one, each autumn: check the current value.")),
   source = c(
     "NICE health technology evaluations manual (2022, reviewed March 2026).",
     "SMC, Guidance to submitting companies (October 2026), section 6.11.",
@@ -1280,12 +1282,16 @@ print.pex_checklist <- function(x, ...) {
     "Zorginstituut Nederland, Cost-effectiveness in practice (2015).",
     "Zorginstituut Nederland, Cost-effectiveness in practice (2015).",
     paste("McCullagh et al., PharmacoEconomics Open (2021); Expanding health technology",
-          "assessment towards broader value: Ireland as a case study, IJTAHC."),
+          "assessment towards broader value: Ireland as a case study, IJTAHC; Framework",
+          "Agreement on the Supply and Pricing of Medicines 2026-2029 (3 March 2026); NCPE",
+          "technical summaries (2026)."),
     "ICER, 2023-2026 Value Assessment Framework.",
-    "C2H, Guideline for cost-effectiveness evaluations (version 2.0, 2019).",
+    paste("C2H, Guideline for cost-effectiveness evaluation (2026 edition); Central Social",
+          "Insurance Medical Council, paper of 2 December 2026."),
     "HITAP; Thai National List of Essential Medicines decisions (2013 onwards).",
     "CONITEC, final recommendations on cost-effectiveness thresholds (2022).",
-    "Refund Act of 12 May 2011, article 12; AOTMiT announcements."),
+    paste("Refund Act of 12 May 2011, article 12, point 13; notice of the President of",
+          "Statistics Poland of 29 October 2026 (Monitor Polski 2026, item 1061).")),
   stringsAsFactors = FALSE)
 
 #' Cost-effectiveness thresholds by country
@@ -1294,8 +1300,9 @@ print.pex_checklist <- function(x, ...) {
 #' (D273), checked in December 2026 with their sources: a value, an upper
 #' value where they give a range, and notes on how each is used. Thresholds
 #' change and are rarely hard limits: check the current document before a
-#' submission. Poland's is a rule, three times GDP per capita, whose current
-#' value is set by announcements of Statistics Poland, so it has none here.
+#' submission. Poland's is a rule, three times GDP per capita, whose value is
+#' set by Statistics Poland's notice each autumn: the value here is that of
+#' its notice of 29 October 2026 (D395).
 #'
 #' @param country Countries to list; by default all.
 #'
