@@ -70,12 +70,15 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   builder (7b, a place people wait for in step 4, D398, done); round 8, L42
   (fitted curves with each person's covariates in the builder's
   simulations, before the testing pass): 8a qcurve() and hcurve(), 8b the
-  builder's curves, 8c filled from the Fit page, done (D399); one choice
-  found, which curves beyond the six (L48). Round 6: the reference
+  builder's curves, 8c filled from the Fit page, done (D399); the owner's
+  answer on the curves beyond the six (L48, "option C"): all the Fit page's
+  other curves too, round 8d. Round 6: the reference
   cases and thresholds checked (T8, L37, D395; no national unit costs,
   L46), done; the drafts of T22 in dev/reports/, for the owner to send.
-  Next: the owner's answer on L48 (more curves in the builder), then the
-  survey's recount T30; then the testing pass, on the owner's call.
+  Next: round 8d (L48 (c)), then the survey's recount T30; then the
+  testing pass, on the owner's call. The owner, 31 December: the Lab of
+  Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
+  credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every
   model type formulas can express, DSA and PSA by Excel's data tables,
   simulations by a macro that replays PExEasy's random numbers, checked in
@@ -176,8 +179,9 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   (The summary's clash with an outcome named cost, and the side chat's
   "figure margins too large" in the PSA table, two outputs with one name,
   were fixed on 29 December.)
-- To do: the old plan's 5.4, postponed (D143;
-  [archive/plan-2026.md](archive/plan-2026.md)).
+- The old plan's 5.4, postponed by D143
+  ([archive/plan-2026.md](archive/plan-2026.md)), is done: its last items
+  were built by D186 (two moves in a cycle) and D219 (standardised curves).
 
 ## Tests not written yet
 

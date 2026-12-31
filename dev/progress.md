@@ -746,6 +746,12 @@ yearly number), so curves come first, then each person's covariates.
   fit's survival at the same times in years to 1e-12; a fit in months and
   the same data fitted in years give the same boxes; refusals in plain
   words. Tests run once: the two new blocks with the dialogue's (45).
+- 8d, the owner's answer of 31 December 2026 on L48 ("option C"): the
+  builder and qcurve()/hcurve() take every other curve the Fit page fits:
+  the gamma and generalised gamma, the generalised F, splines (hazard, odds
+  and normal scales), the poly-Weibull and mixture cure models, in R and
+  the live workbook (its gamma and beta functions), their times found by
+  numerical search where no closed form exists. Plan to follow.
 - Tests: each family's qcurve() against its quantile function (no effect),
   against numerical integration and uniroot() (effects that last and fade),
   hcurve() and qcurve() inverse to each other; the macro's against R's in

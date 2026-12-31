@@ -68,6 +68,22 @@ The owner (30 December): "I think I also wish to work on the theme of the main w
 
 What a visitor sees today, two sketches of a better home page (A, the same page tidied; B, a front door for the tools; the side chat recommends B) and the questions with their pros and cons are on the private handoff page. PExEasy's own site already carries the family look on this branch.
 
+## A possible new name for the lab (31 December 2026)
+
+Added by the main chat on 31 December 2026, at the owner's request: the Lab of Pharmacoeconomics may be renamed the Pharmacoeconomics Assessment Research and Learning Lab (PEARL Lab). It is not decided. Until the owner confirms the new name, every page and the video keep the credit note as it is (D383): "made by Claude, under the ideas of the Lab of Pharmacoeconomics (Dr. Pradeep Dwivedi), Department of Pharmacology, All India Institute of Medical Sciences, Jodhpur".
+
+To settle with the owner once it is decided:
+
+- The exact form of the name: its capitals and punctuation (for example "PharmacoEconomics" with the capital E that gives PEARL its E, as IPEN writes "Indian PharmacoEcoNomics"), and whether "PEARL Lab" stands alone after the first mention.
+- Whether IPEN.Page's credit changes first, since this repository's credit note is "as on IPEN.Page".
+
+Where the current name stands, to change in one go once it is confirmed:
+
+- This repository: the app's About card (`R/pex_app_f.R`) and its test (`tests/testthat/test-pex_app_f.R`), the About article (`vignettes/articles/about.Rmd`), the README (`README.Rmd` and the `README.md` made from it) and the privacy rule of `AGENTS.md`. A new decision records the change beside D383, and a new NEWS.md bullet tells users; past bullets stay as they were.
+- These notes: `side-homepage.md` (the credit on IPEN.Page, and the launch video's last card).
+- The launch video's last card (`scene-end.js`, in both lengths), with the video's other changes once the owner has the permission.
+- IPEN.Page's own credit, in that repository.
+
 ## Open questions for the owner
 
 Asked on 30 December and not yet answered. Put them again in the owner's form (options, pros and cons, a recommendation); the private page has them in full.
