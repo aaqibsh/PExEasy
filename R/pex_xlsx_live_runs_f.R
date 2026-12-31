@@ -428,7 +428,28 @@
   mult <- (0:20) / 10
   lam_num <- if (wtp > 0) wtp * mult else 1e5 * mult
   er <- max(srow) + 1L
-  g0 <- er + 3L
+  # The 95% intervals of the samples' costs, QALYs and net benefits, by
+  # Excel's PERCENTILE(), R's quantile() of type 7 (survey K14), under the
+  # EVPI at the threshold.
+  irow <- er + 2L
+  .pex_xl_put(sh, irow, c0 + 0:6, style = .pex_xl_style[["header"]],
+              txt = c("Strategy", "Costs, 2.5%", "Costs, 97.5%", "QALYs, 2.5%", "QALYs, 97.5%",
+                      "Net benefit, 2.5%", "Net benefit, 97.5%"))
+  .pex_xl_put(sh, irow + seq_len(K), c0, txt = prep$strategies)
+  for (s in seq_len(K)) {
+    by <- list(list(cost[, s], out_cols[2L * s - 1L], "money"),
+               list(qaly[, s], out_cols[2L * s], "value"), list(nb[, s], nb_cols[s], "money"))
+    for (j in seq_along(by)) {
+      for (q in 1:2) {
+        prob <- c(0.025, 0.975)[q]
+        .pex_xl_put(sh, irow + s, c0 + 2L * j - 2L + q,
+                    num = unname(stats::quantile(by[[j]][[1L]], prob, type = 7L)),
+                    style = .pex_xl_style[[by[[j]][[3L]]]],
+                    formula = paste0("PERCENTILE(", col_range(by[[j]][[2L]]), ",", prob, ")"))
+      }
+    }
+  }
+  g0 <- irow + K + 3L
   .pex_xl_put(sh, g0, c0, txt = "Over thresholds", style = bold)
   .pex_xl_put(sh, g0 + 1L, c0 + 0:(2L * K + 2L), style = .pex_xl_style[["header"]],
               txt = c("Threshold", paste0(prep$strategies, ": probability most cost-effective"),
@@ -438,7 +459,7 @@
   nb_expr <- function(s, lam) {
     paste0("(", col_range(out_cols[2L * s]), "*", lam, "-", col_range(out_cols[2L * s - 1L]), ")")
   }
-  ev_cols <- max(c0 + 2L * K + 3L, top_col + 1L) + seq_along(mult)
+  ev_cols <- max(c0 + 2L * K + 3L, c0 + 7L, top_col + 1L) + seq_along(mult)
   .pex_xl_put(sh, head, ev_cols, style = .pex_xl_style[["header"]],
               txt = paste0("Largest net benefit less the best on average's, at threshold ",
                            seq_along(mult)))

@@ -15,9 +15,13 @@ well, with its time projected to 1,000 samples; 0 for none.}
 \value{
 A \code{pex_profile}: \code{formulas}, a data frame of each formula's \code{where},
 \code{calls}, \code{seconds} and \code{share} of the run, slowest first; \code{total} and
-\code{other} (the run's seconds, and those outside the formulas); and with a
+\code{other} (the run's seconds, and those outside the formulas); with a
 PSA, \code{psa_seconds} and \code{per_1000} (its seconds and their projection to
-1,000 samples).
+1,000 samples); and \code{memory} (survey L52), a row for the base case and
+one for the PSA: \code{peak_mb}, the most of R's memory the run used above
+what was in use before it, and \code{result_mb}, the size of its results.
+The first run in an R session also counts R's loading and compiling of
+PExEasy's own code: profile twice to see the model's own memory.
 }
 \description{
 Times a model's base case, and optionally a probabilistic analysis, for

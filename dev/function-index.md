@@ -548,7 +548,8 @@
 - `.pex_data_server()` [L63–196]: reads the table, runs the test, fits and adds the regression
 
 **`R/pex_profile_f.R`** — Where a model spends its run time (item 242; D369)
-- `pex_profile()` [L29–66] *(exported)* / `print.pex_profile()` [L69–87]: each formula's evaluations, calls and share of the base case's time, the rest, and a PSA's time projected to 1,000 samples
+- `pex_profile()` [L33–80] *(exported)* / `print.pex_profile()` [L92–116]: each formula's evaluations, calls and share of the base case's time, the rest, and a PSA's time projected to 1,000 samples
+- `.pex_memory_mb()` [L84–89]: R's memory in use and the most in use since the last reset, in MB, from gc(), which `reset` resets
 
 **`R/pex_join_f.R`** — Two simulations joined into one (item 223; D369)
 - `pex_join_simulations()` [L41–157] *(exported)*: names prefixed and formulas rewritten, sections bound, shared names kept, the product of two ongoing utilities as qaly_joint
@@ -881,34 +882,35 @@
 - `pex_uptake()` [L1024–1042] *(exported)*: A new technology's market share each year, S-shaped, linear or at once (D268)
 
 **`R/pex_psa_f.R`** — Probabilistic sensitivity analysis: distributions, samples, runs, summaries
-- `pex_psa_drivers()` [L1801–1854] *(exported)*: Standardised regression of the PSA's results on the sampled parameters (D294); `calculations` as regressors (item 173)
-- `pex_structural_psa()` [L1896–1967] *(exported)*: Scenarios as weighted model structures mixed inside the PSA; the value of knowing the structure (D297)
+- `pex_psa_drivers()` [L1835–1888] *(exported)*: Standardised regression of the PSA's results on the sampled parameters (D294); `calculations` as regressors (item 173)
+- `pex_structural_psa()` [L1930–2001] *(exported)*: Scenarios as weighted model structures mixed inside the PSA; the value of knowing the structure (D297)
 - `.pex_qtrunc()` [L23–36] / `.pex_qtruncgamma()` [L46–51] / `.pex_qtrunclnorm()` [L52–55]: Quantiles of a distribution cut at two bounds, and of a truncated gamma and lognormal (D329)
 - `.pex_qtriangle()` / `.pex_qpert()` [L5–17] / `.pex_qtruncnorm()` [L42–45] / `.pex_quantile()` [L57–74]: Inverse CDFs for sampling (beta-PERT, D194; truncated normal, D209)
 - `pex_se_from_ci()` [L119–161] *(exported)*: Standard error of a normal, lognormal (log scale), beta or gamma parameter from a confidence interval (D60)
 - `.pex_se_fit()` [L170–183]: The beta or gamma standard error fitted to both limits (least squares of the two quantiles; a log grid, then `optimize()`; D60)
 - `.pex_check_n()` [L185–196]: Whole-number argument check
-- `pex_sample_parameters()` [L302–377] / `pex_run_psa()` [L922–957] *(exported)*: Seeded PSA in chunks (`cores` for a simulation's samples; `scenario`: the PSA of the scenario's model, with its new warnings, D92; `costs_by_year` of a budget table's years, D94; `sampling = "latin"`, D196); `target_se`: rounds of more samples until the INMB's Monte Carlo standard error is at most the target, item 100)
+- `pex_sample_parameters()` [L302–377] / `pex_run_psa()` [L930–970] *(exported)*: Seeded PSA in chunks (`cores` for a simulation's samples; `scenario`: the PSA of the scenario's model, with its new warnings, D92; `costs_by_year` of a budget table's years, D94; `sampling = "latin"`, D196); `target_se`: rounds of more samples until the INMB's Monte Carlo standard error is at most the target, item 100)
 - `.pex_apply_constraints()` [L385–408]: samples that break a constraint drawn again (rejection), the redraws counted (item 123)
-- `.pex_psa_only()` [L963–1000]: the model whose PSA samples only chosen parameters (item 124)
-- `.pex_psa_inmb_se()` [L1005–1011]: the largest Monte Carlo standard error of a PSA's mean INMB against the comparator (item 100
+- `.pex_psa_only()` [L976–1013]: the model whose PSA samples only chosen parameters (item 124)
+- `.pex_psa_inmb_se()` [L1018–1024]: the largest Monte Carlo standard error of a PSA's mean INMB against the comparator (item 100
 - `.pex_psa_uniforms()` [L415–434] / `.pex_psa_draws()` [L762–767]: The PSA's uniform numbers, independent or a Latin hypercube, and the random numbers a PSA took, which the EVPPI's and EVSI's standard errors start past (D196); antithetic pairs (item 177)
 - `.pex_sobol()` [L442–477]: Randomly shifted Sobol points, n x k, up to 500 dimensions (D299)
 - `.pex_sobol_table` [L484–755]: Joe and Kuo's direction numbers for dimensions 2 to 500 (D299)
 - `.pex_samples_sizes()` [L773–781] / `.pex_samples_sets()` [L786–798] / `.pex_samples_rows()` [L805–809] / `.pex_samples_draws()` [L813–816]: The sets in the PSA (D127): each set's number of samples, its values by sample and parameter, the rows N samples take (in order; from a larger set without replacement, the first N of `order(runif(n))`; from a smaller one with replacement, `ceiling(n * runif(N))`), and the uniform numbers they draw, which the EVPPI's standard errors and the EVSI skip
-- `as.data.frame.pex_psa()` [L1179–1201] *(exported S3)*: a row per sample: parameters, then each strategy's discounted costs, QALYs, life years (none from `pex_psa()`; a parameter named as another column refused; the app's *Download samples*)
-- `summary.pex_psa()` [L1231–1274] / `print.pex_psa_summary()` [L1277–1327] (comparisons with the shares of samples in each quadrant, D201) / `.pex_quadrant_shares()` [L1208–1212] (shares by the deterministic comparison's rule) / `.pex_quadrant_words()` [L1216–1223] (a comparison's shares as words)
-- `.pex_psa_model()` [L1027–1063] / `.pex_psa_samples()` [L1067–1114]: `pex_run_psa()`'s two steps: the model the PSA runs with its warnings (a scenario's checked and run once), then the samples and results (D185); `.pex_psa_begin()`: the checks, the base case's run and `.pex_psa_model()`; `.pex_psa_start()` / `.pex_psa_end()`: the samples and prepared model, and the `pex_psa` object from the engine's parts (the website's workers run the middle, D331)
-- `pex_run_psa_scenarios()` [L1360–1403] *(exported)* / `summary.pex_psa_scenarios()` [L1411–1414] / `print.pex_psa_scenarios_summary()` [L1451–1455]: the PSA of the base case and every scenario with one seed; each scenario checked before the first sample; a table by scenario and strategy (means, INMB, P(optimal)) with warnings (D185)
-- `.pex_psa_runs_summary()` [L1420–1442] / `.pex_print_psa_runs()` [L1459–1479]: the summary and print of several PSAs named in a column, shared with the subgroups' (D187)
-- `pex_psa()` [L1564–1695] *(exported)*: a PSA made elsewhere, from tables of costs, effects and parameters (D137): columns taken in order, named by `strategies` or the columns; a `model` list, not a `pex_model`, of strategies, settings, parameters ("fixed" when constant) and no groups; no life years /
-- `.pex_psa_from_samples()` [L1698–1698]: whether a PSA was made by `pex_psa()` (refused by the report, the methods and the budget impact)
-- `pex_convergence()` [L1737–1770] *(exported)*: Running mean INMB of each strategy against the comparator after 1..n PSA samples with its 95% Monte Carlo interval, from cumulative sums of the centred INMB (D57)
-- `.pex_psa_begin()` [L1015–1020]: The model a PSA runs (.pex_psa_model()) after the checks and the base case's run, which stops on errors
-- `.pex_psa_start()` [L1118–1147]: The first part of a PSA (D331): its samples, the notes on sets with fewer samples than the PSA, and the prepared model of `run` (.pex_psa_model())
-- `.pex_psa_end()` [L1151–1175]: The PSA from its start (.pex_psa_start()) and the engine's results of its samples, in parts of consecutive samples
-- `.pex_nmb_best()` [L1203–1203]: The column of each row's highest net monetary benefit (the first on ties)
-- `print.pex_psa_scenarios()` [L1445–1448]: Print method: the summary of each scenario's PSA
+- `as.data.frame.pex_psa()` [L1213–1235] *(exported S3)*: a row per sample: parameters, then each strategy's discounted costs, QALYs, life years (none from `pex_psa()`; a parameter named as another column refused; the app's *Download samples*)
+- `summary.pex_psa()` [L1265–1308] / `print.pex_psa_summary()` [L1311–1361] (comparisons with the shares of samples in each quadrant, D201) / `.pex_quadrant_shares()` [L1242–1246] (shares by the deterministic comparison's rule) / `.pex_quadrant_words()` [L1250–1257] (a comparison's shares as words)
+- `.pex_psa_model()` [L1040–1076] / `.pex_psa_samples()` [L1080–1127]: `pex_run_psa()`'s two steps: the model the PSA runs with its warnings (a scenario's checked and run once), then the samples and results (D185); `.pex_psa_begin()`: the checks, the base case's run and `.pex_psa_model()`; `.pex_psa_start()` / `.pex_psa_end()`: the samples and prepared model, and the `pex_psa` object from the engine's parts (the website's workers run the middle, D331)
+- `pex_run_psa_scenarios()` [L1394–1437] *(exported)* / `summary.pex_psa_scenarios()` [L1445–1448] / `print.pex_psa_scenarios_summary()` [L1485–1489]: the PSA of the base case and every scenario with one seed; each scenario checked before the first sample; a table by scenario and strategy (means, INMB, P(optimal)) with warnings (D185)
+- `.pex_psa_runs_summary()` [L1454–1476] / `.pex_print_psa_runs()` [L1493–1513]: the summary and print of several PSAs named in a column, shared with the subgroups' (D187)
+- `pex_psa()` [L1598–1729] *(exported)*: a PSA made elsewhere, from tables of costs, effects and parameters (D137): columns taken in order, named by `strategies` or the columns; a `model` list, not a `pex_model`, of strategies, settings, parameters ("fixed" when constant) and no groups; no life years /
+- `.pex_psa_from_samples()` [L1732–1732]: whether a PSA was made by `pex_psa()` (refused by the report, the methods and the budget impact)
+- `pex_convergence()` [L1771–1804] *(exported)*: Running mean INMB of each strategy against the comparator after 1..n PSA samples with its 95% Monte Carlo interval, from cumulative sums of the centred INMB (D57)
+- `.pex_psa_begin()` [L1028–1033]: The model a PSA runs (.pex_psa_model()) after the checks and the base case's run, which stops on errors
+- `.pex_psa_start()` [L1131–1161]: The first part of a PSA (D331): its samples, the notes on sets with fewer samples than the PSA, and the prepared model of `run` (.pex_psa_model())
+- `.pex_psa_end()` [L1185–1209]: The PSA from its start (.pex_psa_start()) and the engine's results of its samples, in parts of consecutive samples
+- `.pex_nmb_best()` [L1237–1237]: The column of each row's highest net monetary benefit (the first on ties)
+- `print.pex_psa_scenarios()` [L1479–1482]: Print method: the summary of each scenario's PSA
+- `.pex_psa_user_draws()` [L1166–1181]: The samples `pm` as the user's function `draws` returns them (survey H37): a numeric matrix of the same rows and columns, of finite numbers, keeping the samples' attributes
 
 **`R/pex_evpi_f.R`** — The value of information: CEAC, expected loss, EVPI and EVPPI
 - `pex_voi_by()` [L702–725] *(exported)*: EVPI and EVPPI of each scenario or subgroup PSA (D295)
@@ -1638,7 +1640,7 @@
 **`R/pex_xlsx_live_runs_f.R`** — Live Excel workbooks (D384): the DSA and PSA re-run by Excel's data tables (Live DSA, Live PSA samples, Live PSA) and each parameter's value in a run on Live parameters
 - `.pex_xl_runs()` [L18–124]: The runs' sheets of a live workbook, when `dsa` (a one-way analysis) or `psa` (a PSA) is given, and each parameter's value in a run on Live parameters
 - `.pex_xl_dsa()` [L132–230]: The one-way analysis's runs and their data table (Live DSA): each run's parameter, bound and value (inputs: PExEasy's limits, which can be changed), the row of the parameter on Live parameters and ..
-- `.pex_xl_psa()` [L240–488]: PExEasy's PSA samples (Live PSA samples) and their data table (Live PSA): the cell psa_run
+- `.pex_xl_psa()` [L240–509]: PExEasy's PSA samples (Live PSA samples) and their data table (Live PSA): the cell psa_run
 
 **`R/pex_xlsx_live_budget_f.R`** — Live Excel workbooks (D384): the budget impact of `pex_budget_impact()` as formulas on Live budget, with its price changes, outcomes, states and scenarios of the budget table
 - `.pex_xl_budget()` [L16–432]: Live budget, for a model whose budget table pex_budget_impact() can use

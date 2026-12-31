@@ -939,6 +939,11 @@ Round 13, M29 (D405): pex_merge() row by row by pex_changes()'s keys,
 conflicts listed with mine kept; the card Merge two edited copies on Save
 and export. Tests: test-pex_merge_f.R (14 expectations) and the app's merge
 test, run once. Changed tests: none.
+Round 14, K14, L52 and H37 (D406): the live PSA's intervals by PERCENTILE()
+(checked in LibreOffice on hiv_runs, ssd_sim_runs and sick_sicker_runs,
+every formula cell); memory in pex_profile(); pex_run_psa(draws =). Tests:
+test-pex_xlsx_live_runs_f.R, test-pex_profile_f.R and the new
+test-pex_psa_f.R, run once. Changed tests: none.
 
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
