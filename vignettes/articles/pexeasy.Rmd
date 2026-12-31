@@ -124,8 +124,15 @@ eight steps:
    differ in the first year after people arrive in a state (or start
    there), such as a high risk of death soon after a stroke or an
    operation; and how many times a year, on average, each event happens
-   to a person in each living state. A simulation may also have a place
-   that people wait for: a state whose people each need one of a number of
+   to a person in each living state. In a simulation, a move can follow a
+   fitted curve in place of its yearly number, in a section that opens on a
+   click: its distribution (exponential, Weibull, Weibull in its
+   proportional hazards form, Gompertz, log-logistic or lognormal), its
+   parameters in years since the person arrived in the state, and the
+   coefficients of the age when the curve starts and of each characteristic
+   on its location parameter, as the fit reports them; each person's curve
+   is then their own, not the curve at the average person. A simulation may
+   also have a place that people wait for: a state whose people each need one of a number of
    places, such as beds. With none free, people wait in turn where they
    are, and can still move elsewhere or die while they wait; the model
    counts the years waited, and its patients share the places on one

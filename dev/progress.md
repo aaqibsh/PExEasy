@@ -728,6 +728,18 @@ yearly number), so curves come first, then each person's covariates.
   gain at year 2 drawn again by hcurve() and qcurve()) matches PExEasy
   patient by patient (5.0e-15 or better). Tests run once:
   test-pex_des_curve_f.R (94), the macro's translation (2), the help (2).
+- 8b, result (31 December 2026, D399): step 4 of a simulation takes moves
+  given by fitted curves (a section that opens on a click), read by the
+  answers, checked in steps 4 and 5, drawn by qcurve() on arriving with each
+  strategy's ratio (lasting, fading) and drawn again at a gain by hcurve()
+  and qcurve(); the parameters named as a fit's and kept out of the
+  ranges; step 8's prompt on a characteristic that changes nothing counts
+  the curves' coefficients. An exponential curve with a coefficient equals
+  the yearly number with that hazard ratio to 3e-16 (patients' life years
+  to 5e-15); one age: the coefficient of age equals the scale at that age.
+  LibreOffice: wizard_curves (1.0e-14) and its one-way reruns (1.3e-15).
+  Tests run once: the builder's new blocks (51 with their neighbours). The
+  moves table keeps its columns, so its test is unchanged.
 - Tests: each family's qcurve() against its quantile function (no effect),
   against numerical integration and uniroot() (effects that last and fade),
   hcurve() and qcurve() inverse to each other; the macro's against R's in
