@@ -77,3 +77,12 @@ test_that("pex_eq5d values EQ-5D states with a value set (D287)", {
   expect_equal(pex_eq5d("12111", custom), 0.9)
   expect_error(pex_eq5d("1234"), "five digits")
 })
+
+test_that("pex_eq5d values states with the UK's EQ-5D-5L value set of 2026 (D394)", {
+  states <- c("21111", "32432", "55555", "22222", "33333", "44444", "12111", "11211",
+              "11121", "11112", "12345")
+  expect_equal(pex_eq5d(states, "uk_5l"),
+               c(0.968, 0.613, -0.567, 0.784, 0.604, -0.209, 0.962, 0.951, 0.944, 0.959,
+                 0.114))
+  expect_error(pex_eq5d("11116", "uk_5l"), "levels from 1 to 5")
+})

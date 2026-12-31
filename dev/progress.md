@@ -512,6 +512,21 @@ larger than first thought: the builder's simulations take no curves yet).
   test-pex_engine_f.R (9; the older block of D225 fails as before, for the
   testing pass) and the new block of test-pex_xlsx_live_sheets_f.R.
 
+### Round 5: the UK's EQ-5D-5L value set of 2026 (L39, D394)
+
+- Plan: the licence and form checked first (the owner's condition); then
+  `"uk_5l"` in `.pex_eq5d_sets` (additive, no constant, no N3 term), the
+  help with NICE's position and the reference, the app's EQ-5D tool, a test
+  of the published states and one of the app's tool. The default stays
+  `"uk_3l"` (D394).
+- Result (31 December 2026): EuroQol states that the value set is free to
+  use by anyone, and two CRAN packages ship it; the coefficients equal
+  EuroQol's scoring code; all 3125 states equal its Excel tool's table (to
+  1.7e-16) and the paper's states. Tests run once: test-pex_utility_norms_f.R
+  (34) and the new block of test-pex_app_f.R (3). No changed tests.
+- Also on 31 December: T9, the price data rebuilt from the World Bank,
+  unchanged (its data of 16 December 2026 were already in the snapshot).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

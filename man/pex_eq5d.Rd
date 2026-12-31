@@ -25,21 +25,28 @@ a value set: an additive model of decrements for each dimension's level,
 with a constant taken off any state other than full health and, for value
 sets such as the UK's EQ-5D-3L, a further decrement when any dimension is
 at its worst level. Built in: \code{"uk_3l"}, the UK's EQ-5D-3L time trade-off
-value set (Dolan 1997; 33333 is -0.594), and \code{"england_5l"}, England's
-EQ-5D-5L value set of Devlin et al. (2018; 55555 is -0.285). Check which
-value set your HTA body's reference case asks for. Other countries'
-additive value sets can be given as a list in the same form, from their
-publications.
+value set (Dolan 1997; 33333 is -0.594); \code{"uk_5l"}, the UK's EQ-5D-5L value
+set of Rowen et al. (2026; 55555 is -0.567), which NICE's reference case
+uses for topics started after 27 August 2026, valuing EQ-5D-5L answers
+directly rather than mapped to the EQ-5D-3L (D394); and \code{"england_5l"},
+England's EQ-5D-5L value set of Devlin et al. (2018; 55555 is -0.285),
+which NICE does not recommend. Check which value set your HTA body's
+reference case asks for. Other countries' additive value sets can be given
+as a list in the same form, from their publications.
 }
 \examples{
 pex_eq5d(c("11111", "11112", "21232", "33333"))
+pex_eq5d(c("21111", "32432", "55555"), "uk_5l")
 }
 \references{
 Dolan P (1997). Modeling valuations for EuroQol health states.
 Medical Care 35(11), 1095-1108. Devlin NJ, Shah KK, Feng Y, Mulhern B,
 van Hout B (2018). Valuing health-related quality of life: an EQ-5D-5L
 value set for England. Health Economics 27(1), 7-22
-(\doi{10.1002/hec.3564}).
+(\doi{10.1002/hec.3564}). Rowen D, Mukuria C, Bray N, Carlton J,
+Longworth L, Meads D, Oluboyede Y, O'Neill C, Yang Y (2026). A United
+Kingdom value set for the EQ-5D-5L. Value in Health 29(5), 858-869
+(\doi{10.1016/j.jval.2026.03.008}).
 }
 \seealso{
 \code{\link[=pex_utility_norms]{pex_utility_norms()}}

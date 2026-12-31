@@ -336,6 +336,19 @@ test_that(".pex_parse_utilities reads utilities by age, for both sexes or each",
   expect_error(.pex_parse_utilities(""), "a row for each age")
 })
 
+test_that("the EQ-5D tool values states with the chosen value set (D287, D394)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_match(as.character(.pex_ui()), "value=\"uk_5l\"", fixed = TRUE)
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$setInputs(eq_states = "21111 55555", eq_set = "uk_5l")
+    expect_match(output$eq_result$html, "21111: 0.968; 55555: -0.567", fixed = TRUE)
+    session$setInputs(eq_set = "uk_3l")
+    expect_match(output$eq_result$html, "levels from 1 to 3", fixed = TRUE)
+  })
+})
+
 test_that(".pex_parse_matrix refuses text that R alone reads as a number", {
   expect_error(.pex_parse_matrix("a b\na 1 1e\nb 1e 4"), "'1e' in the row of 'a' is not a number",
                fixed = TRUE)

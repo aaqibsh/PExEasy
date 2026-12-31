@@ -548,6 +548,7 @@
                                       width = "22rem"),
                      shiny::selectInput("eq_set", "Value set",
                                         c("UK, EQ-5D-3L (Dolan 1997)" = "uk_3l",
+                                          "UK, EQ-5D-5L (Rowen et al. 2026)" = "uk_5l",
                                           "England, EQ-5D-5L (Devlin et al. 2018)" =
                                             "england_5l"),
                                         width = "18rem")),

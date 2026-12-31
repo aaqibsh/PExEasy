@@ -1104,10 +1104,10 @@
 - `.pex_convert_parameter()` [L267–280]: a parameter's value, limits, DSA range and SE (not a lognormal's) times the factor, the note added to its description
 
 **`R/pex_utility_norms_f.R`** — Utilities of the general population by age and sex (D226)
-- `pex_utility_norms()` [L76–117] *(exported)*: data frame `age` (from `start_age` to 100), `utility`: `"uk_5l"` (HSE 2017-18, UK 5L value set of 2026), `"uk_3l"` (HSE 2014), `"ara_brazier"` (formula); ages below 16 at 16's value; `"both"` weighted by a constant `male_share`
-- `pex_add_utility_norms()` [L121–138] *(exported)*: adds or replaces the model's lookup table `name`
-- `pex_eq5d()` [L327–361] *(exported)*: Utilities of EQ-5D states from an additive value set; `.pex_eq5d_sets` holds the UK 3L and England 5L (D287)
-- `.pex_norms_choices` [L141]: the app's choices of sources; `.pex_ara_brazier` [L171]: Ara and Brazier's model 1 coefficients; `.pex_norms_uk` [L178]: each year of age's mean EQ-5D, 16 to 100, by source and sex
+- `pex_utility_norms()` [L77–118] *(exported)*: data frame `age` (from `start_age` to 100), `utility`: `"uk_5l"` (HSE 2017-18, UK 5L value set of 2026), `"uk_3l"` (HSE 2014), `"ara_brazier"` (formula); ages below 16 at 16's value; `"both"` weighted by a constant `male_share`
+- `pex_add_utility_norms()` [L122–139] *(exported)*: adds or replaces the model's lookup table `name`
+- `pex_eq5d()` [L344–378] *(exported)*: Utilities of EQ-5D states from an additive value set; `.pex_eq5d_sets` holds the UK 3L and England 5L (D287)
+- `.pex_norms_choices` [L142]: the app's choices of sources; `.pex_ara_brazier` [L172]: Ara and Brazier's model 1 coefficients; `.pex_norms_uk` [L179]: each year of age's mean EQ-5D, 16 to 100, by source and sex
 
 **`R/pex_verify_f.R`** — Black-box checks of a model (D224)
 - `pex_verify()` [L60–403] *(exported)* / `print.pex_verify()` [L408–418]: the model run again with utilities 1, costs 0 and no discounting (fail if QALYs differ from life years, costs from 0, discounted from undiscounted), then QALYs above life years, cohort alive at the end (> 1%), life expectancy above the life table's, identical strategies, effects at their null values (`effects`), PSA draws' means vs values, a PSA's means vs the base case; pass / check / fail / not run; trees skip the checks of time, simulations get only the draws
@@ -1744,7 +1744,7 @@
 - `.pex_server_tools()` [L9–1066]: The analysis settings, exercises, the new-model dialogue, the builders, pasted matrices, opened files, converters and the other tools of the Build pages
 
 **`R/pex_app_ui_build_f.R`** — The app's page: the Build pages (D388)
-- `.pex_ui_build()` [L6–1158]: The Build pages: the model's steps 1 to 8
+- `.pex_ui_build()` [L6–1159]: The Build pages: the model's steps 1 to 8
 
 **`R/pex_app_ui_results_f.R`** — The app's page: the Results tab (D388)
 - `.pex_ui_results()` [L7–591]: The Results tab: the base case's results and their cards
