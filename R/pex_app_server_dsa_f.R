@@ -105,12 +105,13 @@
       })
     })
     # The outcomes counted in their own units join the DSA's outcomes (L34),
-    # as "inc_outcome:<name>" and "cost_per_outcome:<name>".
+    # as "inc_outcome:<name>" and "cost_per_outcome:<name>"; a simulation's
+    # are its outcomes of kind Other with a Better.
     shiny::observe({
-      no <- model()$natural_outcomes
+      no <- .pex_natural_list(model())
       base <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",
                 "Incremental cost" = "inc_cost", "Incremental QALYs" = "inc_qaly")
-      extra <- if (!is.null(no) && nrow(no) > 0L && model()$type != "des") {
+      extra <- if (nrow(no) > 0L) {
         per <- ifelse(no$better == "more", " gained", " avoided")
         c(stats::setNames(paste0("inc_outcome:", no$name), paste("Difference in", no$name)),
           stats::setNames(paste0("cost_per_outcome:", no$name),
@@ -975,8 +976,8 @@
       # Each outcome counted in its own units: its difference and the cost of
       # each one avoided or gained (L34).
       r <- scen_res()
-      no <- r$res$model$natural_outcomes
-      if (!is.null(r$res$outcomes) && !is.null(no) && nrow(no) > 0L) {
+      no <- .pex_natural_list(r$res$model)
+      if (!is.null(r$res$outcomes) && nrow(no) > 0L) {
         for (k in seq_len(nrow(no))) {
           o <- pex_compare_scenarios(r$res, input$scen_intervention, natural = no$name[k])
           per <- if (no$better[k] == "more") " gained" else " avoided"

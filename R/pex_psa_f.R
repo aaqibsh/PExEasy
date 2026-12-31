@@ -1150,6 +1150,19 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
 # samples, in parts of consecutive samples.
 .pex_psa_end <- function(start, parts, costs_by_year = NULL, natural_outcomes = NULL) {
   stack <- function(field) do.call(rbind, lapply(parts, `[[`, field))
+  # A simulation's outcomes counted in their own units, sample by sample, as
+  # its engine or the browser's workers kept them (L34).
+  nat <- if (identical(start$model$type, "des")) start$prep$natural
+  if (is.null(natural_outcomes) && length(nat)) {
+    natural_outcomes <- array(0, c(start$n_sim, length(nat), length(start$prep$strategies)),
+                              dimnames = list(NULL, nat, start$prep$strategies))
+    at <- 0L
+    for (part in parts) {
+      n <- dim(part$oc_disc)[1L]
+      natural_outcomes[at + seq_len(n), , ] <- part$oc_disc
+      at <- at + n
+    }
+  }
   structure(list(model = start$model, scenario = start$scenario, checks = start$checks,
                  n_sim = start$n_sim, seed = start$seed, sampling = start$sampling,
                  strategies = start$model$strategies$name, params = start$pm,

@@ -16,13 +16,13 @@
 #' entering a state and at the start, discounted at the effects' rate when
 #' its `discount` is `TRUE`. A simulation compares its outcomes of kind
 #' `"other"` whose column `better` (of the `outcomes` section) is `"fewer"`
-#' or `"more"`, as the simulation counts them (L34). [pex_tornado()] and
-#' [pex_compare_scenarios()] give the one-way and scenario analyses of an
-#' outcome's difference and of the cost of each one avoided or gained.
+#' or `"more"`, as the simulation counts them, in its base case and in each
+#' PSA sample (L34). [pex_tornado()] and [pex_compare_scenarios()] give the
+#' one-way and scenario analyses of an outcome's difference and of the cost of
+#' each one avoided or gained, for every model type.
 #'
 #' @param x A `pex_results` object from [pex_run()] or a `pex_psa` object from
-#'   [pex_run_psa()] of a Markov model, partitioned survival model or decision
-#'   tree, or a `pex_results` object of a simulation.
+#'   [pex_run_psa()].
 #' @param comparator Name of the strategy the differences are from; by default
 #'   the model's comparator.
 #'
@@ -52,23 +52,20 @@ pex_outcomes <- function(x, comparator = NULL) {
   model <- x$model
   if (model$type == "des") {
     # A simulation compares its outcomes of kind "other" whose column
-    # `better` says fewer or more are better (L34).
-    oc <- model$outcomes
-    better <- oc$better %||% rep("", nrow(oc))
-    better[is.na(better)] <- ""
-    sel <- oc$kind == "other" & better %in% c("fewer", "more")
-    if (!any(sel)) {
+    # `better` says fewer or more are better (L34), in its base case or each
+    # PSA sample.
+    no <- .pex_natural_list(model)
+    if (nrow(no) == 0L) {
       stop(fn, "(): the simulation compares none of its outcomes in their own units: set ",
            "'better' (fewer or more) for its outcomes of kind \"other\".", call. = FALSE)
     }
-    if (inherits(x, "pex_psa")) {
-      stop(fn, "(): for a simulation, give the results of pex_run().", call. = FALSE)
+    if (!inherits(x, "pex_psa")) {
+      x$natural_outcomes <- data.frame(outcome = x$outcomes$variable,
+                                       strategy = x$outcomes$strategy,
+                                       value = x$outcomes$value,
+                                       value_undisc = x$outcomes$value_undisc,
+                                       stringsAsFactors = FALSE)
     }
-    no <- data.frame(name = oc$variable[sel], better = better[sel], stringsAsFactors = FALSE)
-    x$natural_outcomes <- data.frame(outcome = x$outcomes$variable, strategy = x$outcomes$strategy,
-                                     value = x$outcomes$value,
-                                     value_undisc = x$outcomes$value_undisc,
-                                     stringsAsFactors = FALSE)
   } else {
     no <- model$natural_outcomes
   }
@@ -116,14 +113,34 @@ pex_outcomes <- function(x, comparator = NULL) {
   out
 }
 
+# The outcomes that a model counts in their own units, with whether fewer or
+# more of each are better (D255, L34): those of a Markov or partitioned
+# survival model or a tree (`natural_outcomes`), or a simulation's outcomes of
+# kind "other" whose column `better` says fewer or more. A data frame with
+# `name` and `better`, with no rows where there are none.
+.pex_natural_list <- function(model) {
+  if (identical(model$type, "des")) {
+    oc <- model$outcomes
+    better <- oc$better %||% rep("", nrow(oc))
+    better[is.na(better)] <- ""
+    sel <- oc$kind == "other" & better %in% c("fewer", "more")
+    return(data.frame(name = oc$variable[sel], better = better[sel], stringsAsFactors = FALSE))
+  }
+  no <- model$natural_outcomes
+  if (is.null(no) || nrow(no) == 0L) {
+    return(data.frame(name = character(0), better = character(0), stringsAsFactors = FALSE))
+  }
+  data.frame(name = no$name, better = no$better, stringsAsFactors = FALSE)
+}
+
 # Each run's totals of the outcomes counted in their own units, as they are
 # counted (D255; the engine's discounted totals are undiscounted for an
 # outcome counted as it is), for the one-way and scenario analyses (L34): a
 # matrix with a row per run and strategy, the strategies fastest as in the
 # analyses' tables, and a column per outcome; NULL without such outcomes.
 .pex_counted_outcomes <- function(out, model) {
-  no <- model$natural_outcomes
-  if (is.null(no) || nrow(no) == 0L || is.null(out$oc_disc)) return(NULL)
+  no <- .pex_natural_list(model)
+  if (nrow(no) == 0L || is.null(out$oc_disc)) return(NULL)
   oc <- out$oc_disc
   d <- dim(oc)
   m <- matrix(aperm(oc, c(3L, 1L, 2L)), d[1L] * d[3L], d[2L])

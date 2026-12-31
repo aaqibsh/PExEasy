@@ -260,6 +260,9 @@
     unique_pt = item_block("patient_strategy"), arrival = arrives,
     init = init, react = react, lists = lists, outcomes = oc, patient_data = patient_data,
     cost_outcomes = oc$variable[oc$kind == "cost"],
+    # The outcomes counted in their own units (kind "other" with a direction,
+    # L34), whose totals every run keeps.
+    natural = .pex_natural_list(model)$name,
     # Each cost outcome's weight in the total cost: 0 for society's outcomes
     # under the payer's perspective (L38, D278).
     cost_weights = .pex_cat_weights(model),
@@ -786,10 +789,12 @@ hpiecewise <- function(from, to, times, rates, hr = 1) {
   strategies <- prep$strategies
   K <- length(strategies)
   n_cat <- length(prep$cost_outcomes)
+  n_nat <- length(prep$natural)
   res_mat <- function() matrix(0, R, K, dimnames = list(NULL, strategies))
   out <- list(cost = res_mat(), qaly = res_mat(), ly = res_mat(), cost_undisc = res_mat(),
               qaly_undisc = res_mat(), ly_undisc = res_mat(),
               cat_disc = array(0, c(R, n_cat, K)), cat_undisc = array(0, c(R, n_cat, K)),
+              oc_disc = array(0, c(R, n_nat, K)), oc_undisc = array(0, c(R, n_nat, K)),
               warnings = called$warnings)
   label <- .pex_label_fun(run_labels)
   fields <- c(cost = "total_costs", qaly = "total_qalys", ly = "total_lys",
@@ -808,6 +813,12 @@ hpiecewise <- function(from, to, times, rates, hr = 1) {
     for (j in seq_len(n_cat)) {
       out$cat_disc[r, j, ] <- unname(sim[[prep$cost_outcomes[j]]][strategies])
       out$cat_undisc[r, j, ] <- unname(sim[[paste0(prep$cost_outcomes[j], "_undisc")]][strategies])
+    }
+    # The outcomes counted in their own units, as the simulation counts them
+    # (discounted at the effects' rate; L34).
+    for (j in seq_len(n_nat)) {
+      out$oc_disc[r, j, ] <- unname(sim[[prep$natural[j]]][strategies])
+      out$oc_undisc[r, j, ] <- unname(sim[[paste0(prep$natural[j], "_undisc")]][strategies])
     }
     # The payer's perspective leaves out society's cost outcomes (L38); the
     # engine's totals are kept whenever every outcome counts.
@@ -891,7 +902,8 @@ hpiecewise <- function(from, to, times, rates, hr = 1) {
                   error = identity)
   if (inherits(out, "error")) return(list(rows = rows, error = conditionMessage(out)))
   c(list(rows = rows), lapply(stats::setNames(nm = .pex_psa_outcomes),
-                              \(f) out[[f]][rows, , drop = FALSE]))
+                              \(f) out[[f]][rows, , drop = FALSE]),
+    list(oc_disc = out$oc_disc[rows, , , drop = FALSE]))
 }
 .pex_psa_outcomes <- c("cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")
 
@@ -903,11 +915,16 @@ hpiecewise <- function(from, to, times, rates, hr = 1) {
   if (length(rows) != R || !setequal(rows, seq_len(R))) {
     stop("The browser's workers did not run each sample of the PSA once.", call. = FALSE)
   }
-  lapply(stats::setNames(nm = .pex_psa_outcomes), function(f) {
+  out <- lapply(stats::setNames(nm = .pex_psa_outcomes), function(f) {
     m <- matrix(0, R, length(strategies), dimnames = list(NULL, strategies))
     for (res in results) m[res$rows, ] <- res[[f]]
     m
   })
+  # The outcomes counted in their own units (L34), sample by sample.
+  n_nat <- dim(results[[1L]]$oc_disc)[2L]
+  out$oc_disc <- array(0, c(R, n_nat, length(strategies)))
+  for (res in results) out$oc_disc[res$rows, , ] <- res$oc_disc
+  out
 }
 
 # The patients' totals, the events per patient and the outcomes of a run
