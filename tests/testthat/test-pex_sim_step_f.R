@@ -20,6 +20,30 @@ test_that("a run in steps gives the results of pex_run() (items 254, 260)", {
   }
 })
 
+test_that("breakpoints stop at an event, a formula or both, and leave the results (M14)", {
+  m <- small_sim("ssd_sim")
+  r0 <- pex_run(m)
+  run <- pex_simulation_start(m)
+  pex_simulation_step(run, at = "death", when = "time < 5")
+  expect_true(run$breakpoint)
+  expect_identical(run$state$last$event, "death")
+  expect_lt(run$state$last$time, 5)
+  pex_simulation_step(run, when = "patient >= 7")
+  expect_identical(run$state$last$patient, 7L)
+  pex_simulation_step(run, at = c("sicker", "death"))
+  expect_true(run$state$last$event %in% c("sicker", "death"))
+  same_results(r0, pex_simulation_finish(run))
+  never <- pex_simulation_start(m)
+  pex_simulation_step(never, when = "time > 1e9")
+  expect_false(never$breakpoint)
+  expect_true(never$state$finished)
+  run <- pex_simulation_start(m)
+  expect_error(pex_simulation_step(run, at = "nope"), "has no event 'nope'")
+  expect_error(pex_simulation_step(run, when = "system('ls')"), "'system' is not allowed")
+  expect_error(pex_simulation_step(run, when = "nothing > 1"), "unknown name 'nothing'")
+  expect_error(pex_simulation_step(run, when = c("time > 1", "time > 2")), "one formula")
+})
+
 test_that("a run saved part way and loaded goes on as it would have", {
   f <- tempfile(fileext = ".json")
   for (id in c("ssd_streams_sim", "beds_sim")) {

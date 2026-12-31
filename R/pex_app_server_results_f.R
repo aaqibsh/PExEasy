@@ -771,6 +771,26 @@
       if (r$shared) pex_simulation_step(r, until = to) else pex_simulation_step(r, patient = to)
     }))
     shiny::observeEvent(input$step_end, step_do(pex_simulation_finish))
+    # Breakpoints (survey M14, D404): an event, a formula or both.
+    shiny::observe({
+      m <- model()
+      if (!identical(m$type, "des")) return()
+      shiny::updateSelectizeInput(session, "step_at", choices = m$events$name,
+                                  selected = shiny::isolate(input$step_at))
+    })
+    shiny::observeEvent(input$step_break, step_do(function(r) {
+      at <- input$step_at
+      when <- trimws(input$step_when %||% "")
+      if (length(at) == 0L && !nzchar(when)) {
+        stop("Choose an event or write a formula to stop at.", call. = FALSE)
+      }
+      pex_simulation_step(r, at = if (length(at) > 0L) at, when = if (nzchar(when)) when)
+      if (!isTRUE(r$breakpoint)) {
+        shiny::showNotification("The run reached its end before the breakpoint.",
+                                type = "message")
+      }
+      r
+    }))
     shiny::observeEvent(input$step_change, step_do(function(r) {
       pex_simulation_change(r, input$step_input %||% "", input$step_value %||% "")
     }))

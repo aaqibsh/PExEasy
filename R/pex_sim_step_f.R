@@ -33,6 +33,16 @@
 #' change is kept in the run (the `changes` of `pex_simulation_state()`), to
 #' put in the model's `timed_changes` and run the model again.
 #'
+#' Breakpoints (survey M14): `at` stops the run after the next event of the
+#' names it gives, and `when` after the next event at which its formula, of
+#' the values of the patient whose event it was, is true, such as
+#' `"cost > 5000 & time < 2"`. The formula is a model formula (the
+#' simulation's items, outcomes, parameters and calculations, `time` and
+#' `patient`, and the functions of the formula reference), checked as one;
+#' a name the patient has no value for yet makes it false. Given together, the
+#' run stops at the first event of `at` at which `when` is true. With
+#' [pex_formula_parts()], a formula's parts can then be looked at.
+#'
 #' A saved run is a JSON file of plain values: the model, the changes made,
 #' the random numbers, each patient's values, the events waiting and the
 #' resources. Loading it translates the model again, as running it does, and
@@ -53,6 +63,9 @@
 #' @param patient In `pex_simulation_step()`, with one patient at a time: stop
 #'   before this patient starts. In `pex_simulation_state()`: the patient
 #'   whose values to show (by default the patient of the last event).
+#' @param at Event names: stop after the next event of one of them.
+#' @param when A formula, as text: stop after the next event at which it is
+#'   true for the patient whose event it was (see Details).
 #' @param n The number of next events to show.
 #' @param input The name of a parameter or an item of the model.
 #' @param value Its new value: a formula, as text, or a number.
@@ -75,6 +88,7 @@
 #' run <- pex_simulation_start(pex_example("ssd_sim"), patients = 50)
 #' pex_simulation_step(run, events = 20)
 #' pex_simulation_state(run)
+#' pex_simulation_step(run, at = "death", when = "time < 5")
 #' pex_simulation_change(run, "cost.sicker", "cost.sicker * 0.5")
 #' path <- tempfile(fileext = ".json")
 #' pex_simulation_save(run, path)
@@ -176,10 +190,12 @@ pex_simulation_start <- function(model, clock = c("model", "shared"), patients =
 
 #' @rdname pex_simulation_start
 #' @export
-pex_simulation_step <- function(run, events = NULL, until = NULL, patient = NULL) {
+pex_simulation_step <- function(run, events = NULL, until = NULL, patient = NULL, at = NULL,
+                                when = NULL) {
   fn <- "pex_simulation_step"
   .pex_step_check(run, fn)
-  events <- events %||% if (is.null(until) && is.null(patient)) 1 else Inf
+  breakpoint <- !is.null(at) || !is.null(when)
+  events <- events %||% if (is.null(until) && is.null(patient) && !breakpoint) 1 else Inf
   if (!(is.numeric(events) && length(events) == 1L && !is.na(events) && events >= 1 &&
         (is.infinite(events) || events == round(events)))) {
     stop(fn, "(): 'events' must be a whole number of at least 1, or Inf.", call. = FALSE)
@@ -202,17 +218,87 @@ pex_simulation_step <- function(run, events = NULL, until = NULL, patient = NULL
       stop(fn, "(): 'patient' must be a whole number of at least 1.", call. = FALSE)
     }
   }
+  stop_at <- if (breakpoint) .pex_step_breakpoint(run, at, when, fn)
+  run$breakpoint <- FALSE
   if (isTRUE(run$state$finished)) return(invisible(run))
-  n <- .pex_step_engine(run, function(w, state) {
-    if (run$shared) {
-      w$engine_run_step(state, max_events = events, until = until %||% Inf,
-                        cross_arms = is.null(until))
-    } else {
-      w$engine_pt_step(state, max_events = events, patient = patient %||% Inf)
+  step <- function(k) {
+    n <- .pex_step_engine(run, function(w, state) {
+      if (run$shared) {
+        w$engine_run_step(state, max_events = k, until = until %||% Inf,
+                          cross_arms = is.null(until))
+      } else {
+        w$engine_pt_step(state, max_events = k, patient = patient %||% Inf)
+      }
+    }, fn)
+    run$events <- run$events + n
+    n
+  }
+  if (!breakpoint) {
+    step(events)
+    return(invisible(run))
+  }
+  done <- 0
+  while (done < events && !isTRUE(run$state$finished)) {
+    if (step(1) == 0L) break
+    done <- done + 1
+    if (stop_at()) {
+      run$breakpoint <- TRUE
+      break
     }
-  }, fn)
-  run$events <- run$events + n
+  }
   invisible(run)
+}
+
+# The test of a breakpoint (survey M14), after each event: the event is one
+# of `at` (if given) and `when`, a model formula of the values of the patient
+# whose event it was, is true (if given). `when` is read and checked once.
+.pex_step_breakpoint <- function(run, at, when, fn) {
+  if (!is.null(at) && !(is.character(at) && length(at) >= 1L && !anyNA(at))) {
+    stop(fn, "(): 'at' must be event names.", call. = FALSE)
+  }
+  known <- c(run$model$events$name, ".pex_change")
+  if (!is.null(at) && !all(at %in% known)) {
+    stop(fn, "(): the model has no event ", .pex_q(setdiff(at, known)[1L]), ".", call. = FALSE)
+  }
+  test <- NULL
+  if (!is.null(when)) {
+    if (!(is.character(when) && length(when) == 1L && !is.na(when) && nzchar(trimws(when)))) {
+      stop(fn, "(): 'when' must be one formula, as text.", call. = FALSE)
+    }
+    m <- run$model
+    symbols <- unique(c(m$items$name, run$prep$outcomes$variable, m$parameters$name,
+                        m$calculations$name, "time", "patient"))
+    expr <- .pex_parse(when, "the breakpoint's formula")
+    .pex_check_ast(expr, symbols, character(0), "the breakpoint's formula")
+    names_used <- setdiff(all.vars(expr), c("time", "patient"))
+    sandbox <- .pex_sandbox()
+    test <- function() {
+      s <- run$state
+      p <- s$last$patient
+      env <- if (run$shared) s$patient_arm_environments[[p]] else s$input_list_arm
+      vals <- list(time = s$last$time, patient = p)
+      for (nm in names_used) {
+        if (is.null(env) || !exists(nm, envir = as.environment(env), inherits = FALSE)) {
+          return(FALSE)
+        }
+        vals[[nm]] <- get(nm, envir = as.environment(env), inherits = FALSE)
+      }
+      out <- tryCatch(eval(expr, list2env(vals, parent = sandbox)), error = function(e) {
+        stop(fn, "(): the breakpoint's formula cannot be computed for patient ", p, ": ",
+             conditionMessage(e), call. = FALSE)
+      })
+      if (!(length(out) == 1L && (is.logical(out) || is.numeric(out)))) {
+        stop(fn, "(): the breakpoint's formula must give one TRUE or FALSE for a patient.",
+             call. = FALSE)
+      }
+      isTRUE(as.logical(out))
+    }
+  }
+  function() {
+    last <- run$state$last
+    if (is.null(last)) return(FALSE)
+    (is.null(at) || last$event %in% at) && (is.null(test) || test())
+  }
 }
 
 # Calls `f(engine, state)` with the run's random numbers, as run_sim() would

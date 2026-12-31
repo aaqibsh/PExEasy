@@ -59,8 +59,8 @@ features (T30), the most valuable first. The testing pass waits on your call.
 | # | Feature | Your choice | Size | Status |
 |---|---|---|---|---|
 | D19 | Parameters linked to cells of a workbook | The user's own workbook's cells (or names) give parameters their values, standard errors and DSA ranges, read again on demand, the values its formulas last computed included; in R and the app. | M | Done (round 11, D403): `pex_update_from_xlsx()` and the model's `cell_links` rows; the app's panel Cells of a workbook |
-| M14 | Breakpoints | A step-by-step simulation stops when a formula becomes true; with the formula debugger, pause, step and inspect. | S-M | Round 12, next |
-| M29 | Two edited copies of a model merged | Against their common original, row by row, conflicts listed; files only, no server. | M | Round 13 |
+| M14 | Breakpoints | A step-by-step simulation stops when a formula becomes true; with the formula debugger, pause, step and inspect. | S-M | Done (round 12, D404): `pex_simulation_step(at =, when =)` and the card Run step by step |
+| M29 | Two edited copies of a model merged | Against their common original, row by row, conflicts listed; files only, no server. | M | Round 13, next |
 | K14, L52, H37 | Three small ones | The live workbook's PSA with 95% intervals and the probability of a positive net benefit; memory in pex_profile(); R functions run before or after each PSA sample or simulation run. | S each | Round 14 |
 | C31 | Batches that start when full, and splitting | Patients gathered until a batch is full, served together and separated again; in the live workbook's macro where feasible. | M | Round 15 |
 | C41 | Continuous flows inside a simulation | Values that change by formulas of their rate between events, with events when they cross a level. | M-L | Round 16 |
