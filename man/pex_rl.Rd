@@ -13,7 +13,8 @@ pex_rl(
   strategies = NULL,
   default = NULL,
   start = NULL,
-  seed = 1
+  seed = 1,
+  check = NULL
 )
 }
 \arguments{
@@ -41,6 +42,9 @@ from; the first of \code{strategies} by default.}
 
 \item{seed}{The seed of the random numbers that choose the beliefs and the
 people, or \code{NULL}.}
+
+\item{check}{For a simulation, the patients of the check of the learned
+policy (by default \code{batch}).}
 }
 \value{
 A \code{pex_rl}: \code{policy}, a row per state and cycle with the learned
@@ -54,7 +58,14 @@ decisions people meet under the best policy at which the learned strategy
 is as good as the best one; \code{check}, as in \code{\link[=pex_mdp]{pex_mdp()}}; \code{choice}, the
 learned strategy's number in every state (dead ones too) and cycle; and
 \code{seed}. \code{plot()} draws the learning curve, or with \code{what = "policy"} the
-policy as a map.
+policy as a map. For a simulation, a \code{pex_rl_sim}: \code{policy}, a row per
+strategy and state with the option checked, the option learned, the
+decisions met and each option's mean net benefit; \code{check}, the cost,
+QALYs and net benefit per patient of the policy and of each option taken
+always, by strategy; \code{gain}, the policy's net benefit per patient over
+the best option taken always; \code{curve}, each batch's net benefit per
+patient; and \code{table}, the policy as rows of a model's tables, for
+\verb{lookup(policy_<strategy>, state)} in place of \code{decide()}.
 }
 \description{
 Learns which strategy to choose in each state and cycle of a Markov cohort
@@ -73,6 +84,25 @@ directly; the comparison shows how close, and the learning curve how fast.
 The learned policy's value is exact: its cohort is followed over the
 cycles. When the state is hidden, \code{\link[=pex_pomdp]{pex_pomdp()}} gives the best policy by
 what is seen.
+}
+\details{
+On a patient-level simulation (survey F08), \code{pex_rl()} learns the choices
+that its formulas leave to \code{decide(state, options, default = 1)}: one of
+\code{options} choices, numbered from 1, for the patient's state at a decision
+point, a whole number the formula works out, such as \code{1 + (age >= 65) + 2 * progressed}; \code{\link[=pex_run]{pex_run()}} and every analysis take \code{default}. Each strategy
+learns its own choices. Patients are simulated in batches, each batch a
+run with its own seed: a decision is taken at random with the chance
+\code{explore}, else the option with the best mean net benefit so far in its
+strategy and state, and each decision's return is its patient's net
+benefit (Monte Carlo control; the part before the decision is the same
+whichever option), exploration using random numbers of its own. Patients'
+net benefits vary widely, so the policy is then checked with \code{check} new
+patients: in each strategy and state each other option is tried with the
+same patients and random numbers, and replaces the learned one if its gain
+in net benefit per patient is more than twice its standard error; the
+policy so checked is compared with each option taken always, with the same
+random numbers again. \code{strategies}, \code{default} and \code{start} are for Markov
+models.
 }
 \examples{
 hiv <- pex_example("hiv")

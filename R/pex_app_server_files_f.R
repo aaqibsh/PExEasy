@@ -806,6 +806,32 @@
       shiny::validate(shiny::need(inherits(r, c("pex_mdp", "pex_pomdp", "pex_rl")), ""))
       plot(r)
     })
+    # A simulation's decisions learned (survey F08).
+    rl_res <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$rl_run, {
+      out <- tryCatch(shiny::withProgress(pex_rl(
+        model(), wtp = model()$settings$wtp, episodes = input$rl_episodes %||% 5000,
+        batch = min(input$rl_batch %||% 1000, input$rl_episodes %||% 5000),
+        check = input$rl_check %||% 1000),
+        message = "Learning the decisions by simulation"),
+        error = function(e) conditionMessage(e))
+      rl_res(list(res = out, version = results_version()))
+    })
+    output$rl_text <- shiny::renderPrint({
+      r <- fresh(rl_res())
+      shiny::validate(shiny::need(!is.null(r), "Write decide() in a reaction, then learn."))
+      if (is.character(r)) cat(sub("^pex_rl\\(\\): ", "", r)) else print(r)
+    })
+    .pex_readout_plot(input, output, "rl_plot", function() {
+      r <- fresh(rl_res())
+      shiny::validate(shiny::need(inherits(r, "pex_rl_sim"), ""))
+      plot(r)
+    })
+    output$dl_rl <- shiny::downloadHandler("learned_policy.csv", function(file) {
+      r <- fresh(rl_res())
+      shiny::req(inherits(r, "pex_rl_sim"))
+      utils::write.csv(r$table, file, row.names = FALSE)
+    })
     output$dl_mdp <- shiny::downloadHandler("best_policy.csv", function(file) {
       r <- fresh(mdp_res())
       shiny::req(inherits(r, c("pex_mdp", "pex_pomdp", "pex_rl")))

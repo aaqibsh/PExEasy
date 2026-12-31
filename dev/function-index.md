@@ -263,47 +263,47 @@
 **`R/pex_expr_f.R`** — Formula sandbox and conversion helpers
 - `.pex_des_group_funs` [L181–181]: the functions of the other patients of a group (item 252), allowed in reactions to events; `level_at`, `time_to_level` and `mean_level` are in `.pex_des_sim_funs` (item 145)
 - Constants [L9–177]: allowed operators, math (`.pex_special_funs`: gamma, beta and trigonometric functions, names not reserved, D340), HE and survival functions (`.pex_survival_funs`: the `tp_` functions; `.pex_curve_funs`: the `surv_` functions; `.pex_spline_funs`: the six spline curves, the only calls where `c()` is allowed; `.pex_signed_args`: arguments that can be negative, of the survival helpers, `waning_hr()`'s `time_on_tx` and `start`, and `q` and the mean or location of `pnorm()` and `plogis()`; `.pex_des_signed_args`: the same for simulation-only functions (normal, lognormal and logistic means and locations, flexsurv's Gompertz shape and gengamma `mu` and `Q`, `mvrnorm()`'s `mu`; not WARDEN's conditional Gompertz helpers, D114); `.pex_draw_tte_dists`: for each of `draw_tte()`'s twelve distributions, what each coefficient is and the numbers it takes ("any", "positive", "nonnegative"), those it can do without ("poisgamma"'s `coef2`), the numbers `beta_tx` takes (NA where it is not used) and the other arguments its draw takes, with theirs ("flag", "whole"), 10.47; `.pex_draw_tte_signed`: `draw_tte()`'s by distribution, from that table; `.pex_stats_funs`: `plogis`, `pnorm` of one value, D110; `.pex_he_funs` with `waning_hr` and `surv_from_tp`, `.pex_waning_types`, `.pex_surv_from_tp_only`: the refusal of `surv_from_tp()` outside curves, D129), time variables (`cycle`, `time`, `cycle_length`, and the time in the current state `cycle_in_state`, `time_in_state` in `.pex_state_vars`), 5,000-character formula limit; simulation formulas (D86): `.pex_des_stats_funs` (r/q/p of eleven stats distributions, translated as `stats::f`), `.pex_des_flexsurv_funs` (flexsurv's quantiles and `pgengamma`, which WARDEN does not import: translated as `flexsurv::f`), `.pex_des_sim_funs` (those, WARDEN's flexsurv imports, WARDEN's simulation helpers and MASS's `mvrnorm`; reserved names in simulations), `.pex_des_funs` (the whitelist of simulation formulas, with `unlist()` and `[[` for lists such as the times "poisgamma" draws, D130; base functions such as `c` stay usable as item names)
-- `.pex_base_env()` [L2051–2107]: the values a base case's formulas see in given cycles (parameters, tables, time per cycle, calculations); the probe and pex_formula_over_time() use it; `values` gives parameters vectors of values (item 173)
-- `.pex_check_num()` [L232–253]: Shared argument checks of the helpers formulas use; returns the values, those within 1e-9 of a closed limit as the limit; others outside refused, shown with 15 digits (D148)
-- `test_positive()` [L379–382] / `ppv()` [L386–391] / `npv()` [L395–400] *(exported)*: Bayes' revision by a test (item 106), in every formula; `.pex_bayes_args()` [L404–408] checks their probabilities
-- `rate_to_prob()` [L412–416] / `prob_to_rate()` [L420–424] / `rescale_prob()` [L428–433] *(exported, `?pex_conversions`)*: Rate/probability conversion and rescaling to another time span
-- `median_to_rate()` [L439–442] *(exported)*: The yearly rate of an exponential curve with this median (D258)
-- `prob_to_odds()` [L446–450] / `odds_to_prob()` [L454–459] / `apply_hr()` [L463–467] / `apply_rr()` [L471–475] / `apply_or()` [L479–486] *(exported)*: Apply relative effects to probabilities
-- `.pex_check_ways()` [L502–507] / `.pex_recycle()` [L513–519]: Check each way's probability in [0, 1], named by its place, and return the ways; recycle values to the longest, those of full length kept with their names and dims (NULL for a length 0, incompatible lengths refused)
-- `competing_prob()` [L523–543] / `rescale_competing()` [L658–692] *(exported, `?pex_conversions`)*: A way's probability in a cycle when two or more ways out compete: from each way's probability alone, by the shares of the cumulative hazards; or from the shares that left by each way over a period (`alone = TRUE`: the way's probability alone)
-- `combine_prob()` [L587–600] *(exported, `?pex_conversions`)*: an event's probability from independent probabilities, 1 - prod(1 - p) (item 131)
-- `pick_value()` [L547–567] *(exported, `?pex_conversions`)*: the value at a position among values given in order, the last past the end (item 224)
-- `.pex_mat_pow()` [L571–583]: a square matrix to a whole power by repeated squaring, injected into simulations as `mat_pow()` (item 208)
-- `surv_blend()` [L632–640] / `blend_weight()` [L644–654] *(exported)*: A trial's curve blended into long-term data, S1^(1 - w) S2^w, w a beta distribution function over a window (Che, Green and Baio 2023, eq. 1; D301)
-- `.pex_waning_hr()` [L699–723]: WARDEN's `waning_hr()` for formulas, vectorised over runs and cycles with WARDEN's arithmetic (type, `base_hr` at least 0, above 0 for "exponential", `duration` at least 0, numbers checked; D129); `.pex_surv_from_tp()` [L727]: stops, since the engine replaces `surv_from_tp()` in curves
-- `.pex_check_tp()` [L947–952] / `.pex_check_positive()` [L954–956] / `.pex_check_finite()` [L958–960]: Argument checks shared by the survival helpers (`.pex_check_tp()` returns the time, D148)
-- `.pex_genf_shapes()` [L1073–1080] / `.pex_genf_logS()` [L1087–1097] / `.pex_genf_logf()` [L1099–1107]: the generalised F's delta, s1 and s2 (digits kept for small P), log survival (beta tail) and log density (item 141)
-- `tp_exponential()` [L964–969] / `tp_weibull()` [L973–979] / `tp_weibull_ph()` [L983–989] / `tp_gompertz()` [L993–1004] / `tp_loglogistic()` [L1008–1014] / `tp_lognormal()` [L1018–1026] / `tp_gamma()` [L1030–1039] / `tp_genf()` [L1111–1119] / `tp_gengamma()` [L1043–1065] / `tp_polyweibull()` [L1192–1200] *(exported, `?pex_survival`)*: Per-cycle probability 1 - S(t + h) / S(t) from a flexsurv-parametrised survival curve
-- `.pex_weibull_prob_scale()` [L1183–1188]: the scale of the Weibull of a shape whose probability over a period is p (item 212)
-- `.pex_spline()` [L1128–1171]: Royston-Parmar spline of log time as flexsurv builds it (checks, matrices with one row per value recycled with `time`); `tp_spline()` [L1204–1208] / `tp_spline_odds()` [L1212–1220] / `tp_spline_normal()` [L1224–1231] *(exported, `?pex_survival`)*: probability from the difference of log S on the hazard, odds and normal scales (D70)
-- `.pex_pwexp_cumhaz()` [L1341–1370]: Cumulative hazard of a piecewise exponential curve (D269)
-- `tp_pwexp()` / `surv_pwexp()` [L1377–1388] *(exported)*: Piecewise exponential transition probability and survival (D269)
-- `tp_fp()` [L1435–1438] / `surv_fp()` [L1442–1445] *(exported)*: fractional polynomial curves, the hazard summed by steps (item 159); `.pex_fp_cumhaz()` [L1396–1425]
-- `apply_or_surv()` [L492–498] *(exported)*: an odds ratio on the odds of the event of a reference curve (item 165)
-- `.pex_check_time()` [L1233–1235]: Time argument of the `surv_` functions, returned (D148); `surv_exponential()` [L1239–1243] / `surv_weibull()` [L1247–1252] / `surv_weibull_ph()` [L1256–1261] / `surv_gompertz()` [L1265–1275] / `surv_loglogistic()` [L1279–1284] / `surv_lognormal()` [L1288–1293] / `surv_gamma()` [L1297–1302] / `surv_genf()` [L1328–1335] / `surv_gengamma()` [L1306–1324] / `surv_spline()` [L1467–1470] / `surv_spline_odds()` [L1474–1477] / `surv_spline_normal()` [L1481–1484] / `surv_weibull_prob()` [L1449–1452] / `surv_polyweibull()` [L1456–1463] *(exported, `?pex_survival`)*: S(t) of the same curves, for the curves of partitioned survival models (D62, D70)
-- `.pex_ifelse()` [L1492–1504]: Recycling `ifelse` used inside formulas
-- `.pex_formula_c()` [L1510–1518]: `c()` in formulas, a matrix with one row per run (only for the coefficients and knots of a spline curve)
-- `.pex_table()` [L1520–1546] / `.pex_lookup()` [L1548–1565]: Lookup tables in formulas (the largest key at or below the value)
-- `.pex_lookup_linear()` [L1569–1586]: `lookup_linear()`, a table read between its keys by straight lines (item 94)
-- `.pex_lookup_by()` [L1590–1616]: a table with a second key read at each value of `by` (item 195)
-- `.pex_sandbox()` [L1618–1685]: Evaluation environment (parent `emptyenv()`), min/max mapped to pmin/pmax
-- `.pex_formula_probe()` [L2114–2154]: A formula's mistake or its first-cycle value at the base values, for the grid's box (D308); `.pex_formula_functions()` [L2158–2161]: names suggested after the model's
-- `.pex_parse()` [L1687–1710] / `.pex_check_ast()` [L1850–1997]: Parse a formula and reject anything outside the AST whitelist (spline curves: `gamma` and `knots` as `c()` of the same number of values, matched with `match.call()`; `waning_hr()`'s four values needed and its type one of three in quotes; `surv_from_tp()` only with `curve = TRUE`, one value, not nested; D129; `competing_prob()` and `rescale_competing()` with two or more ways, `from` and `to` by name, `alone` written as TRUE or FALSE; D142)
-- `.pex_rename_symbols()` [L1720–1727]: Rename whole names in formulas via parse data (argument names, quoted text, longer names and layout untouched; swaps work; `event_calls = TRUE` also renames the event named in `get_event()`/`has_event()`); `.pex_rename_strategy_strings()` [L1732–1737]: strategy names compared with `strategy` (`==`, `!=`, `%in%`); `.pex_rename_tokens()` [L1742–1766]: the shared token replacement; `.pex_rename_texts()` [L1770–1781]: renamed text constants, with their quote kept and escaped; `.pex_pd_children()` ... `.pex_pd_strategy_texts()` [L1827–1846]: parse-data helpers (children, symbol, call name, parent; the texts named in `get_event()`/`has_event()` and those compared with `strategy`)
-- `.pex_eval()` [L2008–2043]: Evaluate a compiled formula vectorised over runs
-- `.pex_timer` [L2000–2000]: the times of the formulas while pex_profile() runs (item 242)
-- `.pex_muffle_warning()` [L223–223]: A calling handler that silences a warning (with `withCallingHandlers()`)
-- `tp_weibull_prob()` [L1175–1179]: Weibull transition probability whose scale makes the probability over `period` equal `p`, for a given shape
-- `.pex_pd_children()` [L1785–1788]: The rows of parse data `pd` directly under the expression `id`, in the order they are written
-- `.pex_pd_is_symbol()` [L1791–1794]: Whether the expression `id` is the symbol `name` and nothing else
-- `.pex_pd_call_name()` [L1798–1803]: The function the expression `id` calls by name ("" if it is not such a call)
-- `.pex_pd_parent()` [L1806–1806]: The expression that holds the expression `id` (0 at the top)
-- `.pex_pd_event_texts()` [L1810–1823]: The text tokens that name an event: the first argument of get_event() and has_event()
+- `.pex_base_env()` [L2053–2109]: the values a base case's formulas see in given cycles (parameters, tables, time per cycle, calculations); the probe and pex_formula_over_time() use it; `values` gives parameters vectors of values (item 173)
+- `.pex_check_num()` [L234–255]: Shared argument checks of the helpers formulas use; returns the values, those within 1e-9 of a closed limit as the limit; others outside refused, shown with 15 digits (D148)
+- `test_positive()` [L381–384] / `ppv()` [L388–393] / `npv()` [L397–402] *(exported)*: Bayes' revision by a test (item 106), in every formula; `.pex_bayes_args()` [L406–410] checks their probabilities
+- `rate_to_prob()` [L414–418] / `prob_to_rate()` [L422–426] / `rescale_prob()` [L430–435] *(exported, `?pex_conversions`)*: Rate/probability conversion and rescaling to another time span
+- `median_to_rate()` [L441–444] *(exported)*: The yearly rate of an exponential curve with this median (D258)
+- `prob_to_odds()` [L448–452] / `odds_to_prob()` [L456–461] / `apply_hr()` [L465–469] / `apply_rr()` [L473–477] / `apply_or()` [L481–488] *(exported)*: Apply relative effects to probabilities
+- `.pex_check_ways()` [L504–509] / `.pex_recycle()` [L515–521]: Check each way's probability in [0, 1], named by its place, and return the ways; recycle values to the longest, those of full length kept with their names and dims (NULL for a length 0, incompatible lengths refused)
+- `competing_prob()` [L525–545] / `rescale_competing()` [L660–694] *(exported, `?pex_conversions`)*: A way's probability in a cycle when two or more ways out compete: from each way's probability alone, by the shares of the cumulative hazards; or from the shares that left by each way over a period (`alone = TRUE`: the way's probability alone)
+- `combine_prob()` [L589–602] *(exported, `?pex_conversions`)*: an event's probability from independent probabilities, 1 - prod(1 - p) (item 131)
+- `pick_value()` [L549–569] *(exported, `?pex_conversions`)*: the value at a position among values given in order, the last past the end (item 224)
+- `.pex_mat_pow()` [L573–585]: a square matrix to a whole power by repeated squaring, injected into simulations as `mat_pow()` (item 208)
+- `surv_blend()` [L634–642] / `blend_weight()` [L646–656] *(exported)*: A trial's curve blended into long-term data, S1^(1 - w) S2^w, w a beta distribution function over a window (Che, Green and Baio 2023, eq. 1; D301)
+- `.pex_waning_hr()` [L701–725]: WARDEN's `waning_hr()` for formulas, vectorised over runs and cycles with WARDEN's arithmetic (type, `base_hr` at least 0, above 0 for "exponential", `duration` at least 0, numbers checked; D129); `.pex_surv_from_tp()` [L729]: stops, since the engine replaces `surv_from_tp()` in curves
+- `.pex_check_tp()` [L949–954] / `.pex_check_positive()` [L956–958] / `.pex_check_finite()` [L960–962]: Argument checks shared by the survival helpers (`.pex_check_tp()` returns the time, D148)
+- `.pex_genf_shapes()` [L1075–1082] / `.pex_genf_logS()` [L1089–1099] / `.pex_genf_logf()` [L1101–1109]: the generalised F's delta, s1 and s2 (digits kept for small P), log survival (beta tail) and log density (item 141)
+- `tp_exponential()` [L966–971] / `tp_weibull()` [L975–981] / `tp_weibull_ph()` [L985–991] / `tp_gompertz()` [L995–1006] / `tp_loglogistic()` [L1010–1016] / `tp_lognormal()` [L1020–1028] / `tp_gamma()` [L1032–1041] / `tp_genf()` [L1113–1121] / `tp_gengamma()` [L1045–1067] / `tp_polyweibull()` [L1194–1202] *(exported, `?pex_survival`)*: Per-cycle probability 1 - S(t + h) / S(t) from a flexsurv-parametrised survival curve
+- `.pex_weibull_prob_scale()` [L1185–1190]: the scale of the Weibull of a shape whose probability over a period is p (item 212)
+- `.pex_spline()` [L1130–1173]: Royston-Parmar spline of log time as flexsurv builds it (checks, matrices with one row per value recycled with `time`); `tp_spline()` [L1206–1210] / `tp_spline_odds()` [L1214–1222] / `tp_spline_normal()` [L1226–1233] *(exported, `?pex_survival`)*: probability from the difference of log S on the hazard, odds and normal scales (D70)
+- `.pex_pwexp_cumhaz()` [L1343–1372]: Cumulative hazard of a piecewise exponential curve (D269)
+- `tp_pwexp()` / `surv_pwexp()` [L1379–1390] *(exported)*: Piecewise exponential transition probability and survival (D269)
+- `tp_fp()` [L1437–1440] / `surv_fp()` [L1444–1447] *(exported)*: fractional polynomial curves, the hazard summed by steps (item 159); `.pex_fp_cumhaz()` [L1398–1427]
+- `apply_or_surv()` [L494–500] *(exported)*: an odds ratio on the odds of the event of a reference curve (item 165)
+- `.pex_check_time()` [L1235–1237]: Time argument of the `surv_` functions, returned (D148); `surv_exponential()` [L1241–1245] / `surv_weibull()` [L1249–1254] / `surv_weibull_ph()` [L1258–1263] / `surv_gompertz()` [L1267–1277] / `surv_loglogistic()` [L1281–1286] / `surv_lognormal()` [L1290–1295] / `surv_gamma()` [L1299–1304] / `surv_genf()` [L1330–1337] / `surv_gengamma()` [L1308–1326] / `surv_spline()` [L1469–1472] / `surv_spline_odds()` [L1476–1479] / `surv_spline_normal()` [L1483–1486] / `surv_weibull_prob()` [L1451–1454] / `surv_polyweibull()` [L1458–1465] *(exported, `?pex_survival`)*: S(t) of the same curves, for the curves of partitioned survival models (D62, D70)
+- `.pex_ifelse()` [L1494–1506]: Recycling `ifelse` used inside formulas
+- `.pex_formula_c()` [L1512–1520]: `c()` in formulas, a matrix with one row per run (only for the coefficients and knots of a spline curve)
+- `.pex_table()` [L1522–1548] / `.pex_lookup()` [L1550–1567]: Lookup tables in formulas (the largest key at or below the value)
+- `.pex_lookup_linear()` [L1571–1588]: `lookup_linear()`, a table read between its keys by straight lines (item 94)
+- `.pex_lookup_by()` [L1592–1618]: a table with a second key read at each value of `by` (item 195)
+- `.pex_sandbox()` [L1620–1687]: Evaluation environment (parent `emptyenv()`), min/max mapped to pmin/pmax
+- `.pex_formula_probe()` [L2116–2156]: A formula's mistake or its first-cycle value at the base values, for the grid's box (D308); `.pex_formula_functions()` [L2160–2163]: names suggested after the model's
+- `.pex_parse()` [L1689–1712] / `.pex_check_ast()` [L1852–1999]: Parse a formula and reject anything outside the AST whitelist (spline curves: `gamma` and `knots` as `c()` of the same number of values, matched with `match.call()`; `waning_hr()`'s four values needed and its type one of three in quotes; `surv_from_tp()` only with `curve = TRUE`, one value, not nested; D129; `competing_prob()` and `rescale_competing()` with two or more ways, `from` and `to` by name, `alone` written as TRUE or FALSE; D142)
+- `.pex_rename_symbols()` [L1722–1729]: Rename whole names in formulas via parse data (argument names, quoted text, longer names and layout untouched; swaps work; `event_calls = TRUE` also renames the event named in `get_event()`/`has_event()`); `.pex_rename_strategy_strings()` [L1734–1739]: strategy names compared with `strategy` (`==`, `!=`, `%in%`); `.pex_rename_tokens()` [L1744–1768]: the shared token replacement; `.pex_rename_texts()` [L1772–1783]: renamed text constants, with their quote kept and escaped; `.pex_pd_children()` ... `.pex_pd_strategy_texts()` [L1829–1848]: parse-data helpers (children, symbol, call name, parent; the texts named in `get_event()`/`has_event()` and those compared with `strategy`)
+- `.pex_eval()` [L2010–2045]: Evaluate a compiled formula vectorised over runs
+- `.pex_timer` [L2002–2002]: the times of the formulas while pex_profile() runs (item 242)
+- `.pex_muffle_warning()` [L225–225]: A calling handler that silences a warning (with `withCallingHandlers()`)
+- `tp_weibull_prob()` [L1177–1181]: Weibull transition probability whose scale makes the probability over `period` equal `p`, for a given shape
+- `.pex_pd_children()` [L1787–1790]: The rows of parse data `pd` directly under the expression `id`, in the order they are written
+- `.pex_pd_is_symbol()` [L1793–1796]: Whether the expression `id` is the symbol `name` and nothing else
+- `.pex_pd_call_name()` [L1800–1805]: The function the expression `id` calls by name ("" if it is not such a call)
+- `.pex_pd_parent()` [L1808–1808]: The expression that holds the expression `id` (0 at the top)
+- `.pex_pd_event_texts()` [L1812–1825]: The text tokens that name an event: the first argument of get_event() and has_event()
 
 **`R/pex_model_f.R`** — Settings, HTA presets, the columns of each section, and `pex_model()` with its covariance and sample sets
 - Constants [L3–64]: spec version, choices, cycle units per year, limits, reserved names, column specs (`.pex_cols`, incl. `observed`, `subgroups`, `subgroup_values` and the simulation sections `items`, `events`, `reactions`, `outcomes`), settings a scenario can change (`.pex_scenario_settings`; those whose values are words, `.pex_scenario_words`), `.pex_base_label` ("Base case"), `.pex_population_label` ("Population"), `.pex_os_curve` ("Overall survival", the observed curve that is overall survival in every model)
@@ -617,14 +617,14 @@
 
 **`R/pex_pomdp_f.R`** — Policies when the state is hidden and policies learned by simulation (item 262; D373)
 - `pex_pomdp()` [L114–173] *(exported)*: point-based value iteration over beliefs (states, grid, reached beliefs in two rounds), valued as plan plus gains, against the best policy if seen and each strategy
-- `pex_rl()` [L227–311] *(exported)*: epsilon-greedy simulation in batches, backward induction over the counts (batch Q-learning), same-choice rule, learning curve, regret and agreement against `pex_mdp()`
-- `.pex_policy_whole()` [L314–321] / `.pex_policy_observe()` [L326–391] / `.pex_read_observe_csv()` [L930–940]: whole-number arguments; what is seen per strategy (states x observations, dead states seen); the app's CSV of test results
-- `.pex_cum_rows()` [L394–394] / `.pex_draw_rows()` [L398–401] / `.pex_same_rows()` [L404–412]: cumulative rows; a draw per row; numbers of identical rows
-- `.pex_pomdp_hidden()` [L416–425] / `.pex_simplex_grid()` [L429–441] / `.pex_pomdp_some()` [L444–448] / `.pex_pomdp_reach()` [L453–477]: states observations confuse; a grid over them; distinct beliefs; beliefs reached by random or policy choices
-- `.pex_pomdp_backup()` [L487–548] / `.pex_pomdp_best()` [L551–556] / `.pex_pomdp_plan()` [L560–570] / `.pex_pomdp_act()` [L573–573]: plans per cycle (net benefit, cost, QALYs, next plans), the strategy-throughout plans kept; best column with default ties; best plan and its strategy at beliefs
-- `.pex_pomdp_follow()` [L585–683]: the policy's value as the plan at the start plus later gains, exact over merged beliefs then over drawn people, with a direct-sum check; shares and trace
-- `.pex_rl_simulate()` [L688–711] / `.pex_rl_solve()` [L719–752] / `.pex_same_moves()` [L756–762] / `.pex_rl_greedy()` [L767–789]: a batch's visits and moves; learned values backward and the same-choice flags; chi-squared homogeneity of next states; the learned or learning policy
-- `print.pex_pomdp()` [L792–819] / `plot.pex_pomdp()` [L822–877] / `print.pex_rl()` [L880–902] / `plot.pex_rl()` [L905–926]: values, value of seeing the state, shares by cycle; belief-cycle map or shares; learned values, regret, agreement, runs; learning curve or map
+- `pex_rl()` [L255–344] *(exported)*: epsilon-greedy simulation in batches, backward induction over the counts (batch Q-learning), same-choice rule, learning curve, regret and agreement against `pex_mdp()`
+- `.pex_policy_whole()` [L347–354] / `.pex_policy_observe()` [L359–424] / `.pex_read_observe_csv()` [L963–973]: whole-number arguments; what is seen per strategy (states x observations, dead states seen); the app's CSV of test results
+- `.pex_cum_rows()` [L427–427] / `.pex_draw_rows()` [L431–434] / `.pex_same_rows()` [L437–445]: cumulative rows; a draw per row; numbers of identical rows
+- `.pex_pomdp_hidden()` [L449–458] / `.pex_simplex_grid()` [L462–474] / `.pex_pomdp_some()` [L477–481] / `.pex_pomdp_reach()` [L486–510]: states observations confuse; a grid over them; distinct beliefs; beliefs reached by random or policy choices
+- `.pex_pomdp_backup()` [L520–581] / `.pex_pomdp_best()` [L584–589] / `.pex_pomdp_plan()` [L593–603] / `.pex_pomdp_act()` [L606–606]: plans per cycle (net benefit, cost, QALYs, next plans), the strategy-throughout plans kept; best column with default ties; best plan and its strategy at beliefs
+- `.pex_pomdp_follow()` [L618–716]: the policy's value as the plan at the start plus later gains, exact over merged beliefs then over drawn people, with a direct-sum check; shares and trace
+- `.pex_rl_simulate()` [L721–744] / `.pex_rl_solve()` [L752–785] / `.pex_same_moves()` [L789–795] / `.pex_rl_greedy()` [L800–822]: a batch's visits and moves; learned values backward and the same-choice flags; chi-squared homogeneity of next states; the learned or learning policy
+- `print.pex_pomdp()` [L825–852] / `plot.pex_pomdp()` [L855–910] / `print.pex_rl()` [L913–935] / `plot.pex_rl()` [L938–959]: values, value of seeing the state, shares by cycle; belief-cycle map or shares; learned values, regret, agreement, runs; learning curve or map
 
 **`R/pex_optimize_f.R`** — A decision variable optimised (item 139; D357)
 - `pex_optimize()` [L55–208] / `print.pex_optimum()` [L218–235] / `plot.pex_optimum()` [L243–291] *(exported)*: the best values of one to three parameters for a strategy's NMB, QALYs or cost, within bounds and a budget (grid in one engine pass, then Brent or L-BFGS-B); `.pex_optimum_label()` [L211–215]; `psa` for the mean over samples, the grid's cost-QALY `frontier`, `plot(type = "tradeoff")` (item 181)
@@ -727,61 +727,61 @@
 - `.pex_des_has_call()` [L760–767]: whether a formula has a call of a function that a test of its matched arguments picks
 - `.pex_check_des_calls()` [L777–799]: warnings about items and reactions with a normal draw of `draw_tte()` without `beta_tx` (1 lower than `coef1`, D114) or a `qtimecov()` other than "exp" with `dt` above 0.1 (D115), and a "poisgamma" draw (written in `draw_tte()`) or `rpoisgamma()` without `obs_time` (D130)
 - `.pex_des_strategy_texts()` [L347–369]: the texts a formula compares with `strategy`, which `.pex_des_compile()` checks against the strategies
-- `.pex_des_rename()` [L976–1037]: Built-in names to WARDEN's, `stats::f` and `flexsurv::f` in a checked formula, resource functions to `r$method()` and `shared_add()` to `shared_incr()`
-- `.pex_des_own_queue()` [L1384–1391]: `next_event()` to `next_event_pt()` (the patient's own next event in the constrained engine's shared queue)
-- `.pex_des_rename_timed()` [L1049–1088]: `qtimecov()`/`adj_val()` for WARDEN: formulas of `at` become `function(.time)` (with `$tte`) or expressions of `.time` (`vectorized` as `vectorized_f`, the values checked in `.pex_value`: one per time, none missing; the checks of `qtimecov()`'s values are added by `.pex_qtimecov_checked()`)
-- `.pex_qtimecov_checked()` [L1099–1124]: the translated code with the checks of `qtimecov()`'s luck before each call and its steps where one is a formula other than a number, a luck or steps given by such formulas evaluated once in `local()`; `a` and `b` are checked by `qtimecov()` itself at each step (D238)
-- `.pex_des_not()` [L1133–1136]: `!x` with the brackets that `deparse()` writes around an x joined by && or ||, so the script reads its code back and writes numbers as typed
-- `.pex_des_time_rule()` [L1138–1141]: the rule of an event's time in messages ("the (new) time of event 'x' must be one number, or Inf if it does not happen, not ")
-- `.pex_des_time_checked()` [L1167–1176]: a time checked as it runs (D125): at the start the check of the event's name after its row, in a reaction the value without its name or a stop (`evalq(check, list(.value = ...))` for a formula other than a name, which adds no assignment for WARDEN's reading); numbers and plain times keep their plain code
-- `.pex_des_time_plain()` [L1146–1155]: whether a time is WARDEN's time plus or minus a finite number (one number, not checked)
-- `.pex_compiled_checked()` [L1188–1230]: the translated code with the checks of the compiled helpers' arguments as they run (names checked in a block before the call, other formulas evaluated once by `evalq()` in the order of the arguments)
-- `.pex_draws_checked()` [L1334–1378]: the translated code with each draw of `.pex_des_draw_pars` (R's draws, `draw_tte()`, `rpoisgamma()`) checked for the first patient of a run (`i == 1L`), or every time for the run's items (`always`): a function with the draw's arguments stops at a parameter that is not a number, one or one for each draw (`rpoisgamma()` and "poisgamma" one), then draws (D126, 11.34)
-- `.pex_des_written()` [L1234–1236]: whether a parsed formula is a value written in it (a number, minus a number, text, TRUE, FALSE or NA)
-- `.pex_des_refusal()` [L1242–1248]: the refusal of a value written in a formula that breaks a rule of `.pex_des_value_rules`, or NULL (D126)
-- `.pex_des_value_checked()` [L1256–1263]: a translated formula checked as it runs by a rule (a name as it is, another formula bound by `evalq()`), stopping with the rule's words, the value and an ending
-- `.pex_helpers_checked()` [L1274–1308]: the translated code with the checks as they run of `adj_val()`'s `from`, `to`, `by` and `discount` (each where `adj_val()` evaluates it; WARDEN's time and previous time, the time plus or minus a number and the settings' rates are not checked; a `to` of `next_event_time()` adds that it gives no time at a patient's last event), `shared_incr()`'s amount and each read of a random stream's last number (D126)
+- `.pex_des_rename()` [L976–1041]: Built-in names to WARDEN's, `stats::f` and `flexsurv::f` in a checked formula, resource functions to `r$method()` and `shared_add()` to `shared_incr()`
+- `.pex_des_own_queue()` [L1388–1395]: `next_event()` to `next_event_pt()` (the patient's own next event in the constrained engine's shared queue)
+- `.pex_des_rename_timed()` [L1053–1092]: `qtimecov()`/`adj_val()` for WARDEN: formulas of `at` become `function(.time)` (with `$tte`) or expressions of `.time` (`vectorized` as `vectorized_f`, the values checked in `.pex_value`: one per time, none missing; the checks of `qtimecov()`'s values are added by `.pex_qtimecov_checked()`)
+- `.pex_qtimecov_checked()` [L1103–1128]: the translated code with the checks of `qtimecov()`'s luck before each call and its steps where one is a formula other than a number, a luck or steps given by such formulas evaluated once in `local()`; `a` and `b` are checked by `qtimecov()` itself at each step (D238)
+- `.pex_des_not()` [L1137–1140]: `!x` with the brackets that `deparse()` writes around an x joined by && or ||, so the script reads its code back and writes numbers as typed
+- `.pex_des_time_rule()` [L1142–1145]: the rule of an event's time in messages ("the (new) time of event 'x' must be one number, or Inf if it does not happen, not ")
+- `.pex_des_time_checked()` [L1171–1180]: a time checked as it runs (D125): at the start the check of the event's name after its row, in a reaction the value without its name or a stop (`evalq(check, list(.value = ...))` for a formula other than a name, which adds no assignment for WARDEN's reading); numbers and plain times keep their plain code
+- `.pex_des_time_plain()` [L1150–1159]: whether a time is WARDEN's time plus or minus a finite number (one number, not checked)
+- `.pex_compiled_checked()` [L1192–1234]: the translated code with the checks of the compiled helpers' arguments as they run (names checked in a block before the call, other formulas evaluated once by `evalq()` in the order of the arguments)
+- `.pex_draws_checked()` [L1338–1382]: the translated code with each draw of `.pex_des_draw_pars` (R's draws, `draw_tte()`, `rpoisgamma()`) checked for the first patient of a run (`i == 1L`), or every time for the run's items (`always`): a function with the draw's arguments stops at a parameter that is not a number, one or one for each draw (`rpoisgamma()` and "poisgamma" one), then draws (D126, 11.34)
+- `.pex_des_written()` [L1238–1240]: whether a parsed formula is a value written in it (a number, minus a number, text, TRUE, FALSE or NA)
+- `.pex_des_refusal()` [L1246–1252]: the refusal of a value written in a formula that breaks a rule of `.pex_des_value_rules`, or NULL (D126)
+- `.pex_des_value_checked()` [L1260–1267]: a translated formula checked as it runs by a rule (a name as it is, another formula bound by `evalq()`), stopping with the rule's words, the value and an ending
+- `.pex_helpers_checked()` [L1278–1312]: the translated code with the checks as they run of `adj_val()`'s `from`, `to`, `by` and `discount` (each where `adj_val()` evaluates it; WARDEN's time and previous time, the time plus or minus a number and the settings' rates are not checked; a `to` of `next_event_time()` adds that it gives no time at a patient's last event), `shared_incr()`'s amount and each read of a random stream's last number (D126)
 
 **`R/pex_des_run_f.R`** — Simulations: prepared, run and collected; replications and R scripts
-- `.pex_des_engine_current()` [L809–821]: refuses an engine too old for steps or capacity plans
-- `.pex_des_collect()` [L826–883]: a run's results as `pex_run()` returns them (shared with the stepper)
-- `.pex_des_prepare()` [L6–306]: what is the same in every run (WARDEN's inputs, start events, reactions, outcome lists; formulas renamed for WARDEN, then given the run-time checks of qtimecov's values and of the compiled helpers' arguments; times checked as they run; outcomes one number each, a plain value (`is.atomic()`, so a list stops in PExEasy's words, D130), and items kept for each patient one number, TRUE, FALSE or NA, after the start and the rows of each event that set one or a cycle item, `checks_of()`)
-- `.pex_des_args()` [L342–491]: `run_sim()` arguments for the parameter values of each run (WARDEN's `sens` for one-way and scenario runs with the same patients, `simulation` for PSA samples)
-- `.pex_des_draw()` [L315–334]: the statement that draws the run's patients from the patient data with WARDEN's `replicate_profiles()`, last in its common inputs (NULL in order)
-- `qpiecewise()` [L503–545]: simulation formulas' time from `from` to an event whose yearly rate changes at given times, times `hr` (D237; internal, the engine's namespace)
-- `.pex_des_web_refusal` [L596–598]: the safety net's message where a simulation would run in the web version (D86, D146)
-- `.pex_warden()` [L604–609]: PExEasy's namespace; stops in the web version with it until the engine is installed (option `pexeasy.web_engine`, D181)
-- `.pex_des_call()` [L618–673]: calls `run_sim()` (`run_sim_parallel()` with `ncores` for `cores` > 1, SIGPIPE ignored until the plan's restore has stopped the workers) from an empty environment, quietly, keeping the session's random numbers, options and future plan stack
-- `.pex_restore_options()` [L678–685]: sets back the options a call changed and removes those it added (kept when a package loaded meanwhile)
-- `.pex_cores_available()` [L693–696]: parallelly's `availableCores(constraints = "connections-16")`, multisession's count, by name (D113), starting no R session
-- `.pex_check_cores()` [L704–739]: `cores` a whole number up to the cores available, 1 in the web version, and for simulations PExEasy loaded from its installed copy
-- `.pex_des_error()` [L745–768]: WARDEN's error with its run, strategy, patient and event (on several cores, a hint to run on one)
-- `.pex_des_engine()` [L780–804]: Runs a simulation for runs x parameters, returning the cohort engine's matrices (and with `keep_patients` the patients' totals, events and outcomes; `psa` or `replicate` seed the runs as PSA samples, `psa` also sets `psa_bool`; `cores` for those runs; `simulations`: only those PSA samples, D331); `.pex_des_worker_job()`: some samples of a PSA in a browser worker (`job`: `prep`, `pm`, `rows`), the rows of `.pex_psa_outcomes` or the simulation's error; `.pex_des_merge_jobs()`: the workers' results as one run of all samples, or an error if a sample is missing or run twice (D331)
-- `.pex_des_patients()` [L977–1055]: those from WARDEN's patient-level data, with the first 50 patients' events, next times, life years and outcomes (
-- `.pex_des_histories()` [L1063–1079], D305); `.pex_des_by_year()` [L1091–1232]: each year's results and costs by category (year k from k - 1 up to k; WARDEN's row values shared by time, discounted time or cycles started; instants in the event's year)
-- `.pex_des_state_values()` [L1250–1270]: the item that holds the health state checked once (a reason as text, NULL without it), each row's state and the rows ordered by patient and event
-- `.pex_des_by_state()` [L1274–1314]: each health state's life years, QALYs and costs, by the item that holds it (`state_item`; time by the state during it, instants by the state after the event; a reason as text without a table; D176)
-- `.pex_des_state_trace()` [L1325–1369]: share of each strategy's patients in each state at up to 500 round times before the last end (ended patients in a state no one spends time in, else Dead; D177)
-- `.pex_des_survival()` [L1374–1385]: share whose simulation has not ended, at 0 and each end time
-- `.pex_des_diagnostics()` [L1389–1401]: WARDEN's warnings and patients whose first event is after time 0 when values accumulate forward
-- `.pex_des_clock_years()` [L890–932]: a run's results of a simulation in months, weeks or days in years: times, life years and ongoing QALYs divided by the clock's units per year (item 221)
-- `.pex_des_results()` [L1405–1429]: The results of a run
-- `.pex_des_run_inputs()` [L1437–1447]: what a run depends on (the app keeps a simulation's results while it is identical; not the name, description, results-neutral sections, scenarios, correlations, distributions and ranges, threshold, currency or comparator)
-- `.pex_des_mc_se()` [L1452–1467]: Monte Carlo standard errors of the means and of the differences from the comparator (same patients)
-- `.pex_assert_cohort()` [L1672–1677]: stops analyses that need a cohort's results by cycle or many runs
-- `pex_replicate()` [L1523–1578]: Repeats the base case `n` times for each number of patients, each run with other patients (Monte Carlo error; WARDEN's `n_sim` with `psa_bool = FALSE`; `cores`)
-- `summary.pex_replicate()` [L1587–1617]: mean, SD and CV over the runs of each strategy's cost, QALYs, LYs and the incremental results, ICER and INMB
-- `.pex_replicate_values()` [L1623–1630]: each run's outcome of a strategy (incremental ones against the comparator), shared by the summary and `pex_plot_replicate()`
-- `.pex_replicate_table()` [L1640–1649]: that summary formatted (labels `.pex_replicate_measures`, digits `.pex_replicate_digits`, QALYs, LYs and incremental QALYs with `.pex_fmt_rows()`)
-- `print.pex_replicate()` [L1654–1668]
-- `pex_event_effects()` [L1723–1737] *(exported)*: What the start and each event of a simulation change, in WARDEN's `extract_from_reactions()` form (by event, type item/event/end, name, definition, condition; start rows and removals included)
-- `.pex_event_summary()` [L1743–1768]: the app's table for a strategy (what each schedules, moves, removes and sets, whether it ends; "(if condition)")
-- `.pex_des_code()` [L1775–1799] / `.pex_des_block_code()` [L1801–1806]: Statements of the WARDEN script (numbers that read back exactly; the patient data as a list of vectors)
-- `.pex_des_script()` [L1810–1907]: the WARDEN script of the base case, with the same results as `pex_run()`
-- `.pex_des_worker_job()` [L940–951]: Some samples of a simulation's PSA, run in a browser worker of its own (D331): `job` holds the run's prepared model (`prep`), its matrix of values (`pm`) and the samples to run (`rows`)
-- `.pex_des_merge_jobs()` [L957–972]: The results of the jobs of .pex_des_worker_job() put together as the run of all `R` samples would give them, or an error if a sample is missing or run twice
-- `hpiecewise()` [L554–571]: The cumulative hazard from `from` to `to` of the rates that qpiecewise() takes, times the hazard ratio `hr` (D390): with a life table's ages and rates, that of death between two ages
-- `.pex_piecewise_check()` [L574–592]: The checks that qpiecewise() and hpiecewise() (function `fn`) share
+- `.pex_des_engine_current()` [L817–829]: refuses an engine too old for steps or capacity plans
+- `.pex_des_collect()` [L834–891]: a run's results as `pex_run()` returns them (shared with the stepper)
+- `.pex_des_prepare()` [L6–309]: what is the same in every run (WARDEN's inputs, start events, reactions, outcome lists; formulas renamed for WARDEN, then given the run-time checks of qtimecov's values and of the compiled helpers' arguments; times checked as they run; outcomes one number each, a plain value (`is.atomic()`, so a list stops in PExEasy's words, D130), and items kept for each patient one number, TRUE, FALSE or NA, after the start and the rows of each event that set one or a cycle item, `checks_of()`)
+- `.pex_des_args()` [L345–499]: `run_sim()` arguments for the parameter values of each run (WARDEN's `sens` for one-way and scenario runs with the same patients, `simulation` for PSA samples)
+- `.pex_des_draw()` [L318–337]: the statement that draws the run's patients from the patient data with WARDEN's `replicate_profiles()`, last in its common inputs (NULL in order)
+- `qpiecewise()` [L511–553]: simulation formulas' time from `from` to an event whose yearly rate changes at given times, times `hr` (D237; internal, the engine's namespace)
+- `.pex_des_web_refusal` [L604–606]: the safety net's message where a simulation would run in the web version (D86, D146)
+- `.pex_warden()` [L612–617]: PExEasy's namespace; stops in the web version with it until the engine is installed (option `pexeasy.web_engine`, D181)
+- `.pex_des_call()` [L626–681]: calls `run_sim()` (`run_sim_parallel()` with `ncores` for `cores` > 1, SIGPIPE ignored until the plan's restore has stopped the workers) from an empty environment, quietly, keeping the session's random numbers, options and future plan stack
+- `.pex_restore_options()` [L686–693]: sets back the options a call changed and removes those it added (kept when a package loaded meanwhile)
+- `.pex_cores_available()` [L701–704]: parallelly's `availableCores(constraints = "connections-16")`, multisession's count, by name (D113), starting no R session
+- `.pex_check_cores()` [L712–747]: `cores` a whole number up to the cores available, 1 in the web version, and for simulations PExEasy loaded from its installed copy
+- `.pex_des_error()` [L753–776]: WARDEN's error with its run, strategy, patient and event (on several cores, a hint to run on one)
+- `.pex_des_engine()` [L788–812]: Runs a simulation for runs x parameters, returning the cohort engine's matrices (and with `keep_patients` the patients' totals, events and outcomes; `psa` or `replicate` seed the runs as PSA samples, `psa` also sets `psa_bool`; `cores` for those runs; `simulations`: only those PSA samples, D331); `.pex_des_worker_job()`: some samples of a PSA in a browser worker (`job`: `prep`, `pm`, `rows`), the rows of `.pex_psa_outcomes` or the simulation's error; `.pex_des_merge_jobs()`: the workers' results as one run of all samples, or an error if a sample is missing or run twice (D331)
+- `.pex_des_patients()` [L985–1063]: those from WARDEN's patient-level data, with the first 50 patients' events, next times, life years and outcomes (
+- `.pex_des_histories()` [L1071–1087], D305); `.pex_des_by_year()` [L1099–1240]: each year's results and costs by category (year k from k - 1 up to k; WARDEN's row values shared by time, discounted time or cycles started; instants in the event's year)
+- `.pex_des_state_values()` [L1258–1278]: the item that holds the health state checked once (a reason as text, NULL without it), each row's state and the rows ordered by patient and event
+- `.pex_des_by_state()` [L1282–1322]: each health state's life years, QALYs and costs, by the item that holds it (`state_item`; time by the state during it, instants by the state after the event; a reason as text without a table; D176)
+- `.pex_des_state_trace()` [L1333–1377]: share of each strategy's patients in each state at up to 500 round times before the last end (ended patients in a state no one spends time in, else Dead; D177)
+- `.pex_des_survival()` [L1382–1393]: share whose simulation has not ended, at 0 and each end time
+- `.pex_des_diagnostics()` [L1397–1409]: WARDEN's warnings and patients whose first event is after time 0 when values accumulate forward
+- `.pex_des_clock_years()` [L898–940]: a run's results of a simulation in months, weeks or days in years: times, life years and ongoing QALYs divided by the clock's units per year (item 221)
+- `.pex_des_results()` [L1413–1437]: The results of a run
+- `.pex_des_run_inputs()` [L1445–1455]: what a run depends on (the app keeps a simulation's results while it is identical; not the name, description, results-neutral sections, scenarios, correlations, distributions and ranges, threshold, currency or comparator)
+- `.pex_des_mc_se()` [L1460–1475]: Monte Carlo standard errors of the means and of the differences from the comparator (same patients)
+- `.pex_assert_cohort()` [L1680–1685]: stops analyses that need a cohort's results by cycle or many runs
+- `pex_replicate()` [L1531–1586]: Repeats the base case `n` times for each number of patients, each run with other patients (Monte Carlo error; WARDEN's `n_sim` with `psa_bool = FALSE`; `cores`)
+- `summary.pex_replicate()` [L1595–1625]: mean, SD and CV over the runs of each strategy's cost, QALYs, LYs and the incremental results, ICER and INMB
+- `.pex_replicate_values()` [L1631–1638]: each run's outcome of a strategy (incremental ones against the comparator), shared by the summary and `pex_plot_replicate()`
+- `.pex_replicate_table()` [L1648–1657]: that summary formatted (labels `.pex_replicate_measures`, digits `.pex_replicate_digits`, QALYs, LYs and incremental QALYs with `.pex_fmt_rows()`)
+- `print.pex_replicate()` [L1662–1676]
+- `pex_event_effects()` [L1731–1745] *(exported)*: What the start and each event of a simulation change, in WARDEN's `extract_from_reactions()` form (by event, type item/event/end, name, definition, condition; start rows and removals included)
+- `.pex_event_summary()` [L1751–1776]: the app's table for a strategy (what each schedules, moves, removes and sets, whether it ends; "(if condition)")
+- `.pex_des_code()` [L1783–1807] / `.pex_des_block_code()` [L1809–1814]: Statements of the WARDEN script (numbers that read back exactly; the patient data as a list of vectors)
+- `.pex_des_script()` [L1818–1915]: the WARDEN script of the base case, with the same results as `pex_run()`
+- `.pex_des_worker_job()` [L948–959]: Some samples of a simulation's PSA, run in a browser worker of its own (D331): `job` holds the run's prepared model (`prep`), its matrix of values (`pm`) and the samples to run (`rows`)
+- `.pex_des_merge_jobs()` [L965–980]: The results of the jobs of .pex_des_worker_job() put together as the run of all `R` samples would give them, or an error if a sample is missing or run twice
+- `hpiecewise()` [L562–579]: The cumulative hazard from `from` to `to` of the rates that qpiecewise() takes, times the hazard ratio `hr` (D390): with a life table's ages and rates, that of death between two ages
+- `.pex_piecewise_check()` [L582–600]: The checks that qpiecewise() and hpiecewise() (function `fn`) share
 
 **`R/pex_des_examples_f.R`** — The examples of patient-level simulations
 - `.pex_example_ssd_sim()` [L10–74]: The Sick-Sicker-Dead simulation of WARDEN's article (inputs, one-way ranges, PSA distributions, scenarios) as a simulation model
@@ -1705,25 +1705,25 @@
 - `.pex_vb_num()` [L525–534]: A number of a formula in VBA: always with a decimal point or an exponent, so that VBA computes with doubles (R's Inf the macro's PEX_INF, NA its Null)
 - `.pex_vb_str()` [L536–536]: Text as a VBA string literal, its quotes doubled
 - `.pex_vb_dist()` [L540–582]: The functions of formulas with a macro function of their name: their R arguments, the macro function, and the arguments passed as TRUE or FALSE
-- `.pex_vb_expr()` [L608–988]: The translation of a formula `e` into VBA in the context `cx`: a list of the statements that come first (`pre`), the value (`val`) and its shape, "s" for one value or "v" for a vector
-- `.pex_vb_call()` [L992–1041]: A function of .pex_vb_dist(): its arguments in R's order, with their defaults
-- `.pex_vb_tmp()` [L1190–1193]: A temporary of the Sub being made
-- `.pex_vb_symbol()` [L1195–1218]: A symbol of a simulation formula in VBA: a built-in (time, patient, the discount rates), or the macro's value of a parameter, calculation, item or table
-- `.pex_vb_draw()` [L1222–1376]: A draw: its arguments in the order R evaluates them, then the draw into a temporary, so that draws keep R's order
-- `.pex_vb_model()` [L1381–1899]: The model's part of the macro: its names, constants and procedures, which the fixed engine (.pex_vba_sim_engine) calls
-- `.pex_xl_sim_unsupported()` [L1905–1923]: What the macro does not run yet: a message naming the first such feature of the simulation `model`, or NULL
-- `.pex_xl_sim()` [L1928–2147]: The sheets Random numbers and Simulation of the live workbook of the simulation `model`, after the parameters and calculations (`base`): gives the macro's code, the model's part after the fixed eng..
+- `.pex_vb_expr()` [L608–993]: The translation of a formula `e` into VBA in the context `cx`: a list of the statements that come first (`pre`), the value (`val`) and its shape, "s" for one value or "v" for a vector
+- `.pex_vb_call()` [L997–1046]: A function of .pex_vb_dist(): its arguments in R's order, with their defaults
+- `.pex_vb_tmp()` [L1195–1198]: A temporary of the Sub being made
+- `.pex_vb_symbol()` [L1200–1223]: A symbol of a simulation formula in VBA: a built-in (time, patient, the discount rates), or the macro's value of a parameter, calculation, item or table
+- `.pex_vb_draw()` [L1227–1381]: A draw: its arguments in the order R evaluates them, then the draw into a temporary, so that draws keep R's order
+- `.pex_vb_model()` [L1386–1904]: The model's part of the macro: its names, constants and procedures, which the fixed engine (.pex_vba_sim_engine) calls
+- `.pex_xl_sim_unsupported()` [L1910–1928]: What the macro does not run yet: a message naming the first such feature of the simulation `model`, or NULL
+- `.pex_xl_sim()` [L1933–2152]: The sheets Random numbers and Simulation of the live workbook of the simulation `model`, after the parameters and calculations (`base`): gives the macro's code, the model's part after the fixed eng..
 - `.pex_sim_stream()` [L93–105]: WARDEN's random_stream() with its numbers recorded (or replayed) where it is made, and again where draw_n() makes it again once they run out (with the patient and strategy of the formula that calle..
-- `.pex_vb_timed()` [L1045–1091]: qtimecov() and adj_val(): each formula of time (of `at`) becomes a function of the macro, PexTimed<k>(at), which PexTimedValue(k, at) calls
+- `.pex_vb_timed()` [L1050–1096]: qtimecov() and adj_val(): each formula of time (of `at`) becomes a function of the macro, PexTimed<k>(at), which PexTimedValue(k, at) calls
 - `.pex_sim_walker()` [L372–375]: Whether R draws n values with these probabilities by Walker's alias method: with replacement from more than 200 likely values (R's do_sample())
 - `.pex_sim_prob_u()` [L382–395]: The random numbers of m values drawn from 1 to n with probabilities, drawn again from the state before the draw: a uniform for each value, or for Walker's method each value's place k + u, from R_un..
-- `.pex_vb_resource()` [L1121–1166]: A function of a resource: the name of a resource of its kind, then the macro's function of the resource's number (stage 7)
-- `.pex_vb_group()` [L1175–1188]: The functions of linked patients (item 252) as the macro's: of the other patients of the group still in the simulation, as PExEasy's .pex_group_value() reads them, their value kept with their items..
+- `.pex_vb_resource()` [L1126–1171]: A function of a resource: the name of a resource of its kind, then the macro's function of the resource's number (stage 7)
+- `.pex_vb_group()` [L1180–1193]: The functions of linked patients (item 252) as the macro's: of the other patients of the group still in the simulation, as PExEasy's .pex_group_value() reads them, their value kept with their items..
 - `.pex_sim_stream_state()` [L161–174]: Keeps a patient's L'Ecuyer-CMRG state after a draw of its events, for the macro to go on from (stage 9a)
 - `.pex_sim_part()` [L142–153]: The part of a patient's draws a draw belongs to, each drawn by R from a stream of its own (D103): 1 the patient's items, 2 the strategy's items, 3 its events (the start and the reactions)
 - `.pex_sim_unsigned()` [L514–519]: R's L'Ecuyer-CMRG state as unsigned whole numbers, as the macro steps them
 - `.pex_sim_part_starts()` [L214–253]: The state of R's generator where each part of each patient's events starts: patient i's stream is the i-th after set.seed(seed) (L'Ecuyer-CMRG, D103), its events draw from its first substream and, ..
-- `.pex_vb_load_tables()` [L1096–1109]: The lines that read the model's tables from the sheet Live tables (survey C38): each table's rows of keys and values, and for a table with a second key each value's rows and the cell of the value
+- `.pex_vb_load_tables()` [L1101–1114]: The lines that read the model's tables from the sheet Live tables (survey C38): each table's rows of keys and values, and for a table with a second key each value's rows and the cell of the value
 
 **`R/pex_xlsx_live_voi_f.R`** — Live EVPPI (binning and linear regression) and Live EVSI (the Gaussian approximation) (D384, stages 8a and 8b)
 - `.pex_xl_evppi()` [L20–264]: The sheet Live EVPPI of a live workbook with a PSA: the EVPPI per person at the threshold of every parameter that varies in the PSA, by binning and by a linear regression, and of each parameter gro..
@@ -1766,7 +1766,7 @@
 - `.pex_server_dsa()` [L9–1033]: The DSA, the threshold, one-way and two-way analyses, scenarios, and the tables and discounting scenarios added from the Scenarios card
 
 **`R/pex_app_server_files_f.R`** — The app's server: downloads, files, changes and links (D388)
-- `.pex_server_files()` [L9–1046]: Downloads, saved files and reports, the changes between versions, formula help, the unsaved-changes mark and links
+- `.pex_server_files()` [L9–1072]: Downloads, saved files and reports, the changes between versions, formula help, the unsaved-changes mark and links
 
 **`R/pex_app_server_psa_f.R`** — The app's server: subgroups, the PSA and the value of information (D388)
 - `.pex_server_psa()` [L8–1028]: Subgroups, the PSA, repeated runs of a simulation, prices and the value of information
@@ -1784,7 +1784,7 @@
 - `.pex_ui_results()` [L7–600]: The Results tab: the base case's results and their cards
 
 **`R/pex_app_ui_sensitivity_f.R`** — The app's page: the sensitivity tabs (D388)
-- `.pex_ui_sensitivity()` [L7–696]: The Sensitivity tabs: DSA, threshold, two-way, scenarios, subgroups and PSA
+- `.pex_ui_sensitivity()` [L7–719]: The Sensitivity tabs: DSA, threshold, two-way, scenarios, subgroups and PSA
 
 **`R/pex_fit_survival_tools_f.R`** — Fitted curves' methods, averages, piecewise curves, the PH test, the selection report, bootstrap and RPSFTM
 - `pex_bootstrap_fit()` [L1168–1244] / `print.pex_bootstrap()` [L1247–1253] *(exported)*: A curve refitted to resamples of the patients within groups; samples for the PSA and SEs beside the normal approximation (D303); `also` refits other endpoints on the same resamples (item 179)
@@ -1878,3 +1878,11 @@
 - `.pex_merge_keys()` [L84–93]: Each row's key in a section, as pex_changes() keys it (numbers exact, a correlation's two parameters in either order), with its occurrence among rows of the same key
 - `.pex_merge_rows()` [L97–156]: A section merged row by row (see pex_merge()): the merged `rows` and the `conflicts`, each a list of item, field and the three values
 - `.pex_merge_text()` [L159–164]: A value as short text for the list of conflicts
+
+**`R/pex_rl_sim_f.R`** — Not described yet
+- `.pex_decide()` [L7–10]: A decision's option at a decision point (survey F08): `options` choices, numbered from 1, for the patient's observed `state`, a whole number
+- `.pex_decide_check()` [L12–27]: Not described yet
+- `.pex_rl_sim()` [L44–246]: pex_rl() on a simulation (survey F08): Monte Carlo control over the decisions of decide(), each strategy learning its own
+- `.pex_rl_sim_name()` [L249–253]: A strategy's name as part of a table's name
+- `print.pex_rl_sim()` [L256–269]: Not described yet
+- `plot.pex_rl_sim()` [L272–278]: Not described yet

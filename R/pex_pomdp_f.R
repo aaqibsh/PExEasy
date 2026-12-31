@@ -191,6 +191,25 @@ pex_pomdp <- function(model, observe, wtp = NULL, strategies = NULL, default = N
 #' cycles. When the state is hidden, [pex_pomdp()] gives the best policy by
 #' what is seen.
 #'
+#' On a patient-level simulation (survey F08), `pex_rl()` learns the choices
+#' that its formulas leave to `decide(state, options, default = 1)`: one of
+#' `options` choices, numbered from 1, for the patient's state at a decision
+#' point, a whole number the formula works out, such as `1 + (age >= 65) + 2 *
+#' progressed`; [pex_run()] and every analysis take `default`. Each strategy
+#' learns its own choices. Patients are simulated in batches, each batch a
+#' run with its own seed: a decision is taken at random with the chance
+#' `explore`, else the option with the best mean net benefit so far in its
+#' strategy and state, and each decision's return is its patient's net
+#' benefit (Monte Carlo control; the part before the decision is the same
+#' whichever option), exploration using random numbers of its own. Patients'
+#' net benefits vary widely, so the policy is then checked with `check` new
+#' patients: in each strategy and state each other option is tried with the
+#' same patients and random numbers, and replaces the learned one if its gain
+#' in net benefit per patient is more than twice its standard error; the
+#' policy so checked is compared with each option taken always, with the same
+#' random numbers again. `strategies`, `default` and `start` are for Markov
+#' models.
+#'
 #' @inheritParams pex_pomdp
 #' @param episodes The number of people simulated in all.
 #' @param batch The number of people simulated between two updates of the
@@ -198,6 +217,8 @@ pex_pomdp <- function(model, observe, wtp = NULL, strategies = NULL, default = N
 #' @param explore The chance of choosing a strategy at random in the first
 #'   batch and in the last, falling in a straight line in between; one number
 #'   keeps it the same throughout.
+#' @param check For a simulation, the patients of the check of the learned
+#'   policy (by default `batch`).
 #'
 #' @return A `pex_rl`: `policy`, a row per state and cycle with the learned
 #'   strategy and the number of simulated people who met that choice; `map`,
@@ -210,7 +231,14 @@ pex_pomdp <- function(model, observe, wtp = NULL, strategies = NULL, default = N
 #'   is as good as the best one; `check`, as in [pex_mdp()]; `choice`, the
 #'   learned strategy's number in every state (dead ones too) and cycle; and
 #'   `seed`. `plot()` draws the learning curve, or with `what = "policy"` the
-#'   policy as a map.
+#'   policy as a map. For a simulation, a `pex_rl_sim`: `policy`, a row per
+#'   strategy and state with the option checked, the option learned, the
+#'   decisions met and each option's mean net benefit; `check`, the cost,
+#'   QALYs and net benefit per patient of the policy and of each option taken
+#'   always, by strategy; `gain`, the policy's net benefit per patient over
+#'   the best option taken always; `curve`, each batch's net benefit per
+#'   patient; and `table`, the policy as rows of a model's tables, for
+#'   `lookup(policy_<strategy>, state)` in place of `decide()`.
 #' @references
 #' Watkins CJCH, Dayan P. Q-learning. *Machine Learning*. 1992;8(3-4):279-292.
 #'
@@ -225,8 +253,13 @@ pex_pomdp <- function(model, observe, wtp = NULL, strategies = NULL, default = N
 #' learned
 #' plot(learned)
 pex_rl <- function(model, wtp = NULL, episodes = 20000, batch = 1000, explore = c(1, 0.05),
-                   strategies = NULL, default = NULL, start = NULL, seed = 1) {
+                   strategies = NULL, default = NULL, start = NULL, seed = 1, check = NULL) {
   fn <- "pex_rl"
+  model <- .pex_read_model(model, fn)
+  # A simulation's decisions, written with decide() (survey F08).
+  if (identical(model$type, "des")) {
+    return(.pex_rl_sim(model, wtp, episodes, batch, explore, seed, check))
+  }
   st <- .pex_mdp_setup(model, wtp, strategies, default, start, fn)
   episodes <- .pex_policy_whole(episodes, "episodes", 1, 1e8, fn)
   batch <- .pex_policy_whole(batch, "batch", 1, episodes, fn)
