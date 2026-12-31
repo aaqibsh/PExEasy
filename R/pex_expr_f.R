@@ -86,7 +86,7 @@
   qcond_gompertz = "shape", pcond_gompertz = "shape", rcond_gompertz = "shape",
   rcond_gompertz_lu = "shape", pgengamma = c("mu", "Q"), qgengamma = c("mu", "Q"),
   rgengamma = c("mu", "Q"), pgenf = c("mu", "Q"), qgenf = c("mu", "Q"), rgenf = c("mu", "Q"),
-  mvrnorm = "mu"
+  mvrnorm = "mu", qcurve = "a", hcurve = "a"
 )
 # draw_tte()'s distributions, as WARDEN draws them (R/calculator_f.R): what
 # each coefficient a distribution uses is and the numbers it takes, "any",
@@ -187,7 +187,8 @@
   "qcond_weibullPH", "qcond_llogis", "qcond_gompertz", "qcond_lnorm", "qcond_norm",
   "qcond_gamma", "pcond_gompertz", "rcond_gompertz", "rcond_gompertz_lu", "rgamma_mse",
   "qgamma_mse", "rbeta_mse", "qbeta_mse", "rdirichlet", "rdirichlet_prob", "rpoisgamma",
-  "draw_categorical", "qcategorical", "qtimecov", "qpiecewise", "hpiecewise", "adj_val",
+  "draw_categorical", "qcategorical", "qtimecov", "qpiecewise", "hpiecewise", "qcurve",
+  "hcurve", "adj_val",
   "next_event_time",
   "patient_value", "paste0", "seize", "n_free", "n_using", "utilization", "queue_size",
   "had_to_queue", "queue_time", "shared_value", "shared_add", "mat_pow", "pick_value",

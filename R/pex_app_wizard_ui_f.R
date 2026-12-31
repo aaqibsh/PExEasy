@@ -544,7 +544,26 @@
   }
   moves <- filled(pairs, "wz_mv", "number")
   first_year <- filled(pairs, "wz_fy", "number")
-  up <- .pex_wizard_up(list(states = states, moves = moves, first_year = first_year))
+  # Moves given by fitted curves (L42), in a simulation: those whose curve is
+  # chosen.
+  move_curves <- if (sim) {
+    pairs <- expand.grid(to = states, from = living, stringsAsFactors = FALSE)
+    pairs <- pairs[pairs$from != pairs$to, c("from", "to")]
+    dist <- vapply(seq_len(nrow(pairs)), function(i) {
+      v <- text(get(.pex_wizard_id("wz_cd", pairs$from[i], pairs$to[i])))
+      if (is.na(v)) "" else v
+    }, "")
+    pairs <- pairs[nzchar(dist), , drop = FALSE]
+    dist <- dist[nzchar(dist)]
+    cell <- function(prefix) {
+      vapply(seq_len(nrow(pairs)), function(i) box(.pex_wizard_id(prefix, pairs$from[i],
+                                                                  pairs$to[i])), 0)
+    }
+    data.frame(from = pairs$from, to = pairs$to, dist = dist, a = cell("wz_ca"),
+               b = cell("wz_cb"))
+  }
+  up <- .pex_wizard_up(list(states = states, moves = moves, first_year = first_year,
+                            move_curves = move_curves))
   effects <- filled(data.frame(strategy = rep(others, times = nrow(up)),
                                from = rep(up$from, each = length(others)),
                                to = rep(up$to, each = length(others))), "wz_hr", "hr")
@@ -605,6 +624,20 @@
       required(get("wz_horizon")),
     cycle = text(get("wz_cycle")),
     patients = if (sim) required(get("wz_patients")) else NA,
+    # Moves given by fitted curves (L42), and their covariates' coefficients.
+    move_curves = move_curves,
+    curve_coefs = if (sim) {
+      pairs <- expand.grid(to = states, from = living, stringsAsFactors = FALSE)
+      pairs <- pairs[pairs$from != pairs$to, c("from", "to")]
+      covariates <- c(if (!is.null(age)) "age", traits)
+      grid <- data.frame(from = rep(pairs$from, each = length(covariates)),
+                         to = rep(pairs$to, each = length(covariates)),
+                         covariate = rep(covariates, times = nrow(pairs)))
+      grid$coefficient <- vapply(seq_len(nrow(grid)), function(i) {
+        box(.pex_wizard_id("wz_cc", grid$from[i], grid$to[i], grid$covariate[i]))
+      }, 0)
+      grid[!is.na(grid$coefficient), , drop = FALSE]
+    },
     # A place people wait for (L47, D398).
     queue = if (sim) {
       list(state = text(get("wz_queue_state")), name = text(get("wz_queue_name")),
@@ -750,7 +783,144 @@
           "Of 100 people who have just arrived in ", from, if (from == a$start) " (or start there)",
           ", how many ", where(to), " a year later?"))
       }))
-  shiny::tagList(moves, first_year, .pex_wizard_events_ui(a, get))
+  shiny::tagList(moves, first_year,
+                 if (identical(a$type, "des")) .pex_wizard_move_curves_ui(a, get),
+                 .pex_wizard_events_ui(a, get))
+}
+
+# The boxes of step 4 that a curve fitted on the Fit page fills for the move
+# from `from` to `to` (L42, round 8): its distribution, its parameters in
+# years (a fit in months, weeks or days converted: a scale divided by the
+# number of units in a year, a rate times it, a Gompertz shape times it, a
+# Weibull PH scale times it to the power of the shape, a meanlog less its
+# log), the coefficients of the covariates that are the age or a
+# characteristic of step 3 (by name, in any case), blank for the others of
+# step 3, and the move's yearly numbers blank; or `error`.
+.pex_wizard_fit_boxes <- function(x, from, to, age, traits) {
+  if (!inherits(x, "pex_survival_fit")) {
+    return(list(error = "Fit a curve on the Fit page, and choose it under Add to the model, first."))
+  }
+  cv <- x$curve
+  fam <- .pex_wizard_curve_families
+  dist <- cv$distribution
+  if (!(dist %in% names(fam)) || !is.null(cv$cure) || isTRUE(cv$relative) ||
+      !is.null(cv$standardized)) {
+    return(list(error = paste0(
+      "The Fit page's curve is ", cv$label, ", which the builder does not take: choose an ",
+      "exponential, Weibull, Gompertz, log-logistic or lognormal curve, without a cure fraction, ",
+      "background hazards or standardisation.")))
+  }
+  pars <- fam[[dist]]$pars
+  values <- stats::setNames(x$parameters$value, x$parameters$name)
+  own <- paste(cv$name, pars, sep = "_")
+  covs <- setdiff(names(values), own)
+  cov_names <- substring(covs, nchar(cv$name) + 2L)
+  if (any(startsWith(cov_names, paste0(pars, "_")))) {
+    return(list(error = paste("The Fit page's curve has covariates on its",
+                              pars[length(pars)], "as well, which the builder does not take.")))
+  }
+  covariates <- c(if (!.pex_wizard_none(age)) "age", traits)
+  key <- tolower(c(if (!.pex_wizard_none(age)) "age", .pex_wizard_key(traits, "characteristic")))
+  hit <- match(tolower(cov_names), key)
+  hit[is.na(hit)] <- match(tolower(cov_names[is.na(hit)]), tolower(covariates))
+  if (anyNA(hit)) {
+    return(list(error = paste0(
+      "The covariate ", cov_names[is.na(hit)][1L], " of the Fit page's curve is neither the age ",
+      "nor a characteristic of step 3: add a characteristic of that name (whether a person ",
+      "has it), or fit the curve without it.")))
+  }
+  f <- c(years = 1, months = 12, weeks = 365.25 / 7, days = 365.25)[[cv$unit]]
+  a <- values[[own[1L]]]
+  b <- if (length(pars) == 2L) values[[own[2L]]] else NA_real_
+  switch(dist,
+         exponential = a <- a * f,
+         weibull = , loglogistic = b <- b / f,
+         weibull_ph = b <- b * f^a,
+         gompertz = {
+           a <- a * f
+           b <- b * f
+         },
+         lognormal = a <- a - log(f))
+  id <- .pex_wizard_id
+  out <- list()
+  out[[id("wz_cd", from, to)]] <- dist
+  out[[id("wz_ca", from, to)]] <- a
+  out[[id("wz_cb", from, to)]] <- if (is.na(b)) "" else b
+  coef <- stats::setNames(as.list(rep("", length(covariates))), covariates)
+  coef[covariates[hit]] <- as.list(unname(values[covs]))
+  for (k in seq_along(covariates)) out[[id("wz_cc", from, to, covariates[k])]] <- coef[[k]]
+  out[[id("wz_mv", from, to)]] <- ""
+  out[[id("wz_fy", from, to)]] <- ""
+  list(values = out, note = paste0(
+    "The move from ", from, " to ", to, " now follows the Fit page's ", cv$label, " curve",
+    if (f != 1) paste0(", converted from ", cv$unit, " to years"), ".",
+    if (f == 1) {
+      paste0(" After Create, name the fit ", .pex_wizard_key(from, "state"), "_",
+             .pex_wizard_key(to, "state"), " on the Fit page and add its parameters to the ",
+             "model to bring their joint uncertainty in.")
+    }))
+}
+
+# Step 4 of a simulation, in a section that opens on a click (open when it
+# holds a curve): the moves given by fitted curves in place of yearly
+# numbers (L42), each with its distribution, its two parameters and the
+# coefficients of the age when the curve starts and of each characteristic
+# of step 3, as the fit reports them.
+.pex_wizard_move_curves_ui <- function(a, get) {
+  living <- .pex_wizard_living(a)
+  pairs <- expand.grid(to = a$states, from = living, stringsAsFactors = FALSE)
+  pairs <- pairs[pairs$from != pairs$to, c("from", "to")]
+  covariates <- c(if (!.pex_wizard_none(a$age)) "age", a$traits)
+  fam <- .pex_wizard_curve_families
+  choices <- c("Yearly number" = "",
+               stats::setNames(names(fam), vapply(fam, function(f) {
+                 paste0(f$label, " (", paste(f$pars, collapse = ", "), ")")
+               }, "")))
+  cols <- c("Curve", "First parameter", "Second parameter",
+            ifelse(covariates == "age", "Age (per year)", covariates))
+  shiny::tags$details(
+    open = if (nrow(a$move_curves)) NA,
+    shiny::tags$summary("Moves given by fitted curves, with each person's covariates (optional)"),
+    shiny::div(class = "pex-inline",
+               shiny::selectInput("wz_fill_move", "Move to fill from the Fit page's curve",
+                                  stats::setNames(paste(pairs$from, pairs$to, sep = "\t"),
+                                                  paste(pairs$from, "to", pairs$to)),
+                                  width = "16rem"),
+               shiny::actionButton("wz_fill", "Fill from the Fit page",
+                                   class = "btn-outline-secondary btn-sm")),
+    .pex_wizard_table(
+      paste("A move can follow a fitted curve in place of its yearly number: its distribution",
+            "and parameters in years from when the person arrives in the state (or the start),",
+            "and the coefficients of the covariates on its location parameter (the scale, rate",
+            "or meanlog) as the fit reports them, such as flexsurv's estimates: each person's",
+            "curve is then their own, at their age when it starts and with the characteristics",
+            "they have. A blank coefficient is 0. Leave the move's yearly number blank."),
+      paste(pairs$from, "to", pairs$to), cols,
+      function(i, j) {
+        from <- pairs$from[i]
+        to <- pairs$to[i]
+        if (j == 1L) {
+          id <- .pex_wizard_id("wz_cd", from, to)
+          chosen <- get(id)
+          return(shiny::selectInput(
+            id, shiny::span(class = "visually-hidden",
+                            paste("The fitted curve of the move from", from, "to", to)),
+            choices, if (is.character(chosen) && length(chosen) == 1L && chosen %in% names(fam))
+              chosen else "", width = "100%"))
+        }
+        if (j <= 3L) {
+          id <- .pex_wizard_id(if (j == 2L) "wz_ca" else "wz_cb", from, to)
+          return(.pex_wizard_number(id, .pex_wizard_value(get(id)), paste(
+            if (j == 2L) "The first" else "The second", "parameter of the fitted curve of the",
+            "move from", from, "to", to)))
+        }
+        cov <- covariates[j - 3L]
+        id <- .pex_wizard_id("wz_cc", from, to, cov)
+        .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
+          "The coefficient of ", if (cov == "age") "the age, per year," else
+            paste("having the characteristic", cov), " in the fitted curve of the move from ",
+          from, " to ", to))
+      }))
 }
 
 # Step 4 of a partitioned survival model (D195): how many of 100 people with
@@ -1457,8 +1627,10 @@
 # The dialogue's server part. It returns its step, its message and its review
 # for the tests. `engine`, on the website, gives its simulation engine
 # (`info()`, .pex_web_engine_info()'s) and installs it (`ready()`, TRUE once
-# installed; D181).
-.pex_wizard_server <- function(input, output, session, replace_model, engine = NULL) {
+# installed; D181). `fitted()` gives the curve chosen on the Fit page, which
+# fills a move's boxes of step 4 (L42).
+.pex_wizard_server <- function(input, output, session, replace_model, engine = NULL,
+                               fitted = NULL) {
   step <- shiny::reactiveVal(1L)
   error <- shiny::reactiveVal(NULL)
   review <- shiny::reactiveVal(NULL)
@@ -1495,6 +1667,17 @@
   }, ignoreInit = TRUE)
   # The states people can wait for a place in: the living ones but the start
   # (L47, D398).
+  # A curve fitted on the Fit page fills a move's boxes of step 4 (L42).
+  shiny::observeEvent(input$wz_fill, {
+    move <- strsplit(input$wz_fill_move %||% "", "\t", fixed = TRUE)[[1L]]
+    if (length(move) != 2L) return()
+    age <- suppressWarnings(as.numeric(input$wz_age %||% NA))
+    res <- .pex_wizard_fit_boxes(if (is.function(fitted)) fitted(), move[1L], move[2L],
+                                 if (length(age) == 1L) age else NA, .pex_lines(input$wz_traits))
+    if (!is.null(res$error)) return(shiny::showNotification(res$error, type = "warning"))
+    for (id in names(res$values)) session$sendInputMessage(id, list(value = res$values[[id]]))
+    shiny::showNotification(res$note, type = "message")
+  })
   shiny::observeEvent(list(input$wz_states, input$wz_start), {
     living <- .pex_lines(input$wz_states)
     waits <- setdiff(living[-length(living)], input$wz_start)

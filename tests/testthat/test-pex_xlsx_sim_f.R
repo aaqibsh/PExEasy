@@ -270,6 +270,26 @@ test_that("a builder simulation with a life table and a characteristic gained re
   expect_true(any(grepl("PexHpiecewise(", code, fixed = TRUE)))
 })
 
+test_that("qcurve() and hcurve() reach the macro with R's defaults (L42)", {
+  m <- pex_model(
+    type = "des", name = "Own curves", strategies = "S1",
+    settings = pex_settings(patients = 5L),
+    items = data.frame(name = c("luck", "h"), level = "patient",
+                       expression = c("qexp(runif(1))", "0"), output = FALSE),
+    events = data.frame(name = c("start", "death")),
+    reactions = data.frame(
+      event = c("", "", "start"), action = c("schedule", "schedule", "set"),
+      target = c("start", "death", "h"),
+      expression = c("0", "qcurve(runif(1), \"weibull\", 1.3, 9)",
+                     "hcurve(0, 1, \"lognormal\", 1.8, 0.9, keep = 2)")),
+    outcomes = data.frame(variable = "h", kind = "other", accrual = "instant"))
+  code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
+  expect_true(any(grepl("\"weibull\", 1.3, 9.0, 0.0, 1.0, PEX_INF, 0.0, Empty)", code,
+                        fixed = TRUE)))
+  expect_true(any(grepl("PexHcurve(0.0, 1.0, \"lognormal\", 1.8, 0.9, 1.0, 2.0, 0.0)", code,
+                        fixed = TRUE)))
+})
+
 test_that("changes at set times reach the macro", {
   m <- unclass(pex_example("ssd_sim"))
   m$calculations <- data.frame(name = "c_sicker", description = "",

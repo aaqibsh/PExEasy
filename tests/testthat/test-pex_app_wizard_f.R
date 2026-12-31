@@ -1417,6 +1417,66 @@ test_that("a simulation's place people wait for takes one on arriving, in turn (
                    pex_run(open)$summary[c("cost", "qaly")])
 })
 
+test_that("a simulation's move can follow a fitted curve, each person's own (L42)", {
+  # An exponential curve with a coefficient on a characteristic is the yearly
+  # number with that hazard ratio: the curves' draws, the strategy's effect
+  # that lasts and fades, and the draws again at a gain agree with the
+  # builder's own.
+  base <- function(...) {
+    wizard_sim(patients = 200, age = 60, age_sd = 8, traits = "Smoker",
+               trait_shares = c(Smoker = 30), trait_gains = c(Smoker = 8),
+               effect_years = c(Statin = 3), effect_fade = c(Statin = 2), ...)
+  }
+  by_number <- base(moves = data.frame(from = c("Healthy", "Sick"), to = c("Sick", "Dead"),
+                                       number = c(15, 20)),
+                    trait_effects = data.frame(trait = "Smoker", from = "Healthy", to = "Sick",
+                                               hr = exp(0.4)))
+  by_curve <- base(moves = data.frame(from = "Sick", to = "Dead", number = 20),
+                   move_curves = data.frame(from = "Healthy", to = "Sick", dist = "exponential",
+                                            a = -log(1 - 0.15), b = NA),
+                   curve_coefs = data.frame(from = "Healthy", to = "Sick", covariate = "Smoker",
+                                            coefficient = 0.4))
+  m <- .pex_wizard_model(by_curve)
+  r1 <- pex_run(.pex_wizard_model(by_number))
+  r2 <- pex_run(m)
+  expect_equal(r2$summary[c("cost", "qaly", "ly")], r1$summary[c("cost", "qaly", "ly")],
+               tolerance = 1e-12)
+  expect_equal(r2$patients$ly, r1$patients$ly, tolerance = 1e-12)
+  pr <- m$parameters
+  expect_identical(pr$name[pr$name %in% c("healthy_sick_rate", "healthy_sick_smoker")],
+                   c("healthy_sick_rate", "healthy_sick_smoker"))
+  expect_true(all(pr$dist[startsWith(pr$name, "healthy_sick")] == "fixed"))
+  rx <- m$reactions
+  expect_match(rx$expression[rx$target == "to_sick" & rx$event == ""][1L],
+               paste("qcurve(runif(1), dist = \"exponential\", a = healthy_sick_rate *",
+                     "exp(healthy_sick_smoker * with_smoker), b = 1"), fixed = TRUE)
+  expect_match(m$description, "follows fitted curves (step 4), each person's own", fixed = TRUE)
+  # With everyone of one age, the coefficient of age is the curve's scale at
+  # that age; with ages that differ, each person's curve is their own, not
+  # the curve at the average age (L42).
+  weibull <- function(age_sd, scale, age_coef) {
+    wizard_sim(patients = 200, age = 60, age_sd = age_sd,
+               moves = data.frame(from = "Sick", to = "Dead", number = 20),
+               move_curves = data.frame(from = "Healthy", to = "Sick", dist = "weibull", a = 1.3,
+                                        b = scale),
+               curve_coefs = if (age_coef != 0) {
+                 data.frame(from = "Healthy", to = "Sick", covariate = "age",
+                            coefficient = age_coef)
+               })
+  }
+  at_age <- \(age_sd) pex_run(.pex_wizard_model(weibull(age_sd, 12 * exp(-0.03 * (60 + 0)), 0)))
+  own <- \(age_sd) pex_run(.pex_wizard_model(weibull(age_sd, 12, -0.03)))
+  expect_equal(own(NA)$summary$qaly, at_age(NA)$summary$qaly, tolerance = 1e-14)
+  expect_false(isTRUE(all.equal(own(8)$summary$qaly, at_age(8)$summary$qaly)))
+  # A move that follows a curve is not drawn again a year after arriving.
+  a2 <- weibull(NA, 12, -0.03)
+  a2$moves <- data.frame(from = c("Healthy", "Sick"), to = c("Dead", "Dead"), number = c(2, 20))
+  a2$first_year <- data.frame(from = "Healthy", to = "Dead", number = 10)
+  rx2 <- .pex_wizard_model(a2)$reactions
+  expect_false(any(rx2$event == "year_in_healthy" & rx2$target == "to_sick"))
+  expect_true(any(rx2$event == "year_in_healthy" & rx2$target == "to_dead"))
+})
+
 test_that("the checks of a simulation's answers say what to change", {
   check <- function(step, ...) .pex_wizard_check(wizard_sim(...), step)
   expect_match(check(3, age_sd = 10), "^Step 3\\..*needs the age")
@@ -1685,6 +1745,43 @@ test_that("the checks of a place people wait for say what to change (L47, D398)"
   expect_match(check(state = "Sick", name = "", units = 3), "Name the places people wait for")
   expect_match(check(state = "Sick", name = "Beds", units = 2.5), "whole number of 1 or more")
   expect_match(check(state = "Sick", name = "Beds", units = 0), "whole number of 1 or more")
+})
+
+test_that("the checks of a move's fitted curve say what to change (L42)", {
+  curve <- function(dist = "weibull", a = 1.3, b = 12, coefs = NULL, ...) {
+    wizard_sim(age = 60, traits = "Smoker", trait_shares = c(Smoker = 30),
+               moves = data.frame(from = "Sick", to = "Dead", number = 20),
+               move_curves = data.frame(from = "Healthy", to = "Sick", dist = dist, a = a, b = b),
+               curve_coefs = coefs, ...)
+  }
+  check <- \(..., step = 4) .pex_wizard_check(curve(...), step)
+  expect_null(check())
+  expect_null(check(dist = "lognormal", a = -0.5, b = 0.8))
+  expect_null(check(coefs = data.frame(from = "Healthy", to = "Sick",
+                                       covariate = c("age", "Smoker"), coefficient = c(-0.03, 1))))
+  expect_match(check(dist = "gamma"), "^Step 4\\. Choose the fitted curve of the move from")
+  expect_match(check(a = 0), "The shape of the Weibull curve of the move from Healthy to Sick")
+  expect_match(check(dist = "exponential", a = -1, b = NA), "rate of the exponential curve")
+  expect_match(check(b = NA), "The scale of the Weibull curve of the move from Healthy to Sick")
+  both <- curve()
+  both$moves <- data.frame(from = c("Healthy", "Sick"), to = c("Sick", "Dead"), number = c(10, 20))
+  expect_match(.pex_wizard_check(both, 4), "has a yearly number and a fitted curve")
+  expect_match(check(first_year = data.frame(from = "Healthy", to = "Sick", number = 5)),
+               "give it no first-year number")
+  expect_match(check(coefs = data.frame(from = "Healthy", to = "Sick", covariate = "Tall",
+                                        coefficient = 1)), "There is no characteristic 'Tall'")
+  expect_match(check(coefs = data.frame(from = "Sick", to = "Dead", covariate = "age",
+                                        coefficient = 1)), "has no fitted curve")
+  expect_match(check(age = NA, coefs = data.frame(from = "Healthy", to = "Sick",
+                                                  covariate = "age", coefficient = 1)),
+               "needs the age at the start")
+  expect_match(check(trait_effects = data.frame(trait = "Smoker", from = "Healthy", to = "Sick",
+                                                hr = 2), step = 5),
+               "^Step 5\\. The move from Healthy to Sick follows a fitted curve")
+  # Fitted curves are a simulation's alone.
+  markov <- curve()
+  markov$type <- "markov"
+  expect_equal(nrow(.pex_wizard_tidy(markov)$move_curves), 0L)
 })
 
 test_that("the checks of the years that effects and yearly costs last say what to change", {
@@ -2551,6 +2648,27 @@ test_that(".pex_wizard_answers reads a place people wait for (L47, D398)", {
   expect_null(.pex_wizard_answers(\(x) inputs[[x]])$queue)
 })
 
+test_that(".pex_wizard_answers reads the moves given by fitted curves (L42)", {
+  id <- .pex_wizard_id
+  inputs <- list(wz_strategies = "A\nB", wz_states = "Well\nSick\nDead", wz_start = "Well",
+                 wz_type = "des", wz_patients = 1000, wz_horizon = 10, wz_discount = 3,
+                 wz_wtp = 1, wz_age = 60, wz_traits = "Smoker")
+  inputs[[id("wz_mv", "Sick", "Dead")]] <- 20
+  inputs[[id("wz_cd", "Well", "Sick")]] <- "weibull"
+  inputs[[id("wz_ca", "Well", "Sick")]] <- 1.3
+  inputs[[id("wz_cb", "Well", "Sick")]] <- 12
+  inputs[[id("wz_cc", "Well", "Sick", "age")]] <- -0.03
+  inputs[[id("wz_cc", "Well", "Sick", "Smoker")]] <- 0.5
+  inputs[[id("wz_hr", "B", "Well", "Sick")]] <- 0.7
+  a <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_equal(a$move_curves, data.frame(from = "Well", to = "Sick", dist = "weibull", a = 1.3,
+                                         b = 12))
+  expect_equal(a$curve_coefs$coefficient, c(-0.03, 0.5))
+  expect_equal(a$effects, data.frame(strategy = "B", from = "Well", to = "Sick", hr = 0.7))
+  inputs$wz_type <- "markov"
+  expect_null(.pex_wizard_answers(\(x) inputs[[x]])$move_curves)
+})
+
 test_that(".pex_wizard_answers reads the years that effects and yearly costs last", {
   id <- .pex_wizard_id
   inputs <- list(wz_strategies = "A\nB\nC", wz_states = "Well\nDead", wz_start = "Well",
@@ -2619,6 +2737,88 @@ test_that("step 4 of a simulation asks for a place people wait for (L47, D398)",
   for (x in c("wz_queue_state", "wz_queue_name", "wz_queue_units")) {
     expect_match(html, paste0('id="', x, '"'), fixed = TRUE, label = x)
   }
+})
+
+test_that("a curve fitted on the Fit page fills a move's boxes in years (L42)", {
+  fit <- function(dist, unit, values, label = dist,
+                  pars = .pex_wizard_curve_families[[dist]]$pars) {
+    structure(list(curve = list(name = "x", distribution = dist, label = label, unit = unit,
+                                clock = "time"),
+                   parameters = data.frame(name = c(paste0("x_", pars), "x_age", "x_smoker"),
+                                           value = values)),
+              class = "pex_survival_fit")
+  }
+  id <- .pex_wizard_id
+  t <- c(0.5, 2, 7)
+  surv <- \(dist, t, a, b) {
+    f <- get(paste0("surv_", dist))
+    if (dist == "exponential") f(t, a) else f(t, a, b)
+  }
+  cases <- list(exponential = c(0.02, NA), weibull = c(1.4, 60), weibull_ph = c(0.8, 0.01),
+                gompertz = c(0.004, 0.01), loglogistic = c(1.6, 40), lognormal = c(3.5, 0.9))
+  for (dist in names(cases)) {
+    v <- cases[[dist]]
+    x <- fit(dist, "months", c(v[!is.na(v)], -0.02, 0.4))
+    r <- .pex_wizard_fit_boxes(x, "Healthy", "Sick", 60, "Smoker")$values
+    expect_identical(r[[id("wz_cd", "Healthy", "Sick")]], dist)
+    b <- r[[id("wz_cb", "Healthy", "Sick")]]
+    # The curve in years gives the fit's survival in months at the same times.
+    expect_equal(surv(dist, t, r[[id("wz_ca", "Healthy", "Sick")]], if (is.numeric(b)) b),
+                 surv(dist, 12 * t, v[1L], v[2L]), tolerance = 1e-12, label = dist)
+    expect_identical(r[[id("wz_cc", "Healthy", "Sick", "age")]], -0.02)
+    expect_identical(r[[id("wz_cc", "Healthy", "Sick", "Smoker")]], 0.4)
+    expect_identical(r[[id("wz_mv", "Healthy", "Sick")]], "")
+  }
+  years <- .pex_wizard_fit_boxes(fit("weibull", "years", c(1.4, 5, -0.02, 0.4)), "Healthy", "Sick",
+                                 60, "Smoker")
+  expect_match(years$note, "name the fit healthy_sick on the Fit page", fixed = TRUE)
+  expect_match(.pex_wizard_fit_boxes(fit("gamma", "years", c(1, 1, 0, 0),
+                                         pars = c("shape", "rate")), "Healthy", "Sick", 60,
+                                     "Smoker")$error, "The Fit page's curve is gamma")
+  expect_match(.pex_wizard_fit_boxes(fit("weibull", "years", c(1.4, 5, -0.02, 0.4)), "Healthy",
+                                     "Sick", 60, "Woman")$error,
+               "The covariate smoker of the Fit page's curve is neither the age nor")
+  expect_match(.pex_wizard_fit_boxes(NULL, "Healthy", "Sick", 60, "Smoker")$error,
+               "Fit a curve on the Fit page")
+})
+
+test_that("Fill from the Fit page fills a move's boxes of step 4 (L42)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  fake <- structure(list(curve = list(name = "x", distribution = "weibull", label = "Weibull",
+                                      unit = "years", clock = "time"),
+                         parameters = data.frame(name = c("x_shape", "x_scale", "x_age"),
+                                                 value = c(1.4, 9, -0.02))),
+                    class = "pex_survival_fit")
+  server <- function(input, output, session) {
+    .pex_wizard_server(input, output, session, \(...) NULL, fitted = \() fake)
+  }
+  shiny::testServer(server, {
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(wz_age = 60, wz_traits = "", wz_fill_move = "Healthy\tSick", wz_fill = 1)
+    expect_identical(sent[[.pex_wizard_id("wz_cd", "Healthy", "Sick")]]$value, "weibull")
+    expect_identical(sent[[.pex_wizard_id("wz_cb", "Healthy", "Sick")]]$value, 9)
+    expect_identical(sent[[.pex_wizard_id("wz_cc", "Healthy", "Sick", "age")]]$value, -0.02)
+    expect_identical(sent[[.pex_wizard_id("wz_mv", "Healthy", "Sick")]]$value, "")
+  })
+})
+
+test_that("step 4 of a simulation asks for moves given by fitted curves (L42)", {
+  skip_if_not_installed("shiny")
+  id <- .pex_wizard_id
+  a <- .pex_wizard_tidy(wizard_sim(age = 60, traits = "Smoker", trait_shares = c(Smoker = 30)))
+  html <- as.character(.pex_wizard_moves_ui(a, \(x) if (x == id("wz_cd", "Healthy", "Sick"))
+    "lognormal"))
+  for (x in c(id("wz_cd", "Healthy", "Sick"), id("wz_ca", "Sick", "Dead"),
+              id("wz_cb", "Healthy", "Dead"), id("wz_cc", "Healthy", "Sick", "age"),
+              id("wz_cc", "Sick", "Dead", "Smoker"))) {
+    expect_match(html, paste0('id="', x, '"'), fixed = TRUE, label = x)
+  }
+  expect_match(html, '<option value="lognormal" selected>', fixed = TRUE)
+  markov <- as.character(.pex_wizard_moves_ui(.pex_wizard_tidy(wizard_answers()), \(x) NULL))
+  expect_false(grepl("wz_cd", markov, fixed = TRUE))
 })
 
 test_that("the dialogue asks for events in step 2 and for their numbers in steps 4 to 7", {

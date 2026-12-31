@@ -508,6 +508,67 @@ live_models <- function() {
       currency = "EUR", discount = 3, wtp = 30000,
       queue = list(state = "Sick", name = "Beds", units = units)))
   }
+  # Round 8: the builder's moves given by fitted curves, each person's own by
+  # age and a characteristic gained (L42).
+  wizard_curves <- function() {
+    .pex_wizard_model(list(
+      name = "Curves", type = "des", strategies = c("No statin", "Statin"),
+      states = c("Healthy", "Sick", "Dead"), start = "Healthy", age = 60, age_sd = 8,
+      other_death = 1, horizon = 15, cycle = "year", patients = 150,
+      moves = data.frame(from = "Healthy", to = "Dead", number = 2),
+      move_curves = data.frame(from = c("Healthy", "Sick"), to = c("Sick", "Dead"),
+                               dist = c("weibull", "lognormal"), a = c(1.3, 1.6),
+                               b = c(14, 0.9)),
+      curve_coefs = data.frame(from = c("Healthy", "Healthy", "Sick"),
+                               to = c("Sick", "Sick", "Dead"),
+                               covariate = c("age", "Smoker", "age"),
+                               coefficient = c(-0.02, -0.4, -0.015)),
+      effects = data.frame(strategy = "Statin", from = c("Healthy", "Sick"),
+                           to = c("Sick", "Dead"), hr = c(0.5, 0.8)),
+      effect_years = c(Statin = 3), effect_fade = c(Statin = 2),
+      state_costs = c(Healthy = 100, Sick = 2000), utilities = c(Healthy = 0.9, Sick = 0.6),
+      events = "Fall", event_rates = data.frame(event = "Fall", state = c("Healthy", "Sick"),
+                                                rate = c(0.5, 1)),
+      currency = "EUR", discount = 3, wtp = 30000, traits = "Smoker",
+      trait_shares = c(Smoker = 25), trait_gains = c(Smoker = 6)))
+  }
+  # Round 8: each person's own fitted curve (L42), drawn by qcurve() with a
+  # strategy's hazard ratio that lasts and fades, and drawn again by hcurve()
+  # and qcurve() at a gain, each person keeping their luck.
+  curve_sim <- function(dist, a, b) {
+    curve <- paste0("dist = \"", dist, "\", a = ", a, ", b = ", b)
+    pex_model(
+      type = "des", name = paste("Each person's own", dist, "curve"),
+      settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03, patients = 120L),
+      strategies = c("Usual", "New"),
+      parameters = data.frame(name = c("hr_new", "c_year", "years_full", "years_fade"),
+                              value = c(0.6, 1000, 3, 2)),
+      items = data.frame(
+        name = c("age", "luck", "hr_now", "c_on", "u_on"),
+        level = c("patient", "patient", "patient_strategy", "patient_strategy",
+                  "patient_strategy"),
+        expression = c("rnorm(1, 60, 8)", "qexp(runif(1))",
+                       "ifelse(strategy == \"New\", hr_new, 1)", "c_year", "0.8"),
+        output = FALSE),
+      events = data.frame(name = c("start", "gain", "death", "horizon")),
+      reactions = data.frame(
+        event = c("", "", "", "", "gain", "gain", "gain", "death", "horizon"),
+        action = c("schedule", "schedule", "schedule", "schedule", "set", "set", "schedule",
+                   "end", "end"),
+        target = c("start", "death", "gain", "horizon", "luck", "hr_now", "death", "", ""),
+        expression = c("0",
+                       paste0("qcurve(", curve, ", hr = hr_now, keep = years_full, ",
+                              "fade = years_fade, hazard = luck)"),
+                       "2", "30",
+                       paste0("luck - hcurve(0, time, ", curve, ", hr = hr_now, ",
+                              "keep = years_full, fade = years_fade)"),
+                       "hr_now * 1.5",
+                       paste0("time + qcurve(", curve, ", from = time, hr = hr_now, ",
+                              "keep = years_full - time, fade = years_fade, hazard = luck)"),
+                       "", "")),
+      outcomes = data.frame(variable = c("c_on", "u_on"), kind = c("cost", "qaly"),
+                            accrual = "ongoing"))
+  }
   # Stage 6d: patients who arrive over time (D330), at random and in turn
   # (with outcomes counted per cycle, whose cycles start at the arrival).
   arriving <- function(ex, arrival) {
@@ -579,6 +640,13 @@ live_models <- function() {
     wizard_gain_life = wizard_gain("life"),
     wizard_gain_gompertz = wizard_gain("gompertz"),
     wizard_queue = wizard_queue(4),
+    wizard_curves = wizard_curves(),
+    curve_sim_weibull = curve_sim("weibull", "1.3", "9 * exp(-0.03 * (age - 60))"),
+    curve_sim_weibull_ph = curve_sim("weibull_ph", "0.8", "0.08 * exp(0.03 * (age - 60))"),
+    curve_sim_exponential = curve_sim("exponential", "0.1 * exp(0.03 * (age - 60))", "1"),
+    curve_sim_gompertz = curve_sim("gompertz", "-0.05", "0.15 * exp(0.03 * (age - 60))"),
+    curve_sim_loglogistic = curve_sim("loglogistic", "0.9", "6 * exp(-0.03 * (age - 60))"),
+    curve_sim_lognormal = curve_sim("lognormal", "1.8 - 0.03 * (age - 60)", "0.9"),
     ssd_sim_changes = ssd_sim_changes,
     ssd_sim_changes_backward = ssd_sim_changes_backward,
     ssd_sim_shared = shared(pex_example("ssd_sim")),
@@ -874,6 +942,10 @@ dsa_reruns <- list(ssd_sim_dsarun = list(base = "ssd_sim", patients = 300L),
                                                  settings = list(event_streams = TRUE),
                                                  vary = c("omr", "rrr", "lngamma"),
                                                  only = c("omr", "rrr", "lngamma")),
+                   wizard_curves_dsarun = list(base = "wizard_curves", patients = 80L,
+                                               vary = c("hr_statin_healthy_sick",
+                                                        "c_sick"),
+                                               only = c("hr_statin_healthy_sick", "c_sick")),
                    wizard_queue_dsarun = list(base = "wizard_queue", patients = 100L,
                                               vary = c("p_healthy_sick", "u_sick"),
                                               only = c("p_healthy_sick", "u_sick")),

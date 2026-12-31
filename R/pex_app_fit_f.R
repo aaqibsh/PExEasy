@@ -2233,7 +2233,7 @@
     invisible(!is.null(d))
   }
 
-  list(data = file_data, rebuilt = rebuilt, fits = fits, curve = typed,
+  list(data = file_data, rebuilt = rebuilt, fits = fits, curve = typed, chosen = use_curve,
        digitizer = .pex_dg_server(input, output, session), session_part = session_part,
        restore = restore)
 }

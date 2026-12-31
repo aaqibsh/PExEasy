@@ -291,20 +291,38 @@
   NULL
 }
 
+# The fitted curves a simulation's move can be (L42), by the names of
+# qcurve(): each one's label, its parameters a and b in qcurve()'s order (as
+# flexsurv names them) and its location parameter, which covariates change:
+# times exp() of their coefficients times their values, or plus them for the
+# lognormal curve's meanlog.
+.pex_wizard_curve_families <- list(
+  exponential = list(label = "exponential", pars = "rate", location = 1L),
+  weibull = list(label = "Weibull", pars = c("shape", "scale"), location = 2L),
+  weibull_ph = list(label = "Weibull (proportional hazards)", pars = c("shape", "scale"),
+                    location = 2L),
+  gompertz = list(label = "Gompertz", pars = c("shape", "rate"), location = 2L),
+  loglogistic = list(label = "log-logistic", pars = c("shape", "scale"), location = 2L),
+  lognormal = list(label = "lognormal", pars = c("meanlog", "sdlog"), location = 1L))
+
 # The moves that happen: those with a number above 0 in the table of moves of
-# step 4 or in that of the first year in a state (D165), in the order of the
-# states, with `number` (0 where its box in the table of moves is blank) and
-# `first`, its first-year number (NA where blank).
+# step 4 or in that of the first year in a state (D165), and in a simulation
+# those given by fitted curves (L42), in the order of the states, with
+# `number` (0 where its box in the table of moves is blank) and `first`, its
+# first-year number (NA where blank).
 .pex_wizard_up <- function(a) {
   id <- .pex_wizard_pid
   mv <- a$moves
   fy <- a$first_year
-  out <- unique(rbind(mv[c("from", "to")], fy[c("from", "to")]))
+  cv <- a$move_curves
+  if (is.null(cv)) cv <- data.frame(from = character(0), to = character(0))
+  out <- unique(rbind(mv[c("from", "to")], fy[c("from", "to")], cv[c("from", "to")]))
   pair <- id(out$from, out$to)
   k <- match(pair, id(mv$from, mv$to))
   out$number <- ifelse(is.na(k), 0, mv$number[k])
   out$first <- fy$number[match(pair, id(fy$from, fy$to))]
-  out <- out[which(out$number > 0 | out$first > 0), , drop = FALSE]
+  out <- out[which(out$number > 0 | out$first > 0 | pair %in% id(cv$from, cv$to)), ,
+             drop = FALSE]
   out <- out[order(match(out$from, a$states), match(out$to, a$states)), , drop = FALSE]
   rownames(out) <- NULL
   out
@@ -412,6 +430,11 @@
   a$trait_effects <- table(a$trait_effects, c("trait", "from", "to", "hr"))
   a$trait_other <- named(a$trait_other)
   a$trait_event_effects <- table(a$trait_event_effects, c("trait", "event", "rr"))
+  # Moves given by fitted curves (L42): each move's distribution and two
+  # parameters, and the coefficients of its covariates ("age" or a
+  # characteristic).
+  a$move_curves <- table(a$move_curves, c("from", "to", "dist", "a", "b"), c("a", "b"))
+  a$curve_coefs <- table(a$curve_coefs, c("from", "to", "covariate", "coefficient"))
   # A place people wait for (L47, D398): its state ("" for none), name and
   # number of places.
   q <- a$queue
@@ -437,6 +460,11 @@
   a$branch_costs <- named(a$branch_costs)
   a$leaf_qalys <- named(a$leaf_qalys)
   if (.pex_wizard_none(a$type)) a$type <- "markov"
+  # Fitted curves are a simulation's alone.
+  if (!identical(a$type, "des")) {
+    a$move_curves <- a$move_curves[0L, , drop = FALSE]
+    a$curve_coefs <- a$curve_coefs[0L, , drop = FALSE]
+  }
   a$ranges <- if (is.null(a$ranges)) 0 else suppressWarnings(as.numeric(a$ranges))[1L]
   a
 }
@@ -715,6 +743,75 @@
       return(paste0("The number of times a year that ", twice[1L], " happens in ", twice[2L],
                     " is given more than once."))
     }
+    # Moves given by fitted curves (L42), in a simulation.
+    fc <- a$move_curves
+    fam <- .pex_wizard_curve_families
+    positive <- \(x) is.finite(x) && x > 0
+    for (k in seq_len(nrow(fc))) {
+      from <- fc$from[k]
+      to <- fc$to[k]
+      move <- paste("the move from", from, "to", to)
+      if (!(from %in% living && to %in% a$states && from != to)) {
+        return(paste0("There is no move from ", from, " to ", to, ": moves go from a living ",
+                      "state to another state."))
+      }
+      dist <- fc$dist[k]
+      if (!(dist %in% names(fam))) {
+        return(paste0("Choose the fitted curve of ", move, " from the list."))
+      }
+      pars <- fam[[dist]]$pars
+      ok_a <- if (dist %in% c("gompertz", "lognormal")) is.finite(fc$a[k]) else positive(fc$a[k])
+      if (!ok_a) {
+        return(paste0("The ", pars[1L], " of the ", fam[[dist]]$label, " curve of ", move,
+                      " must be a number", if (!(dist %in% c("gompertz", "lognormal"))) {
+                        " above 0"
+                      }, "."))
+      }
+      if (dist != "exponential" && !positive(fc$b[k])) {
+        return(paste0("The ", pars[2L], " of the ", fam[[dist]]$label, " curve of ", move,
+                      " must be a number above 0."))
+      }
+      pair <- paste(from, to, sep = "\r")
+      if (pair %in% paste(mv$from[mv$number > 0], mv$to[mv$number > 0], sep = "\r")) {
+        return(paste0("The move from ", from, " to ", to, " has a yearly number and a fitted ",
+                      "curve: give one of them."))
+      }
+      if (pair %in% paste(fy$from, fy$to, sep = "\r")) {
+        return(paste0("The move from ", from, " to ", to, " follows a fitted curve, which holds ",
+                      "from the time people arrive in ", from, ": give it no first-year number."))
+      }
+    }
+    twice <- .pex_wizard_repeat(fc$from, fc$to)
+    if (!is.null(twice)) {
+      return(paste0("The fitted curve of the move from ", twice[1L], " to ", twice[2L], " is ",
+                    "given more than once."))
+    }
+    cc <- a$curve_coefs
+    for (k in seq_len(nrow(cc))) {
+      from <- cc$from[k]
+      to <- cc$to[k]
+      cov <- cc$covariate[k]
+      if (!(paste(from, to, sep = "\r") %in% paste(fc$from, fc$to, sep = "\r"))) {
+        return(paste0("The move from ", from, " to ", to, " has no fitted curve, so it takes no ",
+                      "coefficient of ", cov, "."))
+      }
+      if (cov == "age" && .pex_wizard_none(a$age)) {
+        return(paste0("The coefficient of age of the curve of the move from ", from, " to ", to,
+                      " needs the age at the start (step 3)."))
+      }
+      if (cov != "age" && !(cov %in% a$traits)) {
+        return(paste0("There is no characteristic '", cov, "' in step 3."))
+      }
+      if (!is.finite(cc$coefficient[k])) {
+        return(paste0("The coefficient of ", cov, " of the curve of the move from ", from,
+                      " to ", to, " must be a number."))
+      }
+    }
+    twice <- .pex_wizard_repeat(cc$from, cc$to, cc$covariate)
+    if (!is.null(twice)) {
+      return(paste0("The coefficient of ", twice[3L], " of the curve of the move from ",
+                    twice[1L], " to ", twice[2L], " is given more than once."))
+    }
     # A place people wait for (L47, D398), in a simulation.
     q <- a$queue
     if (a$type == "des" && nzchar(q$state %||% "")) {
@@ -965,6 +1062,13 @@
       if (!(is.finite(te$hr[k]) && te$hr[k] >= 0)) {
         return(paste0("The hazard ratio of the characteristic ", t, " for moving from ", from,
                       " to ", to, " must be a number of 0 or more."))
+      }
+      # A fitted curve's coefficients give the characteristics' effects (L42).
+      if (paste(from, to, sep = "\r") %in% paste(a$move_curves$from, a$move_curves$to,
+                                                 sep = "\r")) {
+        return(paste0("The move from ", from, " to ", to, " follows a fitted curve, whose ",
+                      "coefficients give the effects of the characteristics (step 4): give no ",
+                      "hazard ratio of ", t, " for it."))
       }
     }
     twice <- .pex_wizard_repeat(te$trait, te$from, te$to)

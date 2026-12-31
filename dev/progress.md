@@ -678,6 +678,81 @@ round 8, before the testing pass).
   count events while effects last" each get one review prompt more than
   they expect.
 
+### Round 8: fitted curves with each person's covariates in the builder (L42 option (a))
+
+The owner's answer of 31 December 2026 ("2a"): L42 now, before the testing
+pass. The builder's simulations take no fitted curves yet (every move is a
+yearly number), so curves come first, then each person's covariates.
+
+- Design: a move of step 4 may be a fitted curve instead of a yearly
+  number: its distribution, its parameters (in years, from the time the
+  person arrived in the state, or from the start for the first state) and
+  the coefficients of covariates on its location parameter, as flexsurv
+  reports them (the scale of the Weibull and log-logistic curves, the rate
+  of the exponential, Weibull PH and Gompertz curves, the mean of the log
+  of a lognormal curve): each person's age when the curve starts, and
+  whether they have each characteristic of step 3. Each person's curve is
+  then their own (not the curve at the average person, L42), the strategy's
+  hazard ratios of step 5 multiply its hazard (exactly, with S(t)^hr), with
+  their years and fading, and a characteristic gained (L47, D390) changes
+  the curve from then on, each person keeping their luck.
+- The draws, exactly: each move from one number of an exponential
+  distribution of rate 1 (the cumulative hazard at which it happens, as the
+  builder's rates already do), by two simulation functions in the manner of
+  qpiecewise() and hpiecewise(): qcurve(), the time at which a curve's
+  cumulative hazard, times a hazard ratio that lasts some years and then
+  falls evenly to 1, reaches the number; hcurve(), that cumulative hazard
+  between two times. Closed forms where they exist (the exponential,
+  Weibull and Gompertz curves' integrals); elsewhere a fixed rule of
+  integration; the time in a fading effect by bisection, the same in R and
+  the macro.
+- Batches: 8a qcurve() and hcurve() in R and the live workbook's macro (six
+  families: exponential, Weibull, Weibull PH, Gompertz, log-logistic,
+  lognormal); 8b the builder's curves, covariates, effects and gains; 8c a
+  curve fitted on the Fit page fills a move's boxes, with the parameters
+  named as pex_add_survival_fit() names them, so that adding the fit after
+  Create brings its joint uncertainty; 8d other families, on the owner's
+  answer (gamma and generalised gamma need R's gamma functions in the
+  macro; splines, cure models, the generalised F, poly-Weibull and
+  fractional polynomials need inversion by search).
+- 8a, result (31 December 2026): qcurve() and hcurve() in
+  R/pex_des_curve_f.R, in the formulas' whitelist (a signed like a Gompertz
+  shape), the app's help and the macro (PexQcurve, PexHcurve, each step in
+  R's order). Each family's qcurve() is its quantile to 1e-13; with ratios
+  that last and fade, against integrate() and uniroot() by parts, to 1e-15
+  in a first check (1e-9 in the test); hcurve() gives the number back to
+  1e-15. The bisection stops when its midpoint is an end, which gives the
+  numbers of 100 halvings (lognormal in LibreOffice: 133 seconds for 120
+  people before, 72 after). LibreOffice: a simulation per family (each
+  person's own curve by age, a ratio that lasts 3 years and fades over 2, a
+  gain at year 2 drawn again by hcurve() and qcurve()) matches PExEasy
+  patient by patient (5.0e-15 or better). Tests run once:
+  test-pex_des_curve_f.R (94), the macro's translation (2), the help (2).
+- 8b, result (31 December 2026, D399): step 4 of a simulation takes moves
+  given by fitted curves (a section that opens on a click), read by the
+  answers, checked in steps 4 and 5, drawn by qcurve() on arriving with each
+  strategy's ratio (lasting, fading) and drawn again at a gain by hcurve()
+  and qcurve(); the parameters named as a fit's and kept out of the
+  ranges; step 8's prompt on a characteristic that changes nothing counts
+  the curves' coefficients. An exponential curve with a coefficient equals
+  the yearly number with that hazard ratio to 3e-16 (patients' life years
+  to 5e-15); one age: the coefficient of age equals the scale at that age.
+  LibreOffice: wizard_curves (1.0e-14) and its one-way reruns (1.3e-15).
+  Tests run once: the builder's new blocks (51 with their neighbours). The
+  moves table keeps its columns, so its test is unchanged.
+- 8c, result (31 December 2026, D399): Fill from the Fit page in step 4's
+  curves section (the Fit page's server gives its chosen curve to the
+  builder's). Each family's parameters in months, converted, give the
+  fit's survival at the same times in years to 1e-12; a fit in months and
+  the same data fitted in years give the same boxes; refusals in plain
+  words. Tests run once: the two new blocks with the dialogue's (45).
+- Tests: each family's qcurve() against its quantile function (no effect),
+  against numerical integration and uniroot() (effects that last and fade),
+  hcurve() and qcurve() inverse to each other; the macro's against R's in
+  LibreOffice; the builder's curves: with covariates at their means the
+  curve is the fit's at the average person, each person's own otherwise;
+  a hazard ratio of 1 changes nothing; a gain keeps each person's luck.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
