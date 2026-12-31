@@ -1,5 +1,6 @@
 # PExEasy 1.0.0
 
+* pex_network(): a row of probabilities or values can name several states of a parent, such as Severity = mild|moderate, and for a parent whose states are numbers a range, such as Age >= 65 or Age = 40..64 (survey A18), so that each probability is written once; of the rows that hold, those naming the most parents win, then the row with the fewest of their states, and the live workbook follows.
 * Linked subtrees: a tree whose template holds a node linked and opened earlier in the same pass is no longer refused by the checks (survey L13).
 * pex_diagram_svg() draws a decision tree's linked subtrees open level by level (open), each link left closed drawn with an arrow, and a Markov model with a tree in front as one picture, the tree's end nodes leading into its states (front; survey L13): pex_tree_front() keeps the tree as joined, and the app's Transitions page puts a saved tree in front of the model and draws it.
 * pex_travel_table() turns travel times between places into a table with two keys, and simulations' items and reactions read the model's tables with lookup() and lookup_linear() (survey C38): patients move between places during a run, such as a transfer to a hospital by road; the page Access to care puts the facilities' travel times into the model, and the live workbook's macro reads the tables from the workbook.

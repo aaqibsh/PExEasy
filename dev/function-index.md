@@ -1513,25 +1513,26 @@
 - `.pex_step_breakpoint()` [L255–302]: The test of a breakpoint (survey M14), after each event: the event is one of `at` (if given) and `when`, a model formula of the values of the patient whose event it was, is true (if given)
 
 **`R/pex_network_f.R`** — Bayesian networks and influence diagrams (item 144)
-- `pex_network()` [L60–175]: nodes, probabilities (most specific parents' group wins), values and restrictions checked into tables, noisy-OR/MAX parts and value tables; `print.pex_network()` [L428–440]
-- `.pex_net_frame()` [L179–202]: a table with its columns' defaults and types; `.pex_net_split()` [L204–208] / `.pex_net_config()` [L212–237]: lists and "Node = state" text; `.pex_net_topo()` [L241–251]: the nodes in order (cycles refused)
-- `.pex_fac_vars()` [L446–446] / `.pex_fac_index()` [L448–458] / `.pex_fac_prod()` [L460–470] / `.pex_fac_sum()` [L472–479] / `.pex_fac_reduce()` [L481–490]: factors as arrays with named dimensions; `.pex_net_joint()` [L510–556]: exact variable elimination (barren nodes pruned)
-- `pex_network_query()` [L616–650] / `pex_network_cases()` [L675–714]: probabilities given hard or soft evidence, and for each case of a table or CSV file
-- `pex_network_solve()` [L755–779]: an influence diagram's best policy by its equivalent tree for each decision order (`.pex_net_orders()` [L783–806], `.pex_net_solve_order()` [L809–946], `.pex_net_observes()` [L950–955]); `print.pex_network_solution()` [L969–985]
-- `pex_network_psa()` [L1012–1039]: PSA by Dirichlet and gamma or normal draws (`.pex_net_draw()` [L1042–1086]), each first option followed with its policy (`.pex_net_follow()` [L1091–1159])
-- `pex_network_learn()` [L1200–1406]: a network learned from data by hill climbing (BIC or BDeu, forbidden and required links, most parents); `pex_network_example()` [L1422–1468]
-- `.pex_net_resolve()` [L256–290]: For each combination of the parents' states (in the order of an array, the first parent's states changing fastest), the rows that hold for it: the group of rows naming the same states of the most p..
-- `.pex_net_text()` [L292–295]: A configuration of a node's parents as text, for messages ("no parents" when none)
-- `.pex_net_table()` [L297–328]: A node's probability rows checked (its states, numbers from 0 to 1, each parent configuration giving every state once and adding up to 1) and made its table
-- `.pex_net_noisy_parts()` [L334–380]: The parts of a noisy-or or noisy-max node: the leak's distribution over the node's states and, for each parent, a distribution for each of its states (the first state, which has no effect, has all ..
-- `.pex_net_noisy_cpt()` [L385–403]: A noisy-max table from its parts: P(node <= y | parents) is the product of the leak's and each parent's cumulative probabilities (noisy-or is its two-state case)
-- `.pex_net_value_table()` [L407–425]: A value node's values (`col` "value" or "se") as an array over its parents' states, or one number when it has none
-- `.pex_net_ancestors()` [L492–503]: The given nodes and all their ancestors in the network
-- `.pex_net_evidence()` [L559–595]: Evidence as hard states and soft likelihoods, checked
-- `.pex_net_rbind()` [L958–966]: Data frames bound by rows with the columns of all, missing ones NA
+- `pex_network()` [L67–182]: nodes, probabilities (most specific parents' group wins), values and restrictions checked into tables, noisy-OR/MAX parts and value tables; `print.pex_network()` [L501–513]
+- `.pex_net_frame()` [L186–209]: a table with its columns' defaults and types; `.pex_net_split()` [L211–215] / `.pex_net_config()` [L219–244]: lists and "Node = state" text; `.pex_net_topo()` [L304–314]: the nodes in order (cycles refused)
+- `.pex_fac_vars()` [L519–519] / `.pex_fac_index()` [L521–531] / `.pex_fac_prod()` [L533–543] / `.pex_fac_sum()` [L545–552] / `.pex_fac_reduce()` [L554–563]: factors as arrays with named dimensions; `.pex_net_joint()` [L583–629]: exact variable elimination (barren nodes pruned)
+- `pex_network_query()` [L689–723] / `pex_network_cases()` [L748–787]: probabilities given hard or soft evidence, and for each case of a table or CSV file
+- `pex_network_solve()` [L828–852]: an influence diagram's best policy by its equivalent tree for each decision order (`.pex_net_orders()` [L856–879], `.pex_net_solve_order()` [L882–1019], `.pex_net_observes()` [L1023–1028]); `print.pex_network_solution()` [L1042–1058]
+- `pex_network_psa()` [L1085–1112]: PSA by Dirichlet and gamma or normal draws (`.pex_net_draw()` [L1115–1159]), each first option followed with its policy (`.pex_net_follow()` [L1164–1232])
+- `pex_network_learn()` [L1273–1479]: a network learned from data by hill climbing (BIC or BDeu, forbidden and required links, most parents); `pex_network_example()` [L1495–1541]
+- `.pex_net_resolve()` [L321–363]: For each combination of the parents' states (in the order of an array, the first parent's states changing fastest), the rows that hold for it: the group of rows naming the same states of the most p..
+- `.pex_net_text()` [L365–368]: A configuration of a node's parents as text, for messages ("no parents" when none)
+- `.pex_net_table()` [L370–401]: A node's probability rows checked (its states, numbers from 0 to 1, each parent configuration giving every state once and adding up to 1) and made its table
+- `.pex_net_noisy_parts()` [L407–453]: The parts of a noisy-or or noisy-max node: the leak's distribution over the node's states and, for each parent, a distribution for each of its states (the first state, which has no effect, has all ..
+- `.pex_net_noisy_cpt()` [L458–476]: A noisy-max table from its parts: P(node <= y | parents) is the product of the leak's and each parent's cumulative probabilities (noisy-or is its two-state case)
+- `.pex_net_value_table()` [L480–498]: A value node's values (`col` "value" or "se") as an array over its parents' states, or one number when it has none
+- `.pex_net_ancestors()` [L565–576]: The given nodes and all their ancestors in the network
+- `.pex_net_evidence()` [L632–668]: Evidence as hard states and soft likelihoods, checked
+- `.pex_net_rbind()` [L1031–1039]: Data frames bound by rows with the columns of all, missing ones NA
+- `.pex_net_condition()` [L252–300]: A row's states of its parents (survey A18), as a list of each named parent's states: "A = x" one state, "A = x|y" any of several, and for a parent whose states are all numbers "A >= 65", "A > 64", ..
 
 **`R/pex_app_network_f.R`** — The app's page Networks and influence diagrams
-- `.pex_network_ui()` [L6–85] / `.pex_network_server()` [L115–278]; `.pex_net_csv()` [L88–95] / `.pex_net_read()` [L97–103]: tables as comma-separated text and back (also the pages of system dynamics and access to care); `.pex_net_links()` [L106–113]: links "A -> B"
+- `.pex_network_ui()` [L6–93] / `.pex_network_server()` [L123–286]; `.pex_net_csv()` [L96–103] / `.pex_net_read()` [L105–111]: tables as comma-separated text and back (also the pages of system dynamics and access to care); `.pex_net_links()` [L114–121]: links "A -> B"
 
 **`R/pex_evppi_methods_f.R`** — The regressions behind the EVPPI and EVSI (GAM, tensor and Gaussian process fits), and EVPPI by MARS, BART and an INLA-SPDE approximation, in base R (item 148)
 - `.pex_mars_fit()` [L16–26] / `.pex_mars_one()` [L28–126]: adaptive regression splines (forward pairs, backward by GCV)

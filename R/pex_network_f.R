@@ -30,8 +30,15 @@
 #' `probabilities` has a row per probability: `node`, `parents` (the parents'
 #' states, as `"Disease = yes, Age = old"`), `state` and `probability`. A row
 #' that leaves out a parent, or gives it as `*`, holds for every state of it,
-#' as a branch of a probability tree does; the rows that name the most parents
-#' win. The probabilities of a node add up to 1 for each combination of its
+#' as a branch of a probability tree does. A row can also name several states
+#' of a parent, separated by `|`, such as `"Severity = mild|moderate"`, and
+#' for a parent whose states are all numbers a range: `"Age >= 65"`, `">"`,
+#' `"<="`, `"<"`, or `"Age = 40..64"` (both ends included), so that each
+#' probability is written once, as in an algebraic decision diagram (survey
+#' A18). Of the rows that hold for the parents' states, those naming the
+#' most parents win, and of those the row covering the fewest of their
+#' states, so that a row can make an exception to a wider one. The
+#' probabilities of a node add up to 1 for each combination of its
 #' parents' states. For a `"noisy_or"` node, whose states are absent and
 #' present (in that order), a row gives the chance of the second state from
 #' one parent's state alone (`parents` as `"Smoker = yes"`); a row with blank
@@ -236,6 +243,62 @@ pex_network <- function(nodes, probabilities = NULL, values = NULL, restrictions
   out
 }
 
+# A row's states of its parents (survey A18), as a list of each named
+# parent's states: "A = x" one state, "A = x|y" any of several, and for a
+# parent whose states are all numbers "A >= 65", "A > 64", "A <= 40",
+# "A < 40" or "A = 40..64" (from one to the other, both included); "*" or a
+# parent left out holds for every state. A value that is itself a state is
+# that state.
+.pex_net_condition <- function(text, allowed, states, fn, where) {
+  fail <- function(...) stop(fn, "(): ", where, ": ", ..., call. = FALSE)
+  out <- list()
+  for (p in .pex_net_split(text)) {
+    m <- regmatches(p, regexec("^([^<>=]*[^<>= ])\\s*(<=|>=|<|>|=)\\s*(.*[^ ])$", p))[[1L]]
+    if (length(m) != 4L) {
+      fail("write states as \"Node = state\", separated by commas, not ", .pex_q(p), ".")
+    }
+    node <- trimws(m[2L])
+    op <- m[3L]
+    val <- trimws(m[4L])
+    if (!node %in% allowed) {
+      fail(.pex_q(node), " is not ",
+           if (length(allowed) < 30L) paste0("one of ", paste(.pex_q(allowed), collapse = ", "))
+           else "a node it can name", ".")
+    }
+    if (node %in% names(out)) fail(.pex_q(node), " is named twice.")
+    st <- states[[node]]
+    if (op == "=" && val == "*") next
+    if (op == "=" && (val %in% st || !grepl("..", val, fixed = TRUE))) {
+      want <- if (val %in% st) val else unique(trimws(strsplit(val, "|", fixed = TRUE)[[1L]]))
+      bad <- setdiff(want, st)
+      if (length(bad) > 0L) fail(.pex_q(bad[1L]), " is not a state of ", .pex_q(node), ".")
+      out[[node]] <- st[st %in% want]
+      next
+    }
+    num <- suppressWarnings(as.numeric(st))
+    if (anyNA(num)) {
+      fail(.pex_q(p), " compares ", .pex_q(node), " with numbers, but its states are not all ",
+           "numbers.")
+    }
+    if (op == "=") {
+      ab <- suppressWarnings(as.numeric(trimws(strsplit(val, "..", fixed = TRUE)[[1L]])))
+      if (length(ab) != 2L || anyNA(ab) || ab[1L] > ab[2L]) {
+        fail("write a range as \"", node, " = 40..64\", from the lower number, not ", .pex_q(p),
+             ".")
+      }
+      keep <- num >= ab[1L] & num <= ab[2L]
+    } else {
+      v <- suppressWarnings(as.numeric(val))
+      if (is.na(v)) fail("compare ", .pex_q(node), " with a number, such as \"", node, " ", op,
+                         " ", st[1L], "\", not ", .pex_q(p), ".")
+      keep <- switch(op, `>=` = num >= v, `>` = num > v, `<=` = num <= v, `<` = num < v)
+    }
+    if (!any(keep)) fail("no state of ", .pex_q(node), " is in ", .pex_q(p), ".")
+    out[[node]] <- st[keep]
+  }
+  out
+}
+
 # The nodes in an order where each comes after its parents, or NULL if the
 # links make a loop.
 .pex_net_topo <- function(parents, nodes) {
@@ -252,7 +315,9 @@ pex_network <- function(nodes, probabilities = NULL, values = NULL, restrictions
 
 # For each combination of the parents' states (in the order of an array, the
 # first parent's states changing fastest), the rows that hold for it: the
-# group of rows naming the same states of the most parents.
+# group of rows naming the same states of the most parents, and of those the
+# fewest combinations of their states (survey A18), so that a row can make
+# an exception to a wider one.
 .pex_net_resolve <- function(x, parents, states, rows, fn, what) {
   pst <- states[parents]
   configs <- if (length(parents)) {
@@ -261,23 +326,31 @@ pex_network <- function(nodes, probabilities = NULL, values = NULL, restrictions
     data.frame(row.names = 1L)
   }
   conf <- lapply(seq_len(nrow(rows)), function(k) {
-    .pex_net_config(rows$parents[k], parents, states, fn,
-                    paste0(what, " of ", .pex_q(x), ", row ", k))
+    .pex_net_condition(rows$parents[k], parents, states, fn,
+                       paste0(what, " of ", .pex_q(x), ", row ", k))
   })
-  key <- vapply(conf, \(cf) paste(names(cf), cf, sep = "=", collapse = ","), "")
+  # The same states however written: parents in their order, states in theirs.
+  key <- vapply(conf, function(cf) {
+    nm <- names(cf)[order(match(names(cf), parents))]
+    paste(nm, vapply(nm, \(n) paste(cf[[n]], collapse = "|"), ""), sep = "=", collapse = ",")
+  }, "")
+  spec <- lengths(conf)
+  span <- vapply(conf, \(cf) prod(lengths(cf)), numeric(1))
   lapply(seq_len(nrow(configs)), function(j) {
     here <- if (length(parents)) {
       stats::setNames(vapply(configs, \(col) col[j], ""), parents)
     } else {
       character(0)
     }
-    match_row <- vapply(conf, \(cf) all(here[names(cf)] == cf), logical(1))
+    match_row <- vapply(conf, function(cf) {
+      all(vapply(names(cf), \(n) here[[n]] %in% cf[[n]], logical(1)))
+    }, logical(1))
     if (!any(match_row)) {
       stop(fn, "(): no ", what, " of ", .pex_q(x), " holds for ",
            .pex_net_text(here), ".", call. = FALSE)
     }
-    spec <- lengths(conf)
     best <- which(match_row & spec == max(spec[match_row]))
+    best <- best[span[best] == min(span[best])]
     if (length(unique(key[best])) > 1L) {
       stop(fn, "(): the ", what, " of ", .pex_q(x), " for ", .pex_q(rows$parents[best[1L]]),
            " and for ", .pex_q(rows$parents[best[best != best[1L] &

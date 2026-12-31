@@ -1006,6 +1006,22 @@ stood at its start, so a template holding a link opened earlier in the pass
 is no longer refused). Tests: test-pex_tree_f.R, test-pex_nested_f.R and
 test-pex_app_f.R (26 expectations), run once. Changed tests: none.
 
+Round 19, A18, plan: number ranges and shared rows in network tables. A
+row of probabilities or values names a parent's states as now ("A = x",
+"*" or left out for every state), or several of them ("Severity =
+mild|moderate"), or, for a parent whose states are all numbers, a range
+("Age >= 65", "Age < 40", "Age = 40..64"), so that each probability is
+written once, as in an algebraic decision diagram. Of the rows that hold
+for the parents' states, those naming the most parents win, and of those
+the row covering the fewest combinations, so that a row can make an
+exception to a wider one; two rows still tied are refused as now. In
+.pex_net_resolve(), which the live workbook uses too (its tables follow);
+evidence, restrictions and noisy nodes keep single states. The app's
+network page says how to write them; a case for tools/check_xlsx_live.R.
+Round 19 done (D411): as planned; net_ranges passing in LibreOffice with
+net_variant and net_diagnosis. Tests: test-pex_network_f.R (8 new
+expectations), run once. Changed tests: none.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

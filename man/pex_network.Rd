@@ -38,8 +38,15 @@ distributions in \code{\link[=pex_network_psa]{pex_network_psa()}} (blank or 0: 
 \code{probabilities} has a row per probability: \code{node}, \code{parents} (the parents'
 states, as \code{"Disease = yes, Age = old"}), \code{state} and \code{probability}. A row
 that leaves out a parent, or gives it as \code{*}, holds for every state of it,
-as a branch of a probability tree does; the rows that name the most parents
-win. The probabilities of a node add up to 1 for each combination of its
+as a branch of a probability tree does. A row can also name several states
+of a parent, separated by \code{|}, such as \code{"Severity = mild|moderate"}, and
+for a parent whose states are all numbers a range: \code{"Age >= 65"}, \code{">"},
+\code{"<="}, \code{"<"}, or \code{"Age = 40..64"} (both ends included), so that each
+probability is written once, as in an algebraic decision diagram (survey
+A18). Of the rows that hold for the parents' states, those naming the
+most parents win, and of those the row covering the fewest of their
+states, so that a row can make an exception to a wider one. The
+probabilities of a node add up to 1 for each combination of its
 parents' states. For a \code{"noisy_or"} node, whose states are absent and
 present (in that order), a row gives the chance of the second state from
 one parent's state alone (\code{parents} as \code{"Smoker = yes"}); a row with blank
