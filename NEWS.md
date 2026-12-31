@@ -1,5 +1,8 @@
 # PExEasy 1.0.0
 
+* The checks no longer call the general population's tables of the settings, or a parameter used only in the age at the start, unused (D393).
+* Markov and partitioned survival models take a general population's table by sex (a second key) for the risk of death and for utilities that fall with age, with the cohort's shares at the start in the new setting `population_shares` (numbers or formulas of the parameters), which then follow those still alive; the live workbook mixes them too (D393).
+* Simulations with resources must be constrained: a model whose patients do not share its resources (Patients share the resources off) is refused in plain words, where it ran with a warning and its queues never formed (D392).
 * Simulation formulas take `hpiecewise()`, the cumulative hazard between two times of the rates that `qpiecewise()` takes, and `qpiecewise(hazard =)`, the time that uses up a cumulative hazard, to draw a time again when a hazard ratio changes (D390).
 * Live workbooks of the builder's simulations that use a life table can now be written: the macro computes `qpiecewise()`, and the new `hpiecewise()`, as R does (D390).
 * The step-by-step builder's simulations take characteristics that people gain during the simulation: of 100 people without one, how many gain it in a year, or an event at which they gain it; from then its ratios hold for them, and the times of the moves, deaths and events they wait for are drawn again from the new risks, each person keeping their luck (L47, D390).

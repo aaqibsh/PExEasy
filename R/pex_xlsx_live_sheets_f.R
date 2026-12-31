@@ -28,13 +28,9 @@
   }
   if (type == "decision_tree") return(NULL)
   if (type == "des") return(.pex_xl_sim_unsupported(model))
-  for (tb in c(prep$floor$table, prep$norms$table)) {
-    if (!is.null(prep$tables[[tb]]$parts)) {
-      return(paste0("the table ", .pex_q(tb), " of the general population has a second key, ",
-                    "which a live workbook does not take for it"))
-    }
-  }
-  if (!is.null(prep$floor) && !all(is.finite(prep$floor$rate))) {
+  rates <- if (is.null(prep$floor$groups)) prep$floor$rate else
+    unlist(lapply(prep$floor$groups, `[[`, "rate"))
+  if (!is.null(prep$floor) && !all(is.finite(rates))) {
     return(paste("the general population's table of the risk of death has a probability of 1,",
                  "whose yearly rate a spreadsheet cannot hold"))
   }
@@ -134,6 +130,7 @@
                 vba = list(PExEasySim = code)))
   }
   base$age0 <- .pex_xl_age0(prep, base)
+  base$shares <- .pex_xl_shares(prep, base)
   .pex_xl_tables(model, prep, wb, base)
   .pex_xl_age(model, prep, wb, base)
   if (model$type == "decision_tree") .pex_xl_tree(model, prep, wb, base) else
@@ -301,6 +298,110 @@
   base
 }
 
+# The general population's risk of death and utilities with a second key on
+# Live cycles (D393): each key's cumulative hazard at each cycle's end, the
+# mix's cumulative hazard from the start (minus the log of the shares still
+# alive, added up) and the cycle's probability of death; with utilities by
+# key, each key's integrals of the utilities and of survival at each cycle's
+# end, and each cycle's factor on the QALYs: the keys' mean utilities in the
+# cycle weighted by their shares of the time alive in it (the shares at the
+# start when none is left), over pex_u0.
+.pex_xl_cycles_keyed <- function(sh, prep, base, cols, L, rows, all_rows, age, age_col, hs,
+                                 h_ref, N) {
+  fl <- prep$floor
+  tr <- base$tables[[fl$table]]
+  keys <- format(fl$keys)
+  G <- length(keys)
+  a <- paste0(age_col, all_rows)
+  row0 <- all_rows[1L]
+  w <- base$shares
+  H <- vector("list", G)
+  Hc <- character(G)
+  for (j in seq_len(G)) {
+    g <- fl$groups[[j]]
+    rng <- tr$groups[[j]]
+    k <- findInterval(age, g$x)
+    H[[j]] <- g$cum[k] + ifelse(age - g$x[k] > 0, g$rate[k] * (age - g$x[k]), 0)
+    lab <- paste0("Cumulative hazard of death (key ", keys[j], ")")
+    m <- paste0("MATCH(", a, ",", rng$keys, ",1)")
+    .pex_xl_put(sh, all_rows, cols[[lab]], num = H[[j]], style = .pex_xl_style[["prob"]],
+                formula = paste0("INDEX(", rng$cumhaz, ",", m, ")+IF(", a, "-INDEX(", rng$keys,
+                                 ",", m, ")>0,INDEX(", rng$rates, ",", m, ")*(", a, "-INDEX(",
+                                 rng$keys, ",", m, ")),0)"))
+    Hc[j] <- L(lab)
+  }
+  alive <- 0
+  for (j in seq_len(G)) alive <- alive + w[j] * exp(-(H[[j]] - H[[j]][1L]))
+  mix <- -log(alive)
+  hz <- L("Cumulative hazard of death (general population)")
+  .pex_xl_put(sh, all_rows, cols[["Cumulative hazard of death (general population)"]], num = mix,
+              style = .pex_xl_style[["prob"]],
+              formula = paste0("-LN(", vapply(all_rows, \(r) {
+                paste0("pex_share_", seq_len(G), "*EXP(-(", Hc, r, "-", Hc, row0, "))",
+                       collapse = "+")
+              }, ""), ")"))
+  g <- -expm1(mix[-(N + 1L)] - mix[-1L])
+  .pex_xl_put(sh, rows, cols[["Probability of death (general population)"]], num = g,
+              style = .pex_xl_style[["prob"]],
+              formula = paste0("1-EXP(", hz, rows - 1L, "-", hz, rows, ")"))
+  base$g <- g
+  base$g_col <- L("Probability of death (general population)")
+  if (is.null(prep$norms$groups)) return(invisible(NULL))
+  nr <- prep$norms
+  ntr <- base$tables[[nr$table]]
+  U <- I <- vector("list", G)
+  Uc <- Ic <- character(G)
+  for (j in seq_len(G)) {
+    gu <- nr$groups[[j]]
+    rngu <- ntr$groups[[j]]
+    k <- findInterval(age, gu$x)
+    U[[j]] <- gu$cum[k] + gu$y[k] * (age - gu$x[k])
+    lab <- paste0("Integral of the population's utility (key ", keys[j], ")")
+    m <- paste0("MATCH(", a, ",", rngu$keys, ",1)")
+    .pex_xl_put(sh, all_rows, cols[[lab]], num = U[[j]], style = .pex_xl_style[["value"]],
+                formula = paste0("INDEX(", rngu$integral, ",", m, ")+INDEX(", rngu$values, ",", m,
+                                 ")*(", a, "-INDEX(", rngu$keys, ",", m, "))"))
+    Uc[j] <- L(lab)
+    gf <- fl$groups[[j]]
+    rngf <- tr$groups[[j]]
+    k <- findInterval(age, gf$x)
+    d <- age - gf$x[k]
+    I[[j]] <- .pex_xl_survival_integral(gf)[k] +
+      exp(-gf$cum[k]) * ifelse(gf$rate[k] > 0, -expm1(-gf$rate[k] * d) / gf$rate[k], d)
+    lab <- paste0("Integral of survival (key ", keys[j], ")")
+    m <- paste0("MATCH(", a, ",", rngf$keys, ",1)")
+    rate <- paste0("INDEX(", rngf$rates, ",", m, ")")
+    dd <- paste0("(", a, "-INDEX(", rngf$keys, ",", m, "))")
+    .pex_xl_put(sh, all_rows, cols[[lab]], num = I[[j]], style = .pex_xl_style[["value"]],
+                formula = paste0("INDEX(", rngf$survint, ",", m, ")+EXP(-INDEX(", rngf$cumhaz,
+                                 ",", m, "))*IF(", rate, ">0,(1-EXP(-", rate, "*", dd, "))/",
+                                 rate, ",", dd, ")"))
+    Ic[j] <- L(lab)
+  }
+  total <- mixed <- start <- 0
+  for (j in seq_len(G)) {
+    wt <- w[j] * exp(H[[j]][1L]) * diff(I[[j]])
+    total <- total + wt
+    mixed <- mixed + wt * diff(U[[j]])
+    start <- start + w[j] * diff(U[[j]])
+  }
+  u_fac <- ifelse(total > 0, mixed / total, start) / (hs * base$u0)
+  f <- vapply(seq_along(rows), function(t) {
+    r1 <- rows[t]
+    r0 <- r1 - 1L
+    wts <- paste0("pex_share_", seq_len(G), "*EXP(", Hc, row0, ")*(", Ic, r1, "-", Ic, r0, ")")
+    tot <- paste(wts, collapse = "+")
+    mix_u <- paste0(wts, "*(", Uc, r1, "-", Uc, r0, ")", collapse = "+")
+    st <- paste0("pex_share_", seq_len(G), "*(", Uc, r1, "-", Uc, r0, ")", collapse = "+")
+    paste0("IF(", tot, ">0,(", mix_u, ")/(", tot, "),", st, ")/(", h_ref[t], "*pex_u0)")
+  }, "")
+  .pex_xl_put(sh, rows, cols[["Utility factor"]], num = u_fac, style = .pex_xl_style[["value"]],
+              formula = f)
+  base$u_fac <- u_fac
+  base$ufac_col <- L("Utility factor")
+  invisible(NULL)
+}
+
 # The cohort's age at the start (D225, D226), when the general population's
 # risk of death or utilities need it: the base case's value, at or above the
 # first age of their tables, as the engine requires.
@@ -308,13 +409,27 @@
   if (is.null(prep$floor) && is.null(prep$norms)) return(NULL)
   age0 <- .pex_eval(prep$age, base$env, 1L, .pex_age_where)
   for (tb in list(prep$floor, prep$norms)) {
-    if (!is.null(tb) && !(is.finite(age0) && age0 >= tb$x[1L])) {
+    if (is.null(tb)) next
+    first <- if (is.null(tb$groups)) tb$x[1L] else max(vapply(tb$groups, \(g) g$x[1L], 0))
+    if (!(is.finite(age0) && age0 >= first)) {
       stop("pex_write_xlsx(live = TRUE): ", .pex_age_where, " is ", format(age0, digits = 6),
-           ", below the first age of the table ", .pex_q(tb$table), " (", format(tb$x[1L]),
+           ", below the first age of the table ", .pex_q(tb$table), " (", format(first),
            ").", call. = FALSE)
     }
   }
   age0
+}
+
+# The cohort's shares at the start in the keys of the general population's
+# tables (D393), in the order of the keys, under the base case's values; NULL
+# without a table with a second key.
+.pex_xl_shares <- function(prep, base) {
+  keys <- prep$floor$keys
+  if (is.null(keys)) return(NULL)
+  vapply(keys, \(key) {
+    k <- match(key, prep$shares$keys)
+    .pex_eval(prep$shares$expr[[k]], base$env, 1L, paste0(.pex_shares_where, ", key ", key))
+  }, 0)
 }
 
 # The age at the start under the settings of Live parameters, as the name
@@ -329,6 +444,21 @@
               formula = .pex_xl_translate(prep$age, .pex_xl_ctx(base), .pex_age_where))
   .pex_xl_put(sh, r, 8L, txt = paste("Settings: start_age =", model$settings$start_age))
   .pex_xl_add_name(wb, "pex_age0", sh$name, r, 6L)
+  # The cohort's share in each key of the general population's tables at the
+  # start (D393), as the names pex_share_1, pex_share_2, ...
+  keys <- prep$floor$keys
+  for (j in seq_along(keys)) {
+    r <- r + 1L
+    k <- match(keys[j], prep$shares$keys)
+    .pex_xl_put(sh, r, 1L, txt = paste("Share at the start of the key", format(keys[j])))
+    .pex_xl_put(sh, r, 2L, txt = paste0("pex_share_", j))
+    .pex_xl_put(sh, r, 6L, num = base$shares[j], style = .pex_xl_style[["result"]],
+                formula = .pex_xl_translate(prep$shares$expr[[k]], .pex_xl_ctx(base),
+                                            .pex_shares_where))
+    .pex_xl_put(sh, r, 8L, txt = paste("Settings: population_shares =",
+                                       model$settings$population_shares))
+    .pex_xl_add_name(wb, paste0("pex_share_", j), sh$name, r, 6L)
+  }
   base$par_row <- r + 1L
   invisible(NULL)
 }
@@ -406,6 +536,13 @@
     }
     g1 <- ranges[[1L]]
     rr <- g1$rows
+    # A table with a second key for the general population (D393): each
+    # key's rates, cumulative hazards and integrals of survival, and its
+    # utilities' integrals, from column 5 (column 4 holds the keys).
+    if (!is.null(t$parts)) {
+      r <- .pex_xl_tables_keyed(sh, wb, prep, base, nm, xl, ranges, r, out)
+      next
+    }
     # The general population's risk of death (D225): each key's yearly rate,
     # a constant hazard until the next key, and the cumulative hazard there.
     if (!is.null(prep$floor) && identical(nm, prep$floor$table)) {
@@ -445,8 +582,95 @@
       base$u0 <- u0
     }
   }
+  for (nm in names(base$tables_keyed)) out[[nm]] <- base$tables_keyed[[nm]]
   base$tables <- out
   invisible(NULL)
+}
+
+# The general population's tables with a second key on Live tables (D393),
+# for the table `nm` (its Excel name `xl`) with its groups' `ranges` and the
+# entry `out` (an environment-like list updated by reference through
+# `base`): for the risk of death, each key's yearly rates, cumulative hazards
+# at its ages and, where the utilities have a second key, the integral of
+# survival from its first age; for the utilities, each key's integral from
+# its first age, and the value at the age at the start weighted by the shares
+# (pex_u0). Returns the last row written.
+.pex_xl_tables_keyed <- function(sh, wb, prep, base, nm, xl, ranges, r, out) {
+  entry <- out[[nm]]
+  put_col <- function(rows, col, num, formula, style = "prob") {
+    .pex_xl_put(sh, rows, col, num = num, formula = formula, style = .pex_xl_style[[style]])
+  }
+  name_of <- function(j, what, col, rows) {
+    nm_j <- wb$namer(paste0(xl, "_", j, "_", what))
+    .pex_xl_add_name(wb, nm_j, sh$name, rows[1L], col, rows[length(rows)], col)
+    nm_j
+  }
+  head_row <- ranges[[1L]]$rows[1L] - 1L
+  floored <- !is.null(prep$floor) && identical(nm, prep$floor$table)
+  if (floored) {
+    survival <- !is.null(prep$norms$groups)
+    .pex_xl_put(sh, head_row, 5:(6L + survival),
+                txt = c("Yearly rate", "Cumulative hazard at the key",
+                        if (survival) "Integral of survival at the key"),
+                style = .pex_xl_style[["header"]])
+    for (j in seq_along(prep$floor$groups)) {
+      g <- prep$floor$groups[[j]]
+      rr <- ranges[[j]]$rows
+      prev <- rr[-length(rr)]
+      put_col(rr, 5L, g$rate, paste0("-LN(1-C", rr, ")"))
+      put_col(rr, 6L, g$cum, c(NA_character_, paste0("F", prev, "+E", prev, "*(B", rr[-1L],
+                                                     "-B", prev, ")")))
+      entry$groups[[j]]$rates <- name_of(j, "rates", 5L, rr)
+      entry$groups[[j]]$cumhaz <- name_of(j, "cumhaz", 6L, rr)
+      if (survival) {
+        put_col(rr, 7L, .pex_xl_survival_integral(g),
+                c(NA_character_, paste0("G", prev, "+EXP(-F", prev, ")*IF(E", prev,
+                                        ">0,(1-EXP(-E", prev, "*(B", rr[-1L], "-B", prev,
+                                        ")))/E", prev, ",B", rr[-1L], "-B", prev, ")")))
+        entry$groups[[j]]$survint <- name_of(j, "survint", 7L, rr)
+      }
+    }
+  }
+  if (!is.null(prep$norms) && identical(nm, prep$norms$table)) {
+    col <- if (floored) 8L else 5L
+    L <- .pex_xlsx_columns(col)
+    .pex_xl_put(sh, head_row, col, txt = "Integral from the first key",
+                style = .pex_xl_style[["header"]])
+    u0 <- 0
+    terms <- character()
+    for (j in seq_along(prep$norms$groups)) {
+      g <- prep$norms$groups[[j]]
+      rr <- ranges[[j]]$rows
+      prev <- rr[-length(rr)]
+      put_col(rr, col, g$cum, c(NA_character_, paste0(L, prev, "+C", prev, "*(B", rr[-1L],
+                                                      "-B", prev, ")")), "value")
+      entry$groups[[j]]$integral <- name_of(j, "integral", col, rr)
+      u0 <- u0 + base$shares[j] * g$y[findInterval(base$age0, g$x)]
+      terms <- c(terms, paste0("pex_share_", j, "*INDEX(", ranges[[j]]$values,
+                               ",MATCH(pex_age0,", ranges[[j]]$keys, ",1))"))
+    }
+    r <- r + 1L
+    .pex_xl_put(sh, r, 1L, txt = "Utility at the age at the start")
+    .pex_xl_put(sh, r, 3L, num = u0, style = .pex_xl_style[["result_value"]],
+                formula = paste(terms, collapse = "+"))
+    .pex_xl_add_name(wb, "pex_u0", sh$name, r, 3L)
+    base$u0 <- u0
+  }
+  base$tables_keyed[[nm]] <- entry
+  r
+}
+
+# The integral of a group's survival exp(-H) from its first age to each of
+# its ages (D393), its hazard constant between them.
+.pex_xl_survival_integral <- function(g) {
+  n <- length(g$x)
+  out <- numeric(n)
+  for (i in seq_len(n - 1L)) {
+    d <- g$x[i + 1L] - g$x[i]
+    out[i + 1L] <- out[i] + exp(-g$cum[i]) * (if (g$rate[i] > 0) -expm1(-g$rate[i] * d) /
+                                                g$rate[i] else d)
+  }
+  out
 }
 
 # Translation contexts --------------------------------------------------------------------
@@ -544,6 +768,10 @@
   varying <- isTRUE(prep$varying)
   floored <- !is.null(prep$floor)
   normed <- !is.null(prep$norms)
+  # The general population's tables with a second key (D393).
+  keyed <- !is.null(prep$floor$groups)
+  keyed_norms <- !is.null(prep$norms$groups)
+  gkeys <- format(prep$floor$keys)
   r <- .pex_xl_heading(sh, "Live cycles", c(
     "Each cycle's time, discount factors and the calculations that change with the cycle.",
     paste("A cycle's time is the time at its start; a discount factor is (1 + rate) to the",
@@ -564,9 +792,13 @@
               "Discount factor (costs)", "Discount factor (effects)",
               if (simpson) c("Weight at the start", "Weight at the end"),
               if (zero) "Age at the end of the cycle",
-              if (floored) c("Cumulative hazard of death (general population)",
+              if (floored) c(if (keyed) paste0("Cumulative hazard of death (key ", gkeys, ")"),
+                             "Cumulative hazard of death (general population)",
                              "Probability of death (general population)"),
-              if (normed) c("Integral of the population's utility", "Utility factor"),
+              if (normed) c(if (keyed_norms) {
+                              c(paste0("Integral of the population's utility (key ", gkeys, ")"),
+                                paste0("Integral of survival (key ", gkeys, ")"))
+                            } else "Integral of the population's utility", "Utility factor"),
               calc$name[td])
   cols <- stats::setNames(seq_along(labels), labels)
   L <- function(label) .pex_xlsx_columns(cols[[label]])
@@ -683,7 +915,9 @@
                   c("pex_age0", paste0("pex_age0+", vapply(bounds[-1L], .pex_xl_num, "")))
                 } else paste0("pex_age0+A", all_rows, "*cycle_length"))
   }
-  if (floored) {
+  if (floored && keyed) {
+    .pex_xl_cycles_keyed(sh, prep, base, cols, L, rows, all_rows, age, age_col, hs, h_ref, N)
+  } else if (floored) {
     fl <- prep$floor
     tr <- base$tables[[fl$table]]
     a <- paste0(age_col, all_rows)
@@ -704,7 +938,7 @@
     base$g <- g
     base$g_col <- L("Probability of death (general population)")
   }
-  if (normed) {
+  if (normed && !keyed_norms) {
     nr <- prep$norms
     tr <- base$tables[[nr$table]]
     a <- paste0(age_col, all_rows)

@@ -1360,8 +1360,11 @@ at or above the population's in both strategies, and the new drug's effect
 on overall survival waning linearly from year 3 to year 5. The life table
 here is made up, the yearly probability of death at age 60 + k being
 0.008 × 1.09^k^; a model takes the country's life table, often by sex, from
-its statistics office, as a lookup table read with `lookup()` and made a
-cycle's probability with `rescale_prob()`:
+its statistics office. Named in the settings (`mortality_table`, and
+`utility_norms` for the utilities), a table by sex, a second key, takes the
+cohort's shares at the start (`population_shares`), which then follow those
+still alive, as men and women die at their own rates (D393). Here the table is
+read with `lookup()` and made a cycle's probability with `rescale_prob()`:
 
 ```{r}
 gp <- psm

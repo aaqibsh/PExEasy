@@ -228,28 +228,47 @@
                                by = model$tables$by[rows])
   }
   # The table's ages, yearly rates and cumulative hazards at its ages, and
-  # the formula of the cohort's age at the start (D225).
+  # the formula of the cohort's age at the start (D225); a table with a
+  # second key has a set for each of its keys (`groups`), mixed by the
+  # cohort's shares (D393).
+  parts_of <- function(tb) if (is.null(tb$parts)) list(tb) else tb$parts
+  hazards_of <- function(t) {
+    rate <- -log1p(-t$y)
+    list(x = t$x, rate = rate, cum = c(0, cumsum(rate[-length(rate)] * diff(t$x))))
+  }
   floor <- NULL
   if (has_floor) {
     tb <- tables[[mt]]
-    if (is.null(tb) || is.null(comp$age_expr) || any(tb$y < 0 | tb$y > 1) ||
-        !any(model$states$dead)) {
+    ys <- unlist(lapply(parts_of(tb), `[[`, "y"))
+    if (is.null(tb) || is.null(comp$age_expr) || any(ys < 0 | ys > 1) ||
+        !any(model$states$dead) || (!is.null(tb$parts) && is.null(comp$share_expr))) {
       stop("The model has errors; run pex_validate() for details.", call. = FALSE)
     }
-    rate <- -log1p(-tb$y)
-    floor <- list(table = mt, x = tb$x, rate = rate,
-                  cum = c(0, cumsum(rate[-length(rate)] * diff(tb$x))))
+    floor <- if (is.null(tb$parts)) {
+      c(list(table = mt), hazards_of(tb))
+    } else {
+      list(table = mt, keys = tb$by, groups = lapply(tb$parts, hazards_of))
+    }
   }
   # The general population's utilities by age (D226): the table's ages,
-  # values and their integrals from its first age.
+  # values and their integrals from its first age; a set for each key of a
+  # table with a second key, which the risk of death must have too (D393).
+  integrals_of <- function(t) {
+    list(x = t$x, y = t$y, cum = c(0, cumsum(t$y[-length(t$y)] * diff(t$x))))
+  }
   norms <- NULL
   if (has_norms) {
     tb <- tables[[un]]
-    if (is.null(tb) || is.null(comp$age_expr) || any(!(tb$y > 0 & tb$y <= 1))) {
+    ys <- unlist(lapply(parts_of(tb), `[[`, "y"))
+    if (is.null(tb) || is.null(comp$age_expr) || any(!(ys > 0 & ys <= 1)) ||
+        (!is.null(tb$parts) && !identical(tb$by, floor$keys))) {
       stop("The model has errors; run pex_validate() for details.", call. = FALSE)
     }
-    norms <- list(table = un, x = tb$x, y = tb$y,
-                  cum = c(0, cumsum(tb$y[-length(tb$y)] * diff(tb$x))))
+    norms <- if (is.null(tb$parts)) {
+      c(list(table = un), integrals_of(tb))
+    } else {
+      list(table = un, keys = tb$by, groups = lapply(tb$parts, integrals_of))
+    }
   }
   s <- model$settings
   list(
@@ -288,7 +307,7 @@
     correction = s$correction, sandbox = .pex_sandbox(),
     # Transitions given as yearly rates (D186), only in a Markov model.
     rates = model$type == "markov" && identical(s$transitions, "rates"),
-    floor = floor, norms = norms, age = comp$age_expr
+    floor = floor, norms = norms, age = comp$age_expr, shares = comp$share_expr
   )
 }
 
@@ -653,16 +672,42 @@
     age0 <- .pex_eval(prep$age, e0, R, .pex_age_where, label)
     for (tb in list(fl, nr)) {
       if (is.null(tb)) next
-      bad <- which(!is.finite(age0) | age0 < tb$x[1L])
+      first <- if (is.null(tb$groups)) tb$x[1L] else max(vapply(tb$groups, \(g) g$x[1L], 0))
+      bad <- which(!is.finite(age0) | age0 < first)
       if (length(bad) > 0L) {
         k <- bad[1L]
         stop(.pex_age_where, " is ", format(age0[k], digits = 6), ", ",
              if (is.finite(age0[k])) {
                paste0("below the first age of the table ", .pex_q(tb$table), " (",
-                      format(tb$x[1L]), ")")
+                      format(first), ")")
              } else {
                "not a number"
              }, " (", label(k), ").", call. = FALSE)
+      }
+    }
+    # The cohort's share in each key of a table with a second key at the
+    # start (D393), a column for each key in the table's order, adding up to 1.
+    if (!is.null(fl$groups)) {
+      sh <- prep$shares
+      w <- vapply(fl$keys, function(key) {
+        k <- match(key, sh$keys)
+        where <- paste0(.pex_shares_where, ", key ", format(key))
+        if (is.na(k)) {
+          stop("The model has errors; run pex_validate() for details.", call. = FALSE)
+        }
+        v <- .pex_eval(sh$expr[[k]], e0, R, where, label)
+        bad <- which(!is.finite(v) | v < 0 | v > 1)
+        if (length(bad) > 0L) {
+          stop(where, " must be a share from 0 to 1, not ", format(v[bad[1L]], digits = 6),
+               " (", label(bad[1L]), ").", call. = FALSE)
+        }
+        v
+      }, numeric(R))
+      w <- matrix(w, R)
+      bad <- which(abs(rowSums(w) - 1) > 1e-9)
+      if (length(bad) > 0L) {
+        stop(.pex_shares_where, " must add up to 1, not ",
+             format(sum(w[bad[1L], ]), digits = 10), " (", label(bad[1L]), ").", call. = FALSE)
       }
     }
   }
@@ -672,6 +717,50 @@
       k <- findInterval(a, fl$x)
       over <- a - fl$x[k]
       fl$cum[k] + ifelse(over > 0, fl$rate[k] * over, 0)
+    }
+    if (!is.null(fl$groups)) {
+      # With a second key (D393), each group dies by its own table: gp_cum(t)
+      # is the mix's cumulative hazard from the start, minus the log of the
+      # groups' shares still alive, added up, so that the cycle's risk is
+      # that of the mix of the groups' survivors.
+      cum_at <- function(g, a) {
+        k <- findInterval(a, g$x)
+        over <- a - g$x[k]
+        g$cum[k] + ifelse(over > 0, g$rate[k] * over, 0)
+      }
+      H0 <- lapply(fl$groups, cum_at, a = age0)
+      gp_cum <- function(t) {
+        a <- age0 + bound_at(t)
+        alive <- 0
+        for (j in seq_along(fl$groups)) {
+          alive <- alive + w[, j] * exp(-(cum_at(fl$groups[[j]], a) - H0[[j]]))
+        }
+        -log(alive)
+      }
+      # Each group's time alive from t0 to t1 years after the start, the
+      # integral of its survival, whose hazard is constant between its ages.
+      alive_time <- function(j, t0, t1) {
+        g <- fl$groups[[j]]
+        n_x <- length(g$x)
+        at <- age0 + t0
+        b <- age0 + t1
+        k <- findInterval(at, g$x)
+        out <- numeric(R)
+        repeat {
+          open <- at < b
+          if (!any(open)) break
+          end <- ifelse(k < n_x, g$x[pmin(k + 1L, n_x)], Inf)
+          to <- pmin(end, b)
+          lam <- g$rate[k]
+          span <- to - at
+          s_at <- exp(-(cum_at(g, at) - H0[[j]]))
+          add <- ifelse(lam > 0, s_at * -expm1(-lam * span) / lam, s_at * span)
+          out[open] <- out[open] + add[open]
+          at[open] <- to[open]
+          k[open] <- k[open] + 1L
+        }
+        out
+      }
     }
     dead_j <- which(prep$dead)
     raise_death <- function(P, g, rates = FALSE) {
@@ -699,6 +788,39 @@
       a <- age0 + bound_at(t)
       k <- findInterval(a, nr$x)
       nr$cum[k] + nr$y[k] * (a - nr$x[k])
+    }
+    u_factor <- function(U_prev, U_now, t, h_t) (U_now - U_prev) / (h_t * u0)
+    if (!is.null(nr$groups)) {
+      # With a second key (D393): each group's integral (a column each); the
+      # value at the start weighted by the shares; and each cycle's factor,
+      # the groups' mean values in the cycle weighted by their shares of the
+      # general population's time alive in it (the shares at the start when
+      # none is left), over the value at the start.
+      int_at <- function(g, a) {
+        k <- findInterval(a, g$x)
+        g$cum[k] + g$y[k] * (a - g$x[k])
+      }
+      G <- length(nr$groups)
+      u0 <- 0
+      for (j in seq_len(G)) {
+        g <- nr$groups[[j]]
+        u0 <- u0 + w[, j] * g$y[findInterval(age0, g$x)]
+      }
+      u_cum <- function(t) {
+        a <- age0 + bound_at(t)
+        vapply(nr$groups, int_at, numeric(R), a = a)
+      }
+      u_factor <- function(U_prev, U_now, t, h_t) {
+        U_now <- matrix(U_now, R)
+        U_prev <- matrix(U_prev, R)
+        alive <- vapply(seq_len(G), \(j) w[, j] * alive_time(j, bound_at(t - 1L), bound_at(t)),
+                        numeric(R))
+        alive <- matrix(alive, R)
+        total <- rowSums(alive)
+        mixed <- rowSums(alive * (U_now - U_prev)) / total
+        start <- rowSums(w * (U_now - U_prev))
+        ifelse(total > 0, mixed, start) / (h_t * u0)
+      }
     }
   }
   L_td <- max(1L, unlist(lapply(prep$strat, function(st) L[st$state_td])))
@@ -1204,7 +1326,7 @@
         }
         if (normed) {
           U_now <- u_cum(t)
-          u_fac <- (U_now - U_prev) / (h_t * u0)
+          u_fac <- u_factor(U_prev, U_now, t, h_t)
           U_prev <- U_now
         }
         if (st$any_td) {

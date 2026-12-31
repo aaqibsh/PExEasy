@@ -170,6 +170,30 @@ live_models <- function() {
     set(with_table(m, "un", c(0, 45, 55, 65, 75), c(0.95, 0.9, 0.86, 0.8, 0.74)),
         utility_norms = "un", start_age = age)
   }
+  # Tables with a second key (D393): men (1) and women (2), mixed by the
+  # cohort's shares, which follow those still alive.
+  with_keyed <- function(m, name, x, y, by) {
+    m <- unclass(m)
+    add <- m$tables[0, , drop = FALSE]
+    add[seq_along(x), ] <- NA
+    add$name <- name
+    add$x <- x
+    add$y <- y
+    add$by <- by
+    m$tables <- rbind(m$tables, add)
+    .pex_as_model(m)
+  }
+  floor_by <- function(m, age = "50") {
+    set(with_keyed(m, "gp2", rep(c(0, 40, 60, 80, 90), 2),
+                   c(0.0012, 0.005, 0.019, 0.1, 0.24, 0.0008, 0.003, 0.011, 0.06, 0.16),
+                   rep(1:2, each = 5)),
+        mortality_table = "gp2", start_age = age, population_shares = "1: 0.6; 2: 1 - 0.6")
+  }
+  norms_by <- function(m) {
+    set(with_keyed(m, "un2", rep(c(0, 45, 55, 65, 75), 2),
+                   c(0.96, 0.91, 0.87, 0.81, 0.75, 0.94, 0.89, 0.85, 0.79, 0.73),
+                   rep(1:2, each = 5)), utility_norms = "un2")
+  }
   rates <- function(m) {
     m <- unclass(m)
     tr <- m$transitions
@@ -500,6 +524,9 @@ live_models <- function() {
     hiv_rates_varying = varying(hiv_rates, 5, 0.5),
     hiv_varying = varying(hiv, 5, 2),
     hiv_floor_norms = norms(floor(hiv, "70"), "70"),
+    hiv_floor_norms_by_sex = norms_by(floor_by(hiv, "70")),
+    cancer_psm_floor_by_sex = floor_by(pex_example("cancer_psm"), "85"),
+    hiv_rates_floor_by_sex = floor_by(hiv_rates_td, "75"),
     hiv_simpson = set(hiv, correction = "simpson"),
     sick_sicker_floor = floor(pex_example("sick_sicker"), "60"),
     cancer_psm_floor = floor(pex_example("cancer_psm"), "85"),

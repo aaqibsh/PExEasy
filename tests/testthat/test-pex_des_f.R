@@ -1916,7 +1916,7 @@ test_that("resources, their functions and the release action are checked", {
   expect_identical(nrow(des_checks(blank)), 0L)
 })
 
-test_that("a model with resources is refused when it is not constrained, warns when it draws in reactions or never releases", {
+test_that("resources need constrained, and draws in reactions or a missing release warn", {
   expect_des_check(beds_model(FALSE), "Resources", "one after another", "error")
   expect_false(any(grepl("one after another", des_checks(beds_model(), "warning")$message)))
   draws <- beds_model()

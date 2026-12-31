@@ -198,23 +198,20 @@
     }
     return(invisible())
   }
-  # A table with a second key (such as sex) has no one value per age for the
-  # whole cohort.
-  two_keys <- function(tn) {
-    by <- model$tables$by[model$tables$name == tn]
-    length(by) > 0L && any(!is.na(suppressWarnings(as.numeric(by))))
+  # A table with a second key (such as sex) takes the cohort's share in each
+  # of its values at the start, which then follow those still alive (D393).
+  keys_of <- function(tn) {
+    by <- suppressWarnings(as.numeric(model$tables$by[model$tables$name == tn]))
+    if (length(by) == 0L || all(is.na(by))) NULL else sort(unique(by[!is.na(by)]))
   }
+  mt_keys <- if (has_mt) keys_of(mt)
+  un_keys <- if (has_un) keys_of(un)
   if (has_mt) {
     y <- model$tables$y[model$tables$name == mt]
     if (length(y) == 0L) {
       log$add("error", "Settings", "mortality_table", "There is no lookup table ",
               .pex_q(mt), " for the general population's risk of death: add a country's ",
               "life table (5. Parameters, Lookup tables) or choose another table.")
-    } else if (two_keys(mt)) {
-      log$add("error", "Settings", "mortality_table", "The table ", .pex_q(mt),
-              " has a second key; the general population's risk of death takes a table ",
-              "with one key, the age: give the cohort's own table (for a mix of men and ",
-              "women, each age's probability weighted by their shares).")
     } else if (any(!is.finite(y) | y < 0 | y > 1)) {
       log$add("error", "Settings", "mortality_table", "The table ", .pex_q(mt),
               " must hold yearly probabilities of death, from 0 to 1.")
@@ -230,15 +227,37 @@
       log$add("error", "Settings", "utility_norms", "There is no lookup table ",
               .pex_q(un), " for the general population's utilities: add utility norms ",
               "(5. Parameters, Lookup tables) or choose another table.")
-    } else if (two_keys(un)) {
-      log$add("error", "Settings", "utility_norms", "The table ", .pex_q(un),
-              " has a second key; the general population's utilities take a table with ",
-              "one key, the age: give the cohort's own table (for a mix of men and women, ",
-              "each age's utility weighted by their shares).")
     } else if (any(!is.finite(y) | y <= 0 | y > 1)) {
       log$add("error", "Settings", "utility_norms", "The table ", .pex_q(un),
               " must hold the general population's utilities, above 0 and at most 1.")
+    } else if (!is.null(un_keys) && !identical(un_keys, mt_keys)) {
+      log$add("error", "Settings", "utility_norms", "The table ", .pex_q(un), " has a second ",
+              "key: the general population's utilities by a key follow each group's share ",
+              "of those still alive, so the risk of death must come from a table with the ",
+              "same keys (", paste(format(un_keys), collapse = ", "), ").")
     }
+  }
+  keys <- mt_keys %||% un_keys
+  has_shares <- length(s$population_shares) == 1L && !is.na(s$population_shares)
+  if (!is.null(keys) && !has_shares) {
+    log$add("error", "Settings", "population_shares", "The general population's table ",
+            .pex_q(if (is.null(mt_keys)) un else mt), " has a second key: give the cohort's ",
+            "share in each of its values at the start, such as 1: share_men; 2: 1 - ",
+            "share_men (the keys are ", paste(format(keys), collapse = ", "), ").")
+  } else if (!is.null(keys)) {
+    given <- tryCatch(.pex_parse_shares(s$population_shares, model$parameters$name,
+                                        unique(model$tables$name),
+                                        .pex_function_defs(model))$keys,
+                      error = function(err) NULL)
+    if (!is.null(given) && !setequal(given, keys)) {
+      log$add("error", "Settings", "population_shares", "The cohort's shares at the start ",
+              "must give each key of the general population's table once: the keys are ",
+              paste(format(keys), collapse = ", "), ", and the shares give ",
+              paste(format(sort(given)), collapse = ", "), ".")
+    }
+  } else if (has_shares) {
+    log$add("warning", "Settings", "population_shares", "The cohort's shares at the start ",
+            "are not used: no general population's table has a second key.")
   }
   if (length(s$start_age) != 1L || is.na(s$start_age)) {
     log$add("error", "Settings", "start_age", "Give the cohort's age at the start, a ",
@@ -1111,14 +1130,61 @@
       NULL
     })
   }
+  # The cohort's shares in the values of the second key of the general
+  # population's tables at the start (D393), each a formula of the parameters.
+  shares <- model$settings$population_shares
+  share_expr <- if (model$type %in% c("markov", "psm") && length(shares) == 1L &&
+                    !is.na(shares)) {
+    tryCatch(.pex_parse_shares(shares, par, tbl, defs), error = function(err) {
+      if (!is.null(log)) log$add("error", "Settings", "population_shares", conditionMessage(err))
+      NULL
+    })
+  }
   list(calc_expr = calc_expr, tr_expr = tr_expr, tr_comp = tr_comp,
        tr_where = tr_where, cv_expr = cv_expr, cv_where = cv_where,
        is_expr = is_expr, is_comp = is_comp, is_where = is_where,
        sv_expr = sv_expr, sv_where = sv_where, ev_expr = ev_expr, ev_where = ev_where,
-       start_expr = start_expr, start_where = start_where, age_expr = age_expr)
+       start_expr = start_expr, start_where = start_where, age_expr = age_expr,
+       share_expr = share_expr)
 }
 
 .pex_age_where <- "The age at the start (settings)"
+.pex_shares_where <- "The cohort's shares at the start (settings)"
+
+# The cohort's shares at the start (D393) from their text, "key: share" pairs
+# separated by ";", each share a formula of the parameters `par` (with the
+# tables `tbl` and the model's functions `defs`): the keys, numbers, and the
+# parsed formulas.
+.pex_parse_shares <- function(text, par, tbl, defs) {
+  where <- .pex_shares_where
+  pairs <- trimws(strsplit(text, ";", fixed = TRUE)[[1L]])
+  pairs <- pairs[nzchar(pairs)]
+  if (length(pairs) == 0L) {
+    stop(where, ": give each key's share, such as 1: share_men; 2: 1 - share_men.",
+         call. = FALSE)
+  }
+  keys <- numeric(length(pairs))
+  expr <- vector("list", length(pairs))
+  for (k in seq_along(pairs)) {
+    at <- regexpr(":", pairs[k], fixed = TRUE)
+    key <- if (at > 1L) suppressWarnings(as.numeric(trimws(substr(pairs[k], 1L, at - 1L))))
+    if (length(key) != 1L || !is.finite(key)) {
+      stop(where, ": each pair is a key (a number), a colon and a share, such as ",
+           "1: share_men, not ", .pex_q(pairs[k]), ".", call. = FALSE)
+    }
+    key_where <- paste0(where, ", key ", format(key))
+    e <- .pex_expand_functions(.pex_parse(trimws(substring(pairs[k], at + 1L)), key_where),
+                               defs, key_where)
+    .pex_check_ast(e, par, tbl, key_where)
+    keys[k] <- key
+    expr[[k]] <- e
+  }
+  if (anyDuplicated(keys) > 0L) {
+    stop(where, ": the key ", format(keys[duplicated(keys)][1L]), " is given more than once.",
+         call. = FALSE)
+  }
+  list(keys = keys, expr = expr)
+}
 
 # Which calculations depend on any of `vars`, directly or through other
 # calculations; `order` is a topological order of the calculations.
@@ -1363,7 +1429,21 @@
   "of death of the table ", s$mortality_table, ", taken as constant hazards within each year ",
   "of age", if (model$type == "markov" && !.pex_rates_model(model)) {
     "; the other moves from the state kept their proportions"
-  }, ".")
+  }, ".", .pex_shares_sentence(model))
+}
+
+# How the groups of a general population's table with a second key were
+# mixed (D393), for the methods; "" without shares.
+.pex_shares_sentence <- function(model) {
+  sh <- model$settings$population_shares
+  if (length(sh) != 1L || is.na(sh)) return("")
+  paste0(" The table has a second key, such as sex: the cohort's shares at the start (", sh,
+         ") followed those still alive, each group dying by its own rows, so that the risk of ",
+         "death in a cycle was that of the mix of the groups' survivors",
+         if (length(model$settings$utility_norms) == 1L && !is.na(model$settings$utility_norms)) {
+           paste0(", and the utilities of the general population were the groups' weighted by ",
+                  "their shares of its time alive in the cycle")
+         }, ".")
 }
 
 # Utilities that fall with age as the general population's (D226), for the
@@ -1589,7 +1669,8 @@
   if (!any(vapply(log$rows, `[`, "", 1L) == "error")) {
     .pex_check_unused(log, model, c(if (model$type == "psm") comp$cv_expr else comp$tr_expr,
                                     comp$is_expr, comp$sv_expr, comp$ev_expr,
-                                    comp$start_expr), deps)
+                                    comp$start_expr, list(comp$age_expr),
+                                    comp$share_expr$expr), deps)
   }
   .pex_check_scenarios(log, model)
   .pex_check_subgroups(log, model)
@@ -1603,10 +1684,12 @@
 # Parameters, calculations and tables that none of the model's `formulas`
 # uses, directly or through calculations (`deps`, what each uses; D67). A
 # scenario's or subgroup's formula for a calculation counts as part of that
-# calculation.
+# calculation. The general population's tables of the settings (D225, D226)
+# are used, as are the formulas of the age and shares at the start.
 .pex_check_unused <- function(log, model, formulas, deps) {
   calc <- model$calculations$name
-  used <- .pex_used_names(model, formulas, deps)
+  used <- c(.pex_used_names(model, Filter(Negate(is.null), formulas), deps),
+            model$settings$mortality_table, model$settings$utility_norms)
   report <- function(section, label, names) {
     names <- setdiff(names, used)
     if (length(names) == 0L) return(invisible())
