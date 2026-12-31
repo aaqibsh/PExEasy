@@ -111,7 +111,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T19 | Each round merged into main through a pull request | The pull request's check builds the site and opens the app in a browser; each merge publishes the live site (D379). | Claude | Each round | Done |
 | T20 | Release v1.0.0 on GitHub with a DOI from Zenodo | Through your account. | Both | At release | To do |
 | T21 | R-universe | You create its small registry repository; Claude gives the steps (D153). | Both | At release | To do |
-| T22 | Reports to WARDEN's author and the other packages' authors | Claude drafts, you send (A2, A3; and hesim's partitioned survival vignette, whose medical costs take the states in alphabetical order, D333). Not drafted yet. | Both | At release | To do |
+| T22 | Reports to WARDEN's author and the other packages' authors | Claude drafts, you send (A2, A3; and hesim's partitioned survival vignette, whose medical costs take the states in alphabetical order, D333). Drafted on 31 December 2026: eight reports in dev/reports/ (WARDEN, dampack, rdecision, voi, flexsurv, heemod, hesim, the book's chemotherapy code), each checked against the notes; nothing sent. | Both | At release | Drafted; yours to send |
 | T23 | The check of the live site | `check_pexeasy_live.js docs` at each publication; every check by hand at a release (D157). | Claude | Each publication | To do |
 | T24 | Visitor counts (G3) | Waits for GoatCounter's code. | You | At release | Optional |
 | T25 | GitHub's "forked from WARDEN" label removed | GitHub's support removes it on request. | You | At release | Optional |

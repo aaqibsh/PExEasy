@@ -13,6 +13,7 @@ of it is in the R package or on the website.
 | [MASTER.md](MASTER.md) | The master list of work: open, checks, after the release, gaps, cancelled, done; [master/](master/) builds its page |
 | [calls.md](calls.md) | Claude's calls on the open points, made under the owner's delegation (D232) |
 | [meta-analysis-requirements.md](meta-analysis-requirements.md) | What PExEasy would need from a separate meta-analysis tool |
+| [reports/](reports/README.md) | Drafts of the reports to other packages' authors, for the owner to send (T22) |
 | [surveys/](surveys/) | Two surveys comparing PExEasy with other modelling tools: their protocols, data and reports |
 | [archive/](archive/) | The long logs up to 28 December 2026: the progress log and the first plan |
 
