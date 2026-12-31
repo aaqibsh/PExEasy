@@ -10,7 +10,7 @@
 
 .pex_des_levels <- c("run", "patient", "patient_strategy")
 .pex_des_actions <- c("set", "schedule", "change_time", "remove", "end", "set_random_n",
-                      "release", "signal")
+                      "release", "signal", "join")
 .pex_des_kinds <- c("cost", "qaly", "other")
 .pex_des_accruals <- c("ongoing", "instant", "cycle")
 .pex_des_max_patients <- 1e6
@@ -21,7 +21,7 @@
 # functions of formulas that use them with the kind of resource each takes,
 # those that only reactions to events can use, and the methods of WARDEN's
 # resources that the others call, as r$method().
-.pex_des_resource_kinds <- c("units", "shared", "sessions")
+.pex_des_resource_kinds <- c("units", "shared", "sessions", "batches")
 .pex_des_resource_funs <- c(seize = "units", n_free = "units", n_using = "units",
                             utilization = "units", queue_size = "units",
                             had_to_queue = "units", queue_time = "units",
@@ -32,8 +32,10 @@
                          "book_session")
 # The names of the kinds of resources in messages, and examples of their names.
 .pex_des_kind_words <- c(units = "a resource of units", shared = "a shared value",
-                         sessions = "a resource of group sessions")
-.pex_des_kind_examples <- c(units = "beds", shared = "counter", sessions = "groups")
+                         sessions = "a resource of group sessions",
+                         batches = "a resource of batches")
+.pex_des_kind_examples <- c(units = "beds", shared = "counter", sessions = "groups",
+                            batches = "batch")
 
 # A resource of group sessions (item 222): patients are seen in groups, in
 # sessions held every `interval` (in the simulation's time) from `first`,
@@ -568,6 +570,7 @@
   ev <- model$events$name
   streams <- .pex_des_streams(it)
   units <- model$resources$name[model$resources$kind == "units"]
+  batches <- model$resources$name[model$resources$kind == "batches"]
   for (k in seq_len(nrow(rx))) {
     where <- paste0(.pex_des_row_where(rx, k), ": ")
     add <- function(...) log$add("error", "Reactions", paste("row", k), where, ...)
@@ -612,12 +615,25 @@
         add("'release' needs a resource of units as its target",
             if (nzchar(target)) paste0("; ", .pex_q(target), " is not one") else "", ".")
       }
+    } else if (act == "join") {
+      if (!target %in% batches) {
+        add("'join' needs a resource of batches as its target",
+            if (nzchar(target)) paste0("; ", .pex_q(target), " is not one") else "", ".")
+      }
     } else if (!target %in% ev) {
       add(.pex_q(act), " needs an event as its target",
           if (nzchar(target)) paste0("; ", .pex_q(target), " is not an event") else "", ".")
     }
     needs_formula <- act %in% c("set", "schedule", "change_time", "set_random_n")
-    if (act == "release") {
+    if (act == "join") {
+      # The event each patient of a batch has when the batch starts (C31).
+      if (!rx$expression[k] %in% ev) {
+        add("the formula of 'join' is the name of the event that each patient of a batch ",
+            "has when the batch is full and starts",
+            if (nzchar(rx$expression[k])) paste0("; ", .pex_q(rx$expression[k]),
+                                                 " is not an event") else "", ".")
+      }
+    } else if (act == "release") {
       # The event the next patient in the queue has (WARDEN's resume_event).
       if (nzchar(rx$expression[k]) && !rx$expression[k] %in% ev) {
         add("the formula of 'release' is empty or the name of an event, which the next ",
@@ -636,7 +652,9 @@
           "groups (Settings, group_item).")
     }
   }
-  scheduled <- rx$target[rx$action %in% c("schedule", "signal")]
+  # A batch's start event (survey C31) comes from its join.
+  scheduled <- c(rx$target[rx$action %in% c("schedule", "signal")],
+                 rx$expression[rx$action %in% "join"])
   for (nm in setdiff(ev[nzchar(ev)], scheduled)) {
     log$add("warning", "Events", nm, "Event ", .pex_q(nm), " is never scheduled, so it ",
             "never happens.")

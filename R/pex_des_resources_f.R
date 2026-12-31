@@ -291,6 +291,37 @@
   invisible(out)
 }
 
+# A reaction's action "join" (survey C31): the patient whose reaction it is
+# joins the batch, a shared value of the patients waiting for it; when they
+# reach the batch's size, each of them, the joining patient included, has the
+# event `start` now, in the order they joined, and the batch is empty again.
+# The value also counts the batches started, the patients they took and the
+# time those waited. TRUE when the batch started; a patient waiting already
+# is not added again.
+.pex_batch_join <- function(batch, name, start) {
+  env <- parent.frame()
+  i <- get("i", envir = env, inherits = TRUE)
+  now <- get("curtime", envir = env, inherits = TRUE)
+  s <- batch$value()
+  if (i %in% s$waiting) return(invisible(FALSE))
+  s$waiting <- c(s$waiting, as.integer(i))
+  s$joined <- c(s$joined, now)
+  full <- length(s$waiting) >= s$size
+  if (full) {
+    queue <- get("cur_evtlist", envir = env, inherits = TRUE)
+    for (p in s$waiting) {
+      eval(call("new_event", stats::setNames(now, start), queue, patient_id = p), env)
+    }
+    s$started <- s$started + 1L
+    s$served <- s$served + length(s$waiting)
+    s$waited <- s$waited + sum(now - s$joined)
+    s$waiting <- integer(0)
+    s$joined <- numeric(0)
+  }
+  batch$modify(s)
+  invisible(full)
+}
+
 # leave_queue(): the patient whose reaction calls it stops waiting for the
 # resource (item 189), as a patient who reneges, and TRUE is returned; FALSE
 # when the patient is not in its queue, or already has a unit. A reaction to

@@ -827,6 +827,14 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 #' @param chunk_size Maximum number of samples evaluated at once.
 #' @param progress Optional function called as `progress(done, total)` after
 #'   each chunk.
+#' @param draws Optional, in R only (survey H37): a function of the drawn
+#'   samples, a numeric matrix with a row per sample and a column per
+#'   parameter, that returns them, changed as it likes, before any sample
+#'   runs: values drawn from distributions PExEasy does not have, or by other
+#'   code or programs. It must return a matrix of the same rows and columns,
+#'   of finite numbers; values a parameter cannot take stop the run as they
+#'   would in any sample. Model files never hold it, and the app does not
+#'   offer it.
 #' @param cores Number of the computer's cores to run a patient-level
 #'   simulation's samples on, from 1 to the cores available. With more than
 #'   one, [run_sim_parallel()] runs the samples in that many R sessions,
@@ -922,16 +930,20 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                         progress = NULL, cores = 1L, scenario = NULL,
                         sampling = c("random", "latin", "sobol", "antithetic"), target_se = NULL,
-                        max_sim = 100000L, parameters = NULL) {
+                        max_sim = 100000L, parameters = NULL, draws = NULL) {
   model <- .pex_read_model(model, "pex_run_psa", analysis = TRUE)
   if (!is.null(parameters)) model <- .pex_psa_only(model, parameters, "pex_run_psa")
   .pex_check_n(n_sim, "n_sim", max = 1e6)
   sampling <- .pex_match_arg(sampling, "sampling", "pex_run_psa")
   chunk_size <- .pex_check_n(chunk_size, "chunk_size")
   cores <- .pex_check_cores(cores, "pex_run_psa", simulation = model$type == "des")
+  if (!is.null(draws) && !is.function(draws)) {
+    stop("pex_run_psa(): 'draws' must be a function of the samples, or NULL.", call. = FALSE)
+  }
   begin <- .pex_psa_begin(model, scenario)
   if (is.null(target_se)) {
-    return(.pex_psa_samples(model, begin, n_sim, seed, chunk_size, progress, cores, sampling))
+    return(.pex_psa_samples(model, begin, n_sim, seed, chunk_size, progress, cores, sampling,
+                            draws))
   }
   if (!is.numeric(target_se) || length(target_se) != 1L || !is.finite(target_se) ||
       target_se <= 0) {
@@ -946,7 +958,8 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
   # benefits gives the n of the next, with a tenth more for its own error.
   n <- n_sim
   for (round in 1:5) {
-    psa <- .pex_psa_samples(model, begin, n, seed, chunk_size, progress, cores, sampling)
+    psa <- .pex_psa_samples(model, begin, n, seed, chunk_size, progress, cores, sampling,
+                            draws)
     se <- .pex_psa_inmb_se(psa)
     if (se <= target_se || n >= max_sim || round == 5L) break
     n <- min(max_sim, max(2L * n, ceiling(1.1 * n * (se / target_se)^2)))
@@ -1065,8 +1078,8 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
 # The samples of a PSA and the results of `run`'s model (from
 # .pex_psa_model()) in each: a pex_psa object of `model`, the model given.
 .pex_psa_samples <- function(model, run, n_sim, seed, chunk_size, progress, cores,
-                             sampling = "random") {
-  start <- .pex_psa_start(model, run, n_sim, seed, sampling)
+                             sampling = "random", draws = NULL) {
+  start <- .pex_psa_start(model, run, n_sim, seed, sampling, draws)
   prep <- start$prep
   pm <- start$pm
   n_sim <- start$n_sim
@@ -1115,10 +1128,11 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
 
 # The first part of a PSA (D331): its samples, the notes on sets with fewer
 # samples than the PSA, and the prepared model of `run` (.pex_psa_model()).
-.pex_psa_start <- function(model, run, n_sim, seed, sampling = "random") {
+.pex_psa_start <- function(model, run, n_sim, seed, sampling = "random", draws = NULL) {
   run_model <- run$model
   checks <- run$checks
   pm <- pex_sample_parameters(run_model, n_sim, seed, sampling)
+  if (!is.null(draws)) pm <- .pex_psa_user_draws(pm, draws)
   n_sim <- nrow(pm)
   redrawn <- attr(pm, "redrawn") %||% 0L
   if (redrawn > 0L) {
@@ -1144,6 +1158,26 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
   list(model = model, run_model = run_model, scenario = run$scenario, checks = checks,
        pm = pm, n_sim = n_sim, seed = seed, sampling = sampling,
        prep = .pex_prepare(run_model))
+}
+
+# The samples `pm` as the user's function `draws` returns them (survey H37):
+# a numeric matrix of the same rows and columns, of finite numbers, keeping
+# the samples' attributes.
+.pex_psa_user_draws <- function(pm, draws) {
+  out <- draws(pm)
+  if (!(is.matrix(out) && is.numeric(out) && identical(dim(out), dim(pm)) &&
+        identical(colnames(out), colnames(pm)))) {
+    stop("pex_run_psa(): 'draws' must return the samples as it got them: a numeric matrix of ",
+         nrow(pm), " rows and the same ", ncol(pm), " columns.", call. = FALSE)
+  }
+  if (any(!is.finite(out))) {
+    stop("pex_run_psa(): the samples that 'draws' returns must be finite numbers.",
+         call. = FALSE)
+  }
+  extra <- setdiff(names(attributes(pm)), c("dim", "dimnames"))
+  attributes(out)[extra] <- attributes(pm)[extra]
+  storage.mode(out) <- "double"
+  out
 }
 
 # The PSA from its start (.pex_psa_start()) and the engine's results of its

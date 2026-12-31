@@ -308,8 +308,10 @@
   resources = list(.pex_col("name", "Resource"),
                    .pex_col("description", "Description"),
                    .pex_col("kind", "Kind", "select", .pex_des_resource_kinds,
-                            labels = c("Units", "Shared value", "Group sessions")),
-                   .pex_col("expression", "Units, starting value or places per session",
+                            labels = c("Units", "Shared value", "Group sessions",
+                                       "Batches that start when full")),
+                   .pex_col("expression",
+                            "Units, starting value, places per session or patients per batch",
                             "formula"),
                    # Units that change at set times (D347): "2: 700; 5: 600"; a
                    # group session's times, "every; first" (item 222).
@@ -332,7 +334,7 @@
     ev <- model$events$name
     items <- model$items$name[model$items$level != "run"]
     # Resources of units, which a release targets.
-    units <- model$resources$name[model$resources$kind == "units"]
+    units <- model$resources$name[model$resources$kind %in% c("units", "batches")]
     list(.pex_col("event", "When", "select", c("", ev), labels = c("At the start", ev),
                   counts = TRUE),
          .pex_col("strategy", "Strategy", "select", c("", model$strategies$name),
@@ -340,7 +342,8 @@
          .pex_col("action", "Action", "select", .pex_des_actions,
                   labels = c("Set an item", "Schedule an event", "Change an event's time",
                              "Remove an event", "End the simulation",
-                             "Set a stream's number", "Release a resource"), counts = TRUE),
+                             "Set a stream's number", "Release a resource",
+                             "Signal the group", "Join a batch"), counts = TRUE),
          .pex_col("target", if (length(units)) "Item, event or resource" else "Item or event",
                   "select", c("", items, ev, units), labels = c("(none)", items, ev, units),
                   counts = TRUE),

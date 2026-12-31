@@ -3386,6 +3386,46 @@ test_that("simulation formulas take matrix functions, mat_pow() and pick_value()
   expect_no_error(pex_run(m))
 })
 
+test_that("batches start when full, their patients in the order they joined (survey C31)", {
+  m <- pex_model(
+    type = "des", name = "batches", strategies = "A",
+    settings = pex_settings(patients = 25, simulation_seed = 3, constrained = TRUE,
+                            arrival = "runif(1, 0, 1)"),
+    parameters = data.frame(name = c("c", "size"), value = c(100, 4)),
+    items = data.frame(name = c("t_start", "cost", "q"), level = "patient_strategy",
+                       expression = c("-1", "0", "0"), output = c(TRUE, FALSE, FALSE)),
+    events = data.frame(name = c("arrive", "group")),
+    outcomes = data.frame(variable = c("cost", "q"), kind = c("cost", "qaly"),
+                          accrual = c("instant", "ongoing")),
+    resources = data.frame(name = "batch", kind = "batches", expression = "size"),
+    reactions = data.frame(event = c("", "arrive", "group", "group", "group"),
+                           action = c("schedule", "join", "set", "set", "end"),
+                           target = c("arrive", "batch", "t_start", "cost", ""),
+                           expression = c("0", "group", "time", "c", "")))
+  expect_identical(pex_validate(m)$section, "Strategies")
+  p <- pex_run(m)$patients
+  p <- p[order(p$arrival), ]
+  started <- p$t_start >= 0
+  expect_identical(sum(started), 24L)
+  expect_false(started[25L])
+  at <- round(p$arrival + p$t_start, 9)[started]
+  fourth <- round(p$arrival[seq(4L, 24L, by = 4L)], 9)
+  expect_identical(at, rep(fourth, each = 4L))
+  bad <- m
+  bad$reactions$target[2L] <- "group"
+  bad$reactions$expression[2L] <- "nothing"
+  w <- pex_validate(bad)$message
+  expect_true(any(grepl("'join' needs a resource of batches as its target", w, fixed = TRUE)))
+  expect_true(any(grepl("the formula of 'join' is the name of the event", w, fixed = TRUE)))
+  bad <- m
+  bad$settings$constrained <- FALSE
+  expect_true(any(grepl("batches need the patients to share them", pex_validate(bad)$message,
+                        fixed = TRUE)))
+  bad <- m
+  bad$resources$expression <- "2.5"
+  expect_error(pex_run(bad), "the patients in each batch must be a whole number")
+})
+
 test_that("group sessions take their places in order and at their times (item 222)", {
   m <- pex_example("clinic_sim")
   m$resources <- rbind(m$resources, PExEasy:::.pex_df(list(name = "groups", kind = "sessions",

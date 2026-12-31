@@ -17,7 +17,8 @@ pex_run_psa(
   sampling = c("random", "latin", "sobol", "antithetic"),
   target_se = NULL,
   max_sim = 100000L,
-  parameters = NULL
+  parameters = NULL,
+  draws = NULL
 )
 
 \method{as.data.frame}{pex_psa}(x, row.names = NULL, optional = FALSE, ...)
@@ -85,6 +86,15 @@ every other parameter with a distribution stays at its value, as if it
 were fixed, and its correlations are left out. A Dirichlet group or a set
 of samples is sampled whole or not at all. \code{NULL} (the default) samples
 every parameter with a distribution.}
+
+\item{draws}{Optional, in R only (survey H37): a function of the drawn
+samples, a numeric matrix with a row per sample and a column per
+parameter, that returns them, changed as it likes, before any sample
+runs: values drawn from distributions PExEasy does not have, or by other
+code or programs. It must return a matrix of the same rows and columns,
+of finite numbers; values a parameter cannot take stop the run as they
+would in any sample. Model files never hold it, and the app does not
+offer it.}
 
 \item{x}{A \code{pex_psa} object from \code{pex_run_psa()} or \code{\link[=pex_psa]{pex_psa()}}.}
 

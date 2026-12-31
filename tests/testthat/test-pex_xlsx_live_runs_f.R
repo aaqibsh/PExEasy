@@ -29,6 +29,27 @@ test_that("a live workbook re-runs PExEasy's DSA and PSA by data tables (D384)",
                'calcMode="autoNoTable"', fixed = TRUE)
 })
 
+test_that("the live PSA gives each strategy's 95% intervals by PERCENTILE() (survey K14)", {
+  m <- pex_example("hiv")
+  psa <- pex_run_psa(m, n_sim = 40, seed = 3)
+  sheets <- .pex_xlsx_sheets(m, pex_run(m), NULL, NULL, psa, NULL)
+  x <- .pex_xlsx_live(m, names(sheets), sheets$Settings, NULL, psa)
+  sh <- x$sheets[["Live PSA"]]
+  get <- function(k) unlist(lapply(sh$parts, `[[`, k), use.names = FALSE)
+  cl <- data.frame(row = get("row"), col = get("col"), num = get("num"), formula = get("formula"),
+                   txt = get("txt"))
+  head <- cl[cl$txt %in% "Costs, 2.5%", ]
+  expect_identical(nrow(head), 1L)
+  first <- cl[cl$row == head$row + 1L & cl$col %in% (head$col + 0:5), ]
+  first <- first[order(first$col), ]
+  expect_true(all(grepl("^PERCENTILE\\(", first$formula)))
+  q <- \(x, p) unname(stats::quantile(x, p, type = 7L))
+  nb <- psa$qaly[, 1L] * m$settings$wtp - psa$cost[, 1L]
+  expect_equal(first$num, c(q(psa$cost[, 1L], 0.025), q(psa$cost[, 1L], 0.975),
+                            q(psa$qaly[, 1L], 0.025), q(psa$qaly[, 1L], 0.975),
+                            q(nb, 0.025), q(nb, 0.975)))
+})
+
 test_that("a live workbook gives the EVPPI by binning and by a linear regression (D384, stage 8)", {
   m <- pex_example("cancer_psm")
   psa <- pex_run_psa(m, n_sim = 40, seed = 3)

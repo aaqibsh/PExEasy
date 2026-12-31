@@ -56,7 +56,8 @@
       } else {
         call(".pex_res_release", as.name(target), target)
       },
-      signal = call(".pex_signal", quote(environment()), target, if (is.null(e)) 0 else e))
+      signal = call(".pex_signal", quote(environment()), target, if (is.null(e)) 0 else e),
+      join = call(".pex_batch_join", as.name(target), target, rx$expression[k]))
     # A time scheduled at the start is checked after its row, in a block that
     # the start's block takes apart where the row has no condition.
     if (at_start && rx$action[k] == "schedule") {
@@ -367,6 +368,13 @@
              format(v[bad[1L]]), " for ", label(bad[1L]), ".", call. = FALSE)
       }
     }
+    if (kind == "batches") {
+      bad <- which(v < 1 | v != round(v) | v > .Machine$integer.max)
+      if (length(bad) > 0L) {
+        stop(where, ": the patients in each batch must be a whole number of at least 1, but ",
+             "it is ", format(v[bad[1L]]), " for ", label(bad[1L]), ".", call. = FALSE)
+      }
+    }
     if (kind == "sessions") {
       bad <- which(v < 1 | v != round(v) | v > .Machine$integer.max)
       if (length(bad) > 0L) {
@@ -377,6 +385,10 @@
     value <- if (length(unique(v)) == 1L) v[1L] else call("[", v, as.name(index))
     made <- if (units) {
       call("resource_discrete", value)
+    } else if (kind == "batches") {
+      call("shared_input", call("list", size = value, waiting = integer(0), joined = numeric(0),
+                                started = 0L, served = 0L, waited = 0),
+           constrained = prep$constrained)
     } else if (kind == "sessions") {
       times <- prep$session_times[[nm]]
       call("shared_input", call("list", seats = value, interval = times$interval,
@@ -428,6 +440,10 @@
                            call("<-", as.name("pick_value"), pick_value)))
   if (any(prep$resource_kinds == "sessions")) {
     logged <- c(logged, list(call("<-", as.name(".pex_book_session"), .pex_book_session)))
+  }
+  # Batches that start when full (survey C31).
+  if (any(prep$resource_kinds == "batches")) {
+    logged <- c(logged, list(call("<-", as.name(".pex_batch_join"), .pex_batch_join)))
   }
   common_all <- as.call(c(list(as.name("{")), constants, rates, resources, logged,
                           patient_data, prep$cycle_items, run_items, .pex_des_draw(prep)))
