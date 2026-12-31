@@ -35,9 +35,11 @@
 # copied under the linked node, named "<node> (<linked node>)", with the
 # template's probabilities and values; a row of node_values for a copied name
 # replaces the template's (a local difference). A copied node that is itself
-# linked is expanded in the next pass, up to 20 deep. Problems go to `log`
-# (the checks), else stop the run; the model is returned unexpanded then.
-.pex_tree_expand <- function(model, log = NULL) {
+# linked is expanded in the next pass, up to 20 deep; `levels` passes at
+# most, each a level of links (survey L13: a picture opened level by level),
+# the links not opened left in place. Problems go to `log` (the checks), else
+# stop the run; the model is returned unexpanded then.
+.pex_tree_expand <- function(model, log = NULL, levels = Inf) {
   nodes <- model$nodes
   link <- nodes$link %||% character(nrow(nodes))
   link[is.na(link)] <- ""
@@ -51,25 +53,32 @@
   nv <- model$node_values
   for (pass in seq_len(21L)) {
     linked <- which(nzchar(link))
-    if (length(linked) == 0L) break
+    if (length(linked) == 0L || pass > levels) break
     if (pass == 21L) {
       return(problem(nodes$name[linked[1L]], "its links nest more than 20 deep or lead ",
                      "round in a loop.") %||% model)
     }
+    # A pass copies the subtrees as they stood at its start, so that each
+    # level of links is a pass whatever the order of the rows (survey L13),
+    # and a template whose subtree holds a node linked and opened earlier in
+    # the pass is copied with that node's link, not with its link and its new
+    # branches (which the checks then refused).
+    nodes0 <- nodes
+    link0 <- link
     for (k in linked) {
-      from <- nodes$name[k]
-      template <- link[k]
-      if (!template %in% nodes$name) {
+      from <- nodes0$name[k]
+      template <- link0[k]
+      if (!template %in% nodes0$name) {
         return(problem(from, "it takes the branches of ", .pex_q(template), ", which is not ",
                        "a node of the tree.") %||% model)
       }
-      if (any(nodes$parent == from)) {
+      if (any(nodes0$parent == from)) {
         return(problem(from, "a node that takes another node's branches has no branches ",
                        "of its own; delete them or its link.") %||% model)
       }
       below <- template
       repeat {
-        more <- setdiff(nodes$name[nodes$parent %in% below], below)
+        more <- setdiff(nodes0$name[nodes0$parent %in% below], below)
         if (length(more) == 0L) break
         below <- c(below, more)
       }
@@ -77,7 +86,7 @@
         return(problem(from, "it takes the branches of ", .pex_q(template), ", which is the ",
                        "node or a node above it, so the copy would never end.") %||% model)
       }
-      copied <- nodes$name[nodes$name %in% setdiff(below, template)]
+      copied <- nodes0$name[nodes0$name %in% setdiff(below, template)]
       if (length(copied) == 0L) {
         return(problem(from, "it takes the branches of ", .pex_q(template), ", which has ",
                        "none.") %||% model)
@@ -88,12 +97,13 @@
         return(problem(from, "the copy of its branches would be called ", .pex_q(clash[1L]),
                        ", which another node is called.") %||% model)
       }
-      rows <- nodes[match(copied, nodes$name), , drop = FALSE]
+      at <- match(copied, nodes0$name)
+      rows <- nodes0[at, , drop = FALSE]
       rename <- stats::setNames(new_names, copied)
       rows$parent <- ifelse(rows$parent == template, from, unname(rename[rows$parent]))
       rows$name <- new_names
       nodes <- rbind(nodes, rows)
-      link <- c(link, rows$link %||% character(nrow(rows)))
+      link <- c(link, link0[at])
       link[k] <- ""
       # The template's values, except where the copy has its own (local).
       add <- nv[nv$node %in% copied, , drop = FALSE]
@@ -741,12 +751,18 @@ pex_tree_rollback <- function(model, strategy = NULL) {
 # and dashed where the probability is missing or 0. Hovering over a node or
 # its branch shows the node's description and values in the strategy. With
 # `rollback`, the strategy's rows of pex_tree_rollback(), each node has its
-# expected cost and QALYs under it (D270).
+# expected cost and QALYs under it (D270). Linked subtrees are opened `open`
+# levels deep (survey L13); a link not opened is a circle with an arrow.
+# `states` (a tree in front of a Markov model, .pex_front_states()) adds the
+# states its end nodes lead to.
 .pex_tree_diagram_svg <- function(model, strategy, rollback = NULL, collapse = NULL,
-                                  reduce = FALSE, labels = "name") {
+                                  reduce = FALSE, labels = "name", open = Inf,
+                                  states = NULL) {
   # Linked subtrees are drawn copied (item 106), when they can be.
-  model <- tryCatch(.pex_tree_expand(model), error = \(e) model)
+  model <- tryCatch(.pex_tree_expand(model, levels = open), error = \(e) model)
   nodes <- model$nodes
+  shut <- nodes$link %||% character(nrow(nodes))
+  shut[is.na(shut)] <- ""
   if (nrow(nodes) == 0L) return(.pex_svg_note("Add nodes to see the tree."))
   if (is.null(.pex_tree_layout(nodes))) {
     return(.pex_svg_note("The tree cannot be drawn until its nodes are fixed: see the checks."))
@@ -771,6 +787,7 @@ pex_tree_rollback <- function(model, strategy = NULL) {
   hide[full$root] <- FALSE
   folded <- folded & !hide & lengths(full$children) > 0L
   nodes <- nodes[!hide, , drop = FALSE]
+  shut <- shut[!hide]
   lay <- .pex_tree_layout(nodes)
   tr <- .pex_tree(nodes)
   folded <- folded[!hide]
@@ -817,7 +834,10 @@ pex_tree_rollback <- function(model, strategy = NULL) {
                         if (is.na(p)) "none, so 0" else if (under_logic && p %in% c("C", "#"))
                           "otherwise" else p)
                },
-               if (folded[i]) "Its branches are collapsed.")
+               if (folded[i]) "Its branches are collapsed.",
+               if (nzchar(shut[i])) {
+                 paste0("Takes the branches of ", shut[i], ", not opened here.")
+               })
     shown <- if (identical(labels, "description") && nzchar(nodes$description[i])) {
       nodes$description[i]
     } else nm
@@ -852,10 +872,12 @@ pex_tree_rollback <- function(model, strategy = NULL) {
       }
     }
     kind <- (nodes$kind %||% rep("", nrow(nodes)))[i]
-    shape <- if (folded[i]) {
-      # A collapsed node: a circle with a plus.
+    shape <- if (folded[i] || nzchar(shut[i])) {
+      # A collapsed node: a circle with a plus; a link not opened, with an
+      # arrow (survey L13).
       paste0(sprintf("<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%d\" class=\"cn\"/>", x[i], y[i], r),
-             sprintf("<text x=\"%.1f\" y=\"%.1f\" class=\"tk\">+</text>", x[i], y[i] + 4))
+             sprintf("<text x=\"%.1f\" y=\"%.1f\" class=\"tk\">%s</text>", x[i], y[i] + 4,
+                     if (folded[i]) "+" else "&#8618;"))
     } else if (length(tr$children[[i]]) > 0L) {
       paste0(sprintf("<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%d\" class=\"cn\"/>", x[i], y[i], r),
              # A summation node and a label node are marked (item 185).
@@ -875,6 +897,16 @@ pex_tree_rollback <- function(model, strategy = NULL) {
   # Room for the expected values under the last nodes (D270).
   xr <- c(-36, max(x) + if (is.null(rollback)) 36 else 96)
   yr <- c(min(y) - 36, max(y) + if (is.null(rollback)) 36 else 44)
+  more <- NULL
+  if (!is.null(states)) {
+    leaf <- lengths(tr$children) == 0L
+    ends <- data.frame(x = x[leaf], y = y[leaf],
+                       state = unname(states$of[nodes$name[leaf]] %||% character(sum(leaf))))
+    ends$state[is.na(ends$state)] <- ""
+    more <- .pex_front_states(ends, states, max(x) + 230)
+    xr[2L] <- max(xr[2L], more$right)
+    yr <- range(c(yr, more$top - 12, more$bottom + 12))
+  }
   ink <- .pex_ink
   line <- paste0("fill:none;stroke:", ink[["secondary"]], ";stroke-width:1.5")
   style <- paste0(
@@ -888,13 +920,14 @@ pex_tree_rollback <- function(model, strategy = NULL) {
     ".tk{font:bold 11px system-ui,sans-serif;fill:", .pex_palette()[1L], ";text-anchor:middle}",
     ".tv{font:11px system-ui,sans-serif;fill:", .pex_palette()[1L], ";text-anchor:middle;",
     "paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}",
-    "</style>")
+    more$style, "</style>")
   paste0(
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"",
     paste(round(c(xr[1L], yr[1L], diff(xr), diff(yr)), 1), collapse = " "),
     "\" width=\"", round(diff(xr)), "\" height=\"", round(diff(yr)),
-    "\" role=\"img\" aria-label=\"", .pex_xml(paste("Decision tree for strategy", strategy)),
-    "\">", style, decision, paste(parts, collapse = ""), "</svg>")
+    "\" role=\"img\" aria-label=\"", .pex_xml(paste(
+      if (is.null(states)) "Decision tree" else "Tree in front of the states", "for strategy",
+      strategy)), "\">", style, decision, paste(parts, collapse = ""), more$svg, "</svg>")
 }
 
 # Example -----------------------------------------------------------------------------

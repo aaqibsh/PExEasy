@@ -30,13 +30,16 @@ how its results were checked.
   curves with a parametric tail, and curves built cycle by cycle.
 - **Decision trees.** Chance and terminal nodes with probabilities, costs and
   effects for each strategy, `C` for the rest of a node's branches, subtrees
-  copied in one step, and the predictive values of a test from its
-  sensitivity and specificity (`test_positive()`, `ppv()`, `npv()`).
+  copied in one step or linked and drawn open level by level, a tree in
+  front of a Markov model drawn with its states, and the predictive values
+  of a test from its sensitivity and specificity (`test_positive()`,
+  `ppv()`, `npv()`).
 - **Patient-level simulations**, on PExEasy's simulation engine: patients with
   characteristics of their own, events and the times to them, what each event
   changes in each strategy, and outcomes counted at events or over time.
   Patients can arrive over time and share resources, such as beds, that they
-  wait for. Each patient draws from a random number stream of its own, and
+  wait for, batches that start when full and stocks with a flow, and can move
+  between places. Each patient draws from a random number stream of its own, and
   patient profiles can be drawn from trial data.
 
 Across all four:

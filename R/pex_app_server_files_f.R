@@ -462,6 +462,55 @@
       if (!is.null(m)) chg_file_model(list(model = m, name = input$chg_file$name))
     })
     shiny::observeEvent(input$chg_opened, chg_file_model(NULL))
+    # A decision tree put in front of the Markov model (item 248, survey L13):
+    # its file, then the state each of its end nodes leads to.
+    front_tree <- shiny::reactiveVal(NULL)
+    front_note <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$front_file, {
+      front_note(NULL)
+      tree <- read_model_file(input$front_file$datapath)
+      if (is.null(tree)) return(front_tree(NULL))
+      nodes <- if (identical(tree$type, "decision_tree")) {
+        tryCatch(.pex_tree_expand(tree)$nodes, error = function(e) NULL)
+      }
+      if (is.null(nodes)) {
+        front_tree(NULL)
+        return(front_note(shiny::p(class = "text-danger",
+                                   "This file is not a decision tree that runs.")))
+      }
+      front_tree(list(tree = tree, ends = setdiff(nodes$name, nodes$parent)))
+    })
+    output$front_leaves <- shiny::renderUI({
+      ft <- front_tree()
+      if (is.null(ft)) return(NULL)
+      states <- model()$states$name
+      picks <- lapply(seq_along(ft$ends), function(k) {
+        shiny::selectInput(paste0("front_leaf_", k), ft$ends[k], states,
+                           selected = states[min(k, length(states))])
+      })
+      shiny::tagList(
+        shiny::p(class = "small", "Where each end node of the tree leads:"),
+        do.call(bslib::layout_column_wrap, c(list(width = "14rem", fill = FALSE), picks)))
+    })
+    shiny::observeEvent(input$front_join, {
+      ft <- front_tree()
+      if (is.null(ft)) {
+        return(front_note(shiny::p(class = "text-danger", "Give the tree's file first.")))
+      }
+      ends <- ft$ends
+      leaves <- stats::setNames(vapply(seq_along(ends), function(k) {
+        input[[paste0("front_leaf_", k)]] %||% ""
+      }, ""), ends)
+      joined <- tryCatch(pex_tree_front(full_model(), ft$tree, leaves),
+                         error = function(e) sub("^pex_tree_front\\(\\): ", "",
+                                                 conditionMessage(e)))
+      if (is.character(joined)) return(front_note(shiny::p(class = "text-danger", joined)))
+      set_full_model(joined)
+      front_note(shiny::p(paste0("The tree is in front: ", length(ends), " end nodes lead to ",
+                                 length(unique(leaves)), " states. The starting shares are ",
+                                 "the chances of reaching them.")))
+    })
+    output$front_note <- shiny::renderUI(front_note())
     # Two edited copies merged (survey M29, D405): the current model is mine.
     mrg_note <- shiny::reactiveVal(NULL)
     shiny::observeEvent(input$mrg_go, {

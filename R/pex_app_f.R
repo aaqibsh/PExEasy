@@ -735,7 +735,7 @@ pexeasy_app <- function(model = NULL) {
 .pex_session_inputs <- c(
   tr_strategy = "select", sv_strategy = "select", start_strategy = "select",
   rx_strategy = "select", rx_rules = "checkbox", np_strategy = "select", nv_strategy = "select",
-  tree_strategy = "select", tree_collapse = "multi", tree_labels = "select",
+  tree_strategy = "select", tree_collapse = "multi", tree_labels = "select", tree_open = "select",
   tree_reduce = "checkbox", dr_outcome = "select", dr_tolerance = "numeric",
   run_on_demand = "checkbox", watch_items = "multi", anim_strategy = "select",
   cb_source = "select", cb_x = "select", cb_y = "select", cb_group = "select",

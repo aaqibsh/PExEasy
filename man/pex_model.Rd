@@ -51,7 +51,8 @@ pex_model(
   present = NULL,
   expected = NULL,
   dossier = NULL,
-  cell_links = NULL
+  cell_links = NULL,
+  front = NULL
 )
 }
 \arguments{
@@ -498,6 +499,11 @@ D19), changing no result until \code{\link[=pex_update_from_xlsx]{pex_update_fro
 per link, with \code{parameter}, \code{field} (\code{"value"}, \code{"se"}, \code{"min"}, \code{"max"},
 \code{"dsa_low"} or \code{"dsa_high"}) and \code{cell} (such as \verb{Inputs!C5}, or a name
 defined in the workbook).}
+
+\item{front}{A Markov model's tree in front as \code{\link[=pex_tree_front]{pex_tree_front()}} joined it
+(survey L13), drawn by \code{\link[=pex_diagram_svg]{pex_diagram_svg()}} and changing no result: a row
+per strategy and node, with \code{strategy}, \code{node}, \code{parent}, \code{probability}
+(as written), \code{state} (where an end node leads) and \code{description}.}
 }
 \value{
 An object of class \code{pex_model}.

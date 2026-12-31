@@ -93,9 +93,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   round 13, M29, two edited copies of a model merged, done (D405); round
   14, K14, L52 and H37, done (D406); round 15, C31, batches that start
   when full, done (D407); round 16, C41, stocks with a flow, done (D408);
-  round 17, C38, patients who move during a run, done (D409). Next: round
-  18 (L13, submodels drawn inside one another in the app); then the testing
-  pass, on the owner's call. The owner, 31 December: the Lab of
+  round 17, C38, patients who move during a run, done (D409); round 18,
+  L13, submodels drawn inside one another, done (D410). Next: round 19
+  (A18, number ranges in network tables); then the testing pass, on the
+  owner's call. The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every

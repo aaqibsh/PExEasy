@@ -395,6 +395,10 @@
           width = "14rem", fill = FALSE,
           shiny::selectizeInput("tree_collapse", "Collapse the branches of", character(0),
                                 multiple = TRUE),
+          # Submodels opened level by level (survey L13).
+          shiny::selectInput("tree_open", "Linked subtrees opened",
+                             c("All levels" = "Inf", "None" = "0", "1 level" = "1",
+                               "2 levels" = "2", "3 levels" = "3")),
           shiny::selectInput("tree_labels", "Branch labels",
                              c("Node names" = "name", "Descriptions" = "description")),
           shiny::checkboxInput("tree_reduce", "Hide branches with probability 0", FALSE)),
@@ -823,6 +827,20 @@
                  "in each state, as a number or a formula: an empty cell is 0 and C is",
                  "everyone else."),
         .pex_grid_div("grid_initial_shares")),
+      # A tree in front of the Markov model (item 248, survey L13).
+      bslib::card(
+        bslib::card_header("A decision tree in front"),
+        shiny::p(class = "text-muted",
+                 "A test or a treatment before the model starts, as a decision tree with",
+                 "the same strategies: each of its end nodes hands its patients to a state,",
+                 "the starting shares become the chances of reaching them, and the tree's",
+                 "costs and QALYs count once at the start. The state diagram then draws",
+                 "the tree in front of the states."),
+        shiny::fileInput("front_file", "Decision tree (.json)", accept = ".json"),
+        shiny::uiOutput("front_leaves"),
+        shiny::actionButton("front_join", "Put the tree in front",
+                            class = "align-self-start"),
+        shiny::uiOutput("front_note")),
       bslib::card(
         bslib::card_header("State diagram"),
         # The model drawn with the mouse (D312); the tables above do the same
@@ -831,6 +849,7 @@
                  "Click an arrow to set its probability in this strategy, or click a state",
                  "and then another to draw an arrow between them."),
         shiny::actionButton("dg_add_state", "Add a state", class = "mb-2 align-self-start"),
+        shiny::uiOutput("dg_front_choice"),
         shiny::uiOutput("diagram", class = "pex-diagram"))),
     bslib::nav_panel(
       "6. Survival curves", value = "curves",

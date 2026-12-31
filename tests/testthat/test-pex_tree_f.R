@@ -910,3 +910,27 @@ test_that("tree diagrams collapse nodes and show values in labels (item 186)", {
   m$nodes$description[2L] <- "Costs {c_sumatriptan}"
   expect_true(grepl("Costs 16", pex_diagram_svg(m, labels = "description"), fixed = TRUE))
 })
+
+test_that("linked subtrees open level by level, a pass copying the tree as it stood (survey L13)", {
+  x <- unclass(pex_example("migraine_tree"))
+  x$nodes$link[x$nodes$name == "Recurrence"] <- "Emergency room"
+  x$nodes$link[x$nodes$name == "Endures attack"] <- "Relief"
+  m <- .pex_as_model(x)
+  expect_false(any(pex_validate(m)$severity == "error"))
+  one <- .pex_tree_expand(m, levels = 1)
+  expect_identical(nrow(one$nodes), 13L)
+  expect_identical(one$nodes$link[nzchar(one$nodes$link)], "Emergency room")
+  expect_identical(one$nodes$name[nzchar(one$nodes$link)], "Recurrence (Endures attack)")
+  all <- .pex_tree_expand(m)
+  expect_identical(nrow(all$nodes), 15L)
+  expect_true("Relief in ER (Recurrence (Endures attack))" %in% all$nodes$name)
+  expect_identical(nrow(.pex_tree_expand(m, levels = 0)$nodes), 9L)
+  arrows <- function(o) {
+    svg <- pex_diagram_svg(m, "Sumatriptan", open = o)
+    lengths(regmatches(svg, gregexpr("&#8618;", svg, fixed = TRUE)))
+  }
+  expect_identical(c(arrows(0), arrows(1), arrows(2), arrows(Inf)), c(2L, 1L, 0L, 0L))
+  y <- x
+  y$nodes <- y$nodes[c(1, 5, 6, 2:4, 7:9), ]
+  expect_equal(pex_run(.pex_as_model(y))$summary, pex_run(m)$summary)
+})
