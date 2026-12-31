@@ -66,8 +66,8 @@ features (T30), the most valuable first. The testing pass waits on your call.
 | C41 | Continuous flows inside a simulation | Values that change by formulas of their rate between events, with events when they cross a level. | M-L | Done (round 16, D408): resources of kind stock, fed by an inflow and drained by an outflow, exactly, in the live workbook's macro too; a rate that is any formula of the level left out |
 | C38 | Patients who move during a run | Patients who travel between places during a simulation, the time of each trip from the roads of access to care. | M | Done (round 17, D409): a patient's place as an item and the minutes between places by lookup() of a table made by pex_travel_table(), in the app's Access to care and the live workbook's macro too; continuous movement across a map left out |
 | L13 | Submodels drawn inside one another | The app draws a tree's linked subtrees and a tree in front of a Markov model as one picture, opened level by level. | M | Done (round 18, D410): pex_diagram_svg() opens linked subtrees level by level and draws a tree in front with the Markov states; the app's Transitions page puts a saved tree in front; a fix to linked subtrees found on the way |
-| A18 | Number ranges in network tables | A network's probability rows for ranges of a number parent, and rows shared as in a decision diagram. | M | Round 19, next |
-| F08 | Reinforcement learning on simulations | Q-learning with a patient-level simulation as its environment, the policy checked against simulated outcomes. | M-L | Round 20 |
+| A18 | Number ranges in network tables | A network's probability rows for ranges of a number parent, and rows shared as in a decision diagram. | M | Done (round 19, D411): rows for several states and number ranges, the most specific winning, in the live workbook too |
+| F08 | Reinforcement learning on simulations | Q-learning with a patient-level simulation as its environment, the policy checked against simulated outcomes. | M-L | Round 20, next |
 
 ### To build after the testing pass
 

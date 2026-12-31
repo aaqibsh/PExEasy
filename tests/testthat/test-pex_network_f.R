@@ -84,3 +84,36 @@ test_that("learning scores as bnlearn does", {
   expect_equal(attr(net, "learning")$value, bnlearn::score(g, dd, type = "bic"),
                tolerance = 1e-8)
 })
+
+test_that("network rows name several states and number ranges, the most specific wins (A18)", {
+  nodes <- data.frame(name = c("Age", "Sev", "Event"),
+                      states = c("40,50,60,70,80", "mild,moderate,severe", "no,yes"),
+                      parents = c("", "", "Age, Sev"))
+  probs <- data.frame(
+    node = c(rep("Age", 5), rep("Sev", 3), rep("Event", 8)),
+    parents = c(rep("", 8), "", "", "Age >= 65", "Age >= 65", "Sev = severe, Age >= 65",
+                "Age >= 65, Sev = severe", "Age = 80", "Age = 80"),
+    state = c("40", "50", "60", "70", "80", "mild", "moderate", "severe", "no", "yes", "no",
+              "yes", "no", "yes", "no", "yes"),
+    probability = c(0.2, 0.2, 0.2, 0.2, 0.2, 0.5, 0.3, 0.2, 0.9, 0.1, 0.7, 0.3, 0.4, 0.6, 0.5,
+                    0.5))
+  net <- pex_network(nodes, probs)
+  yes <- net$cpt$Event["yes", , ]
+  expect_equal(unname(yes[, "mild"]), c(0.1, 0.1, 0.1, 0.3, 0.5))
+  expect_equal(unname(yes[, "severe"]), c(0.1, 0.1, 0.1, 0.6, 0.6))
+  shared <- probs
+  shared$parents[11:12] <- "Age = 70..80, Sev = mild|moderate"
+  shared$parents[15:16] <- "Age > 70, Sev = mild|moderate"
+  expect_equal(pex_network(nodes, shared)$cpt$Event, net$cpt$Event)
+  bad <- probs
+  bad$parents[15:16] <- "Age >= 75"
+  expect_equal(pex_network(nodes, bad)$cpt$Event, net$cpt$Event)
+  bad$parents[15:16] <- "Age = 60|80"
+  expect_error(pex_network(nodes, bad), "both hold for Age = 80")
+  bad$parents[15:16] <- "Sev >= 1"
+  expect_error(pex_network(nodes, bad), "its states are not all numbers")
+  bad$parents[15:16] <- "Age = 80..70"
+  expect_error(pex_network(nodes, bad), "from the lower number")
+  bad$parents[15:16] <- "Sev = mild|bad"
+  expect_error(pex_network(nodes, bad), "'bad' is not a state of 'Sev'")
+})

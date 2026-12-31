@@ -869,7 +869,23 @@ net_extra <- list(
                   paste0("Severity = ", rep(c("mild", "moderate", "severe"), each = 3L),
                          ", Treat = ", rep(c("none", "drug", "surgery"), 3L))),
       value = c(0, 2000, 15000, 500, 2500, 15500, 9.5, 9.6, 9, 7, 8, 8.5, 4, 5.5, 7.5)),
-    restrictions = data.frame(decision = "Treat", option = "surgery", when = "Screen = no"))))
+    restrictions = data.frame(decision = "Treat", option = "surgery", when = "Screen = no"))),
+  # Rows for several states and number ranges (survey A18): a general rule
+  # with exceptions, evidence on the event.
+  net_ranges = list(net = pex_network(
+    nodes = data.frame(name = c("Age", "Sev", "Event"),
+                       states = c("40,50,60,70,80", "mild,moderate,severe", "no,yes"),
+                       parents = c("", "", "Age, Sev")),
+    probabilities = data.frame(
+      node = c(rep("Age", 5), rep("Sev", 3), rep("Event", 8)),
+      parents = c(rep("", 8), "", "", "Age = 70..80, Sev = mild|moderate",
+                  "Age = 70..80, Sev = mild|moderate", "Age >= 65", "Age >= 65", "Age = 80",
+                  "Age = 80"),
+      state = c("40", "50", "60", "70", "80", "mild", "moderate", "severe", "no", "yes",
+                "no", "yes", "no", "yes", "no", "yes"),
+      probability = c(0.1, 0.2, 0.3, 0.2, 0.2, 0.5, 0.3, 0.2, 0.9, 0.1, 0.7, 0.3, 0.4, 0.6,
+                      0.5, 0.5))),
+    evidence = list(Event = "yes")))
 # Models written with their best policy (pex_mdp()): name_mdp, with pex_mdp()'s
 # arguments where they are not its defaults.
 mdps <- c("hiv", "thr", "tkr", "sick_sicker", "vaccination", "hiv_rates_exact", "hiv_varying",
