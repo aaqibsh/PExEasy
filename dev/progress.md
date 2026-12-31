@@ -901,6 +901,21 @@ front.
   Dirichlet groups; the results encoder's attributes; the report's
   resources in a model that is not constrained (now refused, D392).
 
+### T30: the survey's recount
+
+The 43 features still No or Partial after the updates of 27 December,
+rated again by the brief (dev/surveys/tools-survey-2/pexeasy-brief.md)
+against everything built since: K30 (a model translated into a working
+spreadsheet) Yes, the live workbook; K33 (interactive value dossiers) Yes,
+pex_dossier(); K14 (simulation statistics as worksheet functions) Partial,
+the live workbook's PSA by Excel's own formulas; D19 still Partial and L33
+still No, their notes no longer saying the live workbook is planned. E36's
+evidence named pex_plot_survival_psa(), which is not a function: now
+pex_psa_curves() and pex_plot_psa_curves(). The counts: 434 Yes, 18
+Partial, 23 No, 1 out of scope (432, 18, 25 before). results.md changed
+by hand in its section on PExEasy alone: build.py report would write the
+survey's sources' US spellings back over the UK ones (D382).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
