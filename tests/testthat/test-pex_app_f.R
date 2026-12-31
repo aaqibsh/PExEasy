@@ -475,6 +475,15 @@ test_that("help lists the waning hazard ratio and the curves built cycle by cycl
   expect_match(ui, "surv_from_tp(p)", fixed = TRUE)
 })
 
+test_that("help lists the draws from fitted curves (L42)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- as.character(.pex_ui())
+  expect_match(ui, "qcurve(u, dist, a, b, from = 0, hr = 1, keep = Inf, fade = 0, hazard)",
+               fixed = TRUE)
+  expect_match(ui, "hcurve(from, to, dist, a, b, hr = 1, keep = Inf, fade = 0)", fixed = TRUE)
+})
+
 test_that("help lists the helpers of two or more ways out of a state", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

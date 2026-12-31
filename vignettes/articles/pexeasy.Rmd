@@ -1567,6 +1567,12 @@ the simulation engine, so they can use `if` and `else`, `strategy` (the
 strategy's name, `strategy == "int"`), `time` (the time of the event), random
 numbers from R's distributions and the engine's helpers such as `draw_tte()`
 and `get_event()`.
+`qcurve()` draws the time to an event of a fitted curve (exponential, Weibull,
+Gompertz, log-logistic or lognormal), each patient's own where its parameters
+hold the patient's covariates, with a hazard ratio that lasts some years and
+then fades away, exactly; `hcurve()` gives that cumulative hazard between two
+times, by which a time is drawn again when a ratio or a covariate changes,
+each patient keeping their luck.
 `pex_validate()` checks every formula against the functions they may use
 before anything runs, and reports, for example, a formula that compares
 `strategy` with a name that is not one of the strategies.

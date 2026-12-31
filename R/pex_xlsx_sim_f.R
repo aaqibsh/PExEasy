@@ -831,6 +831,28 @@
                       paste(vapply(p, `[[`, "", "val"), collapse = ", "), ")"), "s",
                unlist(lapply(p, `[[`, "pre"), use.names = FALSE)))
   }
+  # qcurve() and hcurve() of one value each (L42, round 8); an argument left
+  # out takes R's default, but u and hazard, which are Empty.
+  if (f %in% c("qcurve", "hcurve")) {
+    def <- if (f == "qcurve") {
+      function(u, dist, a, b = 1, from = 0, hr = 1, keep = Inf, fade = 0, hazard) NULL
+    } else {
+      function(from, to, dist, a, b = 1, hr = 1, keep = Inf, fade = 0) NULL
+    }
+    m <- as.list(match.call(def, e))[-1L]
+    named <- names(formals(def))
+    defaults <- formals(def)
+    p <- lapply(named, function(a) {
+      if (!is.null(m[[a]])) return(sub(m[[a]]))
+      if (a %in% c("u", "hazard")) out("Empty") else sub(defaults[[a]])
+    })
+    if (any(vapply(p, `[[`, "", "shape") != "s")) {
+      stop(f, "() of several values at once has no macro translation")
+    }
+    return(out(paste0(if (f == "qcurve") "PexQcurve(" else "PexHcurve(",
+                      paste(vapply(p, `[[`, "", "val"), collapse = ", "), ")"), "s",
+               unlist(lapply(p, `[[`, "pre"), use.names = FALSE)))
+  }
   # Calls whose arguments are translated in order.
   parts <- lapply(args, sub)
   if (any(vapply(parts, \(p) p$shape == "m", TRUE)) && !f %in% c("t", "nrow", "ncol")) {
