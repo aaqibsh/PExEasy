@@ -65,7 +65,7 @@ writeLines(c(
   paste0("options(pexeasy.web = TRUE, pexeasy.version = \"", version, "\", ",
          "pexeasy.data = file.path(getwd(), \"data\"))"),
   "for (f in list.files(\"pexeasy\", full.names = TRUE)) source(f)",
-  "shiny::shinyApp(.pex_ui(), .pex_server(NULL))"
+  "shiny::shinyApp(.pex_ui(), .pex_server(NULL), onStart = .pex_app_start)"
 ), file.path(appdir, "app.R"))
 # Shinylive bundles the packages that renv finds in the app's code. The web
 # app must not need PExEasy (or WARDEN) itself (neither is available for

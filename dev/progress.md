@@ -787,6 +787,46 @@ yearly number), so curves come first, then each person's covariates.
   curve is the fit's at the average person, each person's own otherwise;
   a hazard ratio of 1 changes nothing; a gain keeps each person's luck.
 
+### Round 9: the EQ-5D-3L to 5L mapping (L39)
+
+The owner's answer of 31 December 2026 ("Build"): now, before the testing
+pass, if its licence allows.
+
+- Found: NICE's interim methods statement of 27 August 2026 (PMG51) asks,
+  where only EQ-5D-3L data exist, for the NICE DSU's mapping (Hernández
+  Alava, Pudney and Wailoo 2023), whose April 2026 release maps to the UK
+  EQ-5D-5L value set of Rowen et al. (2026). The DSU's R commands carry two
+  lookup tables (EQ5Dmap_table3.csv, 3L to 5L, 2430 rows; EQ5Dmap_table5.csv,
+  5L to 3L, 31250 rows): each health state, age band (16 to 34, 35 to 44, 45
+  to 54, 55 to 64, 65 to 100) and sex, with the state's value on its own
+  version's set (_U3UK, _U5UK) and its expected value on the other's
+  (_EUUKcopula), for 24 countries. A mean value maps to the weighted mean of
+  the other version's values over the states of its age band and sex, an
+  Epanechnikov weight in the distance of each state's value from the mean,
+  the bandwidth 0.1 above 0.6 and 0.4 otherwise (the DSU's default). No
+  licence is stated (the page asks only for a citation; the files hold no
+  terms); eq5dsuite (GPL) and eq5d (MIT) ship the tables unchanged with
+  that citation. Whether PExEasy may ship them goes to the owner (L49).
+- Design: pex_eq5d_map(x, age, sex, from = "3L", table, country = "UK",
+  bwidth = NULL): profiles (five digits, or five columns) or, with bwidth,
+  mean values; age in years from 16 to 100 and sex for each; table the path
+  of the DSU's CSV or a data frame read from it (either column names, as
+  read.csv() gives them or not); the DSU's own rounding of the states'
+  values to 10 places; refusals in plain words, and where to download the
+  table where none is given.
+- Tests: a small table in the DSU's form: profiles looked up by age band and
+  sex, mean values against the Epanechnikov weights by hand, the default
+  bandwidth, refusals; the real table checked against an independent
+  computation of the DSU's method.
+- Done (D401): pex_eq5d_map() and the app's EQ-5D tool (the DSU's table
+  given as a file; states or a mean value). On the DSU's own table: its UK
+  3L and 5L values equal pex_eq5d()'s "uk_3l" and "uk_5l" (2.2e-16); all
+  2430 and 31250 states map to the table's values exactly; mean values equal
+  an independent writing of the DSU's method exactly (its test file's cases
+  and 1510 means of every band and sex). Tests: test-pex_utility_norms_f.R
+  (the mapping) and test-pex_app_f.R (the tool), run once. Changed tests:
+  none.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

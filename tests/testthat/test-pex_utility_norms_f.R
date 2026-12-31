@@ -86,3 +86,45 @@ test_that("pex_eq5d values states with the UK's EQ-5D-5L value set of 2026 (D394
                  0.114))
   expect_error(pex_eq5d("11116", "uk_5l"), "levels from 1 to 5")
 })
+
+test_that("pex_eq5d_map() maps by the NICE DSU's table, states and mean values (L39)", {
+  # A table in the DSU's form: two 3L states, five age bands, two sexes.
+  bands <- c("18-34", "35-44", "45-54", "55-64", "65+")
+  g <- expand.grid(state = c("11111", "21111"), band = bands, male = 0:1, stringsAsFactors = FALSE)
+  dsu <- data.frame(`_Y3_1` = as.integer(substr(g$state, 1, 1)), `_Y3_2` = 1L, `_Y3_3` = 1L,
+                    `_Y3_4` = 1L, `_Y3_5` = 1L, `_age5grp` = g$band, `_male` = g$male,
+                    `_U3UK` = ifelse(g$state == "11111", 1, 0.883),
+                    `_EUUKcopula` = ifelse(g$state == "11111", 0.98, 0.9) -
+                      0.01 * match(g$band, bands) - 0.001 * g$male,
+                    `_U3NL` = 1, `_EUNLcopula` = 0.5, check.names = FALSE)
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(dsu, path, row.names = FALSE)
+  # States, by age band and sex, from the file or a data frame read with
+  # read.csv()'s names.
+  expect_equal(pex_eq5d_map(c("11111", "21111", "21111"), age = c(16, 50, 100),
+                            sex = c("female", "M", "male"), table = path),
+               c(0.98 - 0.01, 0.9 - 0.03 - 0.001, 0.9 - 0.05 - 0.001))
+  expect_equal(pex_eq5d_map(matrix(c(2, 1, 1, 1, 1), 1), 34.9, "f", table = utils::read.csv(path)),
+               0.9 - 0.01)
+  expect_equal(pex_eq5d_map("11111", 40, "female", table = dsu, country = "NL"), 0.5)
+  # A mean value: the Epanechnikov weights of the states within the bandwidth.
+  w <- 1 - ((c(1, 0.883) - 0.95) / 0.1)^2
+  expect_equal(pex_eq5d_map(0.95, 70, "male", table = dsu, bwidth = "default"),
+               sum(w * c(0.98, 0.9) - w * 0.051) / sum(w))
+  w4 <- 1 - ((c(1, 0.883) - 0.6) / 0.4)^2
+  expect_equal(pex_eq5d_map(0.6, 20, "female", table = dsu, bwidth = "default"),
+               sum(w4 * (c(0.98, 0.9) - 0.01)) / sum(w4))
+  expect_equal(pex_eq5d_map(0.883, 20, "female", table = dsu, bwidth = 0), 0.9 - 0.01)
+  expect_warning(out <- pex_eq5d_map(0.3, 20, "female", table = dsu, bwidth = 0.1),
+                 "no state's value comes within the bandwidth")
+  expect_true(is.na(out))
+  # Refusals in plain words.
+  expect_error(pex_eq5d_map("11111", 40, "female"), "EQ5Dmap_table3.csv from its R commands")
+  expect_error(pex_eq5d_map("11111", 15, "female", table = dsu), "from 16 to 100")
+  expect_error(pex_eq5d_map("11411", 40, "female", table = dsu), "five levels from 1 to 3")
+  expect_error(pex_eq5d_map("11111", 40, "woman", table = dsu), "\"male\" or \"female\"")
+  expect_error(pex_eq5d_map("11111", 40, "male", table = dsu, country = "JP"),
+               "no columns _U3JP and _EUJPcopula")
+  expect_error(pex_eq5d_map("11111", 40, "male", table = dsu, from = "5L"),
+               "not the DSU's table EQ5Dmap_table5.csv")
+})

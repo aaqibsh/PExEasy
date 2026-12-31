@@ -52,7 +52,15 @@ pexeasy_app <- function(model = NULL) {
   }
   if (!is.null(model)) model <- .pex_read_model(model, "pexeasy_app")
   shiny::addResourcePath("pexeasy", system.file("pexeasy", "www", package = utils::packageName()))
-  shiny::shinyApp(.pex_ui(), .pex_server(model))
+  shiny::shinyApp(.pex_ui(), .pex_server(model), onStart = .pex_app_start)
+}
+
+# What both builds do as the app starts: uploads of up to 50 MB, such as the
+# NICE DSU's EQ-5D-5L mapping table of 22 MB (D401), where shiny takes 5 MB;
+# the user's own setting comes back when the app stops.
+.pex_app_start <- function() {
+  old <- options(shiny.maxRequestSize = max(getOption("shiny.maxRequestSize", 0), 50 * 1024^2))
+  invisible(shiny::onStop(function() options(old)))
 }
 
 # The GitHub repository that PExEasy installs from, and the website, both

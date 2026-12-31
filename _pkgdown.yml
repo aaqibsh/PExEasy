@@ -89,6 +89,7 @@ reference:
       - pex_add_screening
       - pex_tree_front
       - pex_eq5d
+      - pex_eq5d_map
       - pex_analysis_settings
       - pex_validate
       - pex_check_units

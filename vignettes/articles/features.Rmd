@@ -69,6 +69,9 @@ Across all four:
   Nations, World Population Prospects 2024), with survival curves held at or
   below the general population's.
 - **Quality of life that falls with age**, from UK EQ-5D population norms.
+- **Utilities from EQ-5D answers**, valued with the UK's EQ-5D-3L or EQ-5D-5L
+  value set, or mapped between the two by the NICE Decision Support Unit's
+  mapping, as NICE asks where only EQ-5D-3L answers exist.
 - **Costs from other years and currencies**, with inflation and currency
   conversion; productivity and informal-care costs for a societal
   perspective.

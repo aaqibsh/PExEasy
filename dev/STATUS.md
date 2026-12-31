@@ -72,7 +72,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   simulations, before the testing pass): 8a qcurve() and hcurve(), 8b the
   builder's curves, 8c filled from the Fit page, done (D399); the owner's
   answer on the curves beyond the six (L48, "option C"): all the Fit page's
-  other curves too, round 8d, done (D400). Round 6: the reference
+  other curves too, round 8d, done (D400); the owner's answer on the
+  EQ-5D mapping ("Build"): round 9, `pex_eq5d_map()` and the app's EQ-5D
+  tool map between the EQ-5D-3L and 5L by the NICE DSU's table, which users
+  download (D401), done; whether PExEasy may ship the table is the owner's
+  choice (L49). Round 6: the reference
   cases and thresholds checked (T8, L37, D395; no national unit costs,
   L46), done; the drafts of T22 in dev/reports/, for the owner to send.
   Next: the survey's recount T30; then the testing pass, on the owner's
