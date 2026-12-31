@@ -639,7 +639,8 @@ round 8, before the testing pass).
   130 in the patients' totals), now each patient's rows are kept together;
   a part of a patient's events that drew nothing in PExEasy's run, made to
   draw by a changed run, now starts where R's stream for it starts (thr_sim's
-  one-way rerun with the setting differed by 3.4e-3 before).
+  one-way rerun with the setting differed by 3.4e-3 before). The full
+  simulation suite in LibreOffice (63 cases) passes.
 - 7b, specification (D398): step 4 of a simulation may name a place people
   wait for (a living state reached by a move, not the start; the places'
   name; a whole number of places). The model: a resource of that many
