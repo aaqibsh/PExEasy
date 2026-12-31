@@ -349,6 +349,26 @@ test_that("the EQ-5D tool values states with the chosen value set (D287, D394)",
   })
 })
 
+test_that("the EQ-5D tool maps states and means by the DSU's tables (D401)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_match(as.character(.pex_ui()), "Or map by the NICE DSU", fixed = TRUE)
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$setInputs(eq_states = "12213 33333", eq_map_from = "3L", eq_map_age = 65,
+                      eq_map_sex = "female", eq_map_mean = NA)
+    expect_match(output$eq_result$html, "On the UK EQ-5D-5L value set: 12213: 0.459; 33333:",
+                 fixed = TRUE)
+    session$setInputs(eq_states = "", eq_map_mean = 0.95, eq_map_age = 70, eq_map_sex = "male")
+    expect_match(output$eq_result$html, "The mean 0.95 maps to 0.965 on the UK EQ-5D-5L",
+                 fixed = TRUE)
+    session$setInputs(eq_states = "12213", eq_map_from = "5L")
+    expect_match(output$eq_result$html, "On the UK EQ-5D-3L value set: 12213:", fixed = TRUE)
+    session$setInputs(eq_map_age = 15)
+    expect_match(output$eq_result$html, "from 16 to 100", fixed = TRUE)
+  })
+})
+
 test_that(".pex_parse_matrix refuses text that R alone reads as a number", {
   expect_error(.pex_parse_matrix("a b\na 1 1e\nb 1e 4"), "'1e' in the row of 'a' is not a number",
                fixed = TRUE)

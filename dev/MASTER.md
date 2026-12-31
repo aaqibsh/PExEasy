@@ -18,12 +18,14 @@ feasible, with an alternative where PExEasy's method cannot be copied (30 Decemb
 testing once the website and its look are final, with a pilot just before the release; the
 testing pass starts only on your call, once the work before it is done (31 December 2026).
 
-Last change, 31 December 2026: your answers to every open choice (section 1, "To build now");
-next_event_time() on the patient's own clock with arrivals (D389, round 1); characteristics
-gained during the builder's simulations (D390, round 2a); a simulation's PSA, DSA and
-scenarios with its outcomes in their own units (D391, round 3, L34 closed); your rule that the
-testing pass starts on your call; T29 marked done (main is protected); the survey's recount
-renumbered T30, as T20 was taken. Before, on 30 December
+Last change, 31 December 2026: what is done moved out of section 1, which now lists only what
+is open (the choices you answered and the features built before the testing pass are in
+section 6, the gaps they closed under "Gaps closed"); round 9, the EQ-5D-3L to 5L mapping
+(L39), done (D401), the UK's columns of the DSU's tables shipped (your choice L49 (a)); the
+interactive value dossiers (256) moved to now, as you asked, as one web page file without
+scripts (your choice (a)). Earlier that day: rounds 1 to 8d built from
+your answers to every open choice (D389 to D400); your rule that the testing pass starts on
+your call; the survey's recount renumbered T30, as T20 was taken. Before, on 30 December
 2026: the live Excel model done where feasible (72); the engine profiled, with no change (86);
 the largest files and functions split (88, L32); treatment switching adjusted by IPCW (L44);
 outcomes in their own units in the DSA and scenarios (part of L34); the website's story live
@@ -36,17 +38,9 @@ or more.
 
 ### Waiting on your choice
 
-Nothing waits on your choice. Your answers of 31 December 2026 to the choices found while
-building that day: L47 (b) ("1b"), each event's own random numbers and then simple queues in the
-builder (round 7: 7a done, D397; 7b done, D398); L42 (a) ("2a"), each person's covariates in the
-builder, now, before the testing pass (round 8: 8a to 8c done, D399); L48 (c) ("option C"), every
-other curve the Fit page fits in the builder too (round 8d).
-
-| # | Choice | The options, and Claude's view | Status |
-|---|---|---|---|
-| L47 | The builder's queues and the order of random numbers | (a) Build the queues and accept the warnings. (b) Random numbers kept per kind of event for each person, then the queues. (c) Leave queues on the simulation pages. Claude's view: (b), if queues are wanted in the builder for 1.0. | Answered (b): 7a done (D397, `event_streams`); 7b done (D398, a place people wait for in step 4) |
-| L42 | Each person's covariates in the builder | (a) Build it now, before the testing pass (size L). (b) After the release. (c) Never in the builder. Claude's view: (b). | Answered (a): round 8, 8a to 8c done (D399) |
-| L48 | More fitted curves in the builder's simulations | The builder takes the exponential, Weibull (both forms), Gompertz, log-logistic and lognormal curves, exactly in R and in the live workbook (D399). (a) Stop here: five of the six standard curves of NICE DSU TSD 14. (b) Add the generalised gamma and the gamma, the sixth standard curve: R has their functions, and the live workbook's macro needs R's gamma distribution functions ported, one or two batches, as the rejection draws of round 4c. (c) Also splines, mixture cure models, the generalised F and the poly-Weibull, their times found by numerical search, two or three batches more than (b), with slower runs. Claude's view: (b). | Answered (c) ("option C", 31 December 2026): round 8d, before the testing pass |
+Nothing waits on your choice. Your answers of 31 December 2026: L47 (b), L42 (a), L48 (c) and
+L49 (a), built (section 6, "Built before the testing pass"); 256 (a), the value dossiers as one
+web page file without scripts, the reason for that given up front, to build now.
 
 Taken as Claude advised, unless you say otherwise: item 86 closed with no change (a compiled
 engine for the desktop only would break one source for two builds); the limits of
@@ -56,19 +50,11 @@ experimental arm not adjusted).
 ### To build now, before the testing pass
 
 Your answers of 31 December 2026, in Claude's order, a pull request each; then the testing
-pass, on your call.
+pass, on your call. What is built is in section 6 ("Built before the testing pass").
 
 | # | Feature | Your choice | Size | Status |
 |---|---|---|---|---|
-| D330 | next_event_time() with arrivals | The patient's own clock, as every other time in formulas (D389). | S | Done (round 1) |
-| L47 | The builder's characteristics that change | Option (a): when a person's risk factor changes partway through a health state, the times of the events they are waiting for are drawn again from the new risk, each person keeping their luck (exact, as the simulation pages work), through first-year rates, effect durations and fading. The others were (b) a check and new draw once a year and (c) characteristics that change costs and quality of life only. Characteristics gained by year or at an event (D390). | M | Done (round 2a) |
-| L47 | Queues in the builder | Simple queues: a number of places, first come first served, in step 4 of a simulation; people wait where they are, still able to move or die, and the years waited are counted (D398). | M | Done (round 7b) |
-| L42 | Each patient's covariates in the builder | Fits with covariates evaluated at each person's age and characteristics. Larger than first thought: the builder's simulations took no fitted curves, so this adds curves to them. | L | Done in part (round 8, D399): a move of step 4 can be a fitted curve (six families), each person's own by age and characteristics, with each strategy's hazard ratio, its years and fading, and characteristics gained, exactly (`qcurve()`, `hcurve()`, also in the live workbook); filled from the Fit page; every other curve in round 8d (L48 (c), D400) |
-| L48 | More curves in the builder | Option (c): the generalised gamma and gamma, splines (on the hazard, odds and normal scales), mixture cure models, the generalised F and the poly-Weibull, as the Fit page fits them, in R and in the live workbook, their times found by numerical search where no closed form exists. | L | Done (round 8d, D400): every curve the Fit page fits, with mixture and non-mixture cure fractions, in `qcurve()`, `hcurve()`, the builder, Fill from the Fit page and the live workbook |
-| L34 | The rest of L34 | A simulation's PSA, DSA and scenarios with outcomes in their own units (D391). | S-M | Done (round 3) |
-| 72 | The live Excel model's open points | (1) A general population's table by sex for a cohort model's risk of death or utilities, taken with the cohort's share of men and mixed by the share of each sex still alive, in the engine and the workbook (option B; "2b is fine because we are both detailed strong and also ethics or right"). (2) Resources in a simulation that is not constrained refused in plain words, as the workbook does. (3) R's four rejection draws (gamma, beta, Poisson, binomial) ported to the macro, and streams for patients who share resources; kept as the sheets say: the two-way PSA's probabilities as PExEasy's numbers, a simulation's threshold to 1e-6 and the refusal of circular calculations. | M | Done: (1) and (2) in round 4 (D393, D392); (3) in round 4c (D396): R's draws by rejection in the macro, from R's state before each changed draw, seeded draws from their seed's stream, shared patients' own streams; Poisson-gamma event times stay replay-only |
-| L39 | The UK's EQ-5D-5L value set of 2026 in `pex_eq5d()` | If its licence and form allow (NICE adopted it in August 2026, and the utility norms use it); the 5L to 3L mapping and other countries' sets after the release, as users ask. No national unit costs shipped (L46). | S | Done (round 5, D394): `"uk_5l"`, Rowen et al. (2026), all 3125 states as EuroQol's table; EuroQol: "free to use by anyone" |
-| T8, T9, L37 | The data checks | Before the testing pass, as they change data the tests then check. | S | Done (round 6, D395): the reference cases and thresholds checked (T8, L37), the price data rebuilt, unchanged (T9) |
+| 256 | Interactive value dossiers | Your choice, 31 December 2026: now, after round 9, before the testing pass; option (a), one web page file without scripts, as the report, the reason for that given up front ("1a with reason upfront for so"): sections that open and close, the model's parts written in from the model, and the results for other inputs switched by buttons of HTML alone; the Present page's link for re-running the model. | L | Round 10, next |
 | T30, T22 | The survey's recount and the drafts of the reports | Once the last feature is in; you send the reports at the release. | S | T22's drafts done (round 6, dev/reports/); T30 to do, after round 8 |
 
 ### To build after the testing pass
@@ -126,14 +112,13 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 
 ## 3. After the release
 
-Work that waits until version 1.0.0 is out, as you chose (104 and
-256 on 26 December 2026; the rest on 27 December 2026). The live Excel model (72) moved
-to now on 29 December 2026.
+Work that waits until version 1.0.0 is out, as you chose (104 on 26 December 2026; the rest on
+27 December 2026). The live Excel model (72) moved to now on 29 December 2026, the
+interactive value dossiers (256) on 31 December 2026.
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
 | 104 | A paper describing PExEasy | A software paper in a journal, citable; 8 of the surveyed tools have one (N22). Needs you as an author; right after the release, citing its DOI. | Med | M | After release |
-| 256 | Interactive value dossiers | Survey K33. A value dossier made with the model: the clinical evidence, burden of disease, the model and its results and the references in one page that payers can browse, its results kept live from the model. The report, slides, Present page and precomputed results page already cover the model's part. | Low | L | After release |
 | 143 | Runs on a server | Survey L35, L43. A hosted server that runs models for users, and saving to cloud drives through it; simulations already run on a cluster from R (item 241). It must stay apart from the free website, which keeps models in the browser. | Low | L | After release |
 | 150 | User code, outside programs, plug-ins and databases | Survey H37, L39, L40, D18. Against the formula sandbox that keeps strangers' model files safe (D21); in R, users can already write their own code around PExEasy. | Low | L | After release |
 | 151 | Several people editing one model, access control, approvals, hosted security | Survey M29 to M31, M33. They need accounts and a server. | Med | L | After release |
@@ -185,10 +170,8 @@ and 3; closed gaps are under Done.
 
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
-| L39 | EQ-5D: three built-in value sets and no mapping | `pex_eq5d()` has the UK 3L, the UK 5L of 2026 (D394) and England 5L built in and takes other additive sets as lists; no mapping between the 3L and 5L. NICE now values 5L answers directly and asks for 3L answers mapped to 5L values (Hernández Alava et al. 2023) for topics started after 27 August 2026. | Partly built | The mapping and other countries' sets after the release, as users ask (your choice, 31 December 2026) |
-| L42 | Covariate fits give curves at the average patient | `pex_fit_survival(standardize = TRUE)` gives standardised curves over the data's people, as `pex_survival_fit(standardize =)` (11.208); the builder's simulations read fitted curves at each person's age and characteristics (D399). | Done | Built in round 8 (D399, D400): every curve the Fit page fits, at each person's covariates |
+| L39 | EQ-5D: three built-in value sets | `pex_eq5d()` has the UK 3L, the UK 5L of 2026 (D394) and England 5L built in and takes other additive sets as lists; `pex_eq5d_map()` maps between the 3L and 5L by the NICE DSU's tables, the UK's columns built in (D401), as NICE asks for topics started after 27 August 2026. | Partly built | The mapping built (round 9, D401); other countries' sets after the release, as users ask |
 | L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Keep: no national lists shipped, as their licences and yearly updates would put stale or unlicensed figures into models (D317; your choice, 31 December 2026) |
-| L47 | The builder makes no characteristics that change, nor queues | Built: characteristics gained during a simulation, each person keeping their luck (D390), and a place people wait for (D398), on each event's own random numbers (D397). More than one place, places that change over time, priorities and people who give up waiting are made on the simulation's pages after Create. | Done | Rounds 2a and 7 (31 December 2026) |
 
 ### The simulation engine (WARDEN's code)
 
@@ -234,6 +217,24 @@ never (your decision, 25 December 2026).
 
 Built, and kept here because decisions and notes cite their numbers. Hidden unless *Show done
 items* is ticked.
+
+### Built before the testing pass
+
+Your answers of 31 December 2026 to every open choice, a pull request each.
+
+| # | Feature | Your choice | Status |
+|---|---|---|---|
+| D330 | next_event_time() with arrivals | The patient's own clock, as every other time in formulas (D389). | Done (round 1) |
+| L47 | The builder's characteristics that change | Option (a): when a person's risk factor changes partway through a health state, the times of the events they are waiting for are drawn again from the new risk, each person keeping their luck (exact, as the simulation pages work), through first-year rates, effect durations and fading. The others were (b) a check and new draw once a year and (c) characteristics that change costs and quality of life only. Characteristics gained by year or at an event (D390). | Done (round 2a) |
+| L47 | Queues in the builder | Simple queues: a number of places, first come first served, in step 4 of a simulation; people wait where they are, still able to move or die, and the years waited are counted (D398). | Done (round 7b) |
+| L42 | Each patient's covariates in the builder | Fits with covariates evaluated at each person's age and characteristics. Larger than first thought: the builder's simulations took no fitted curves, so this adds curves to them. | Done (rounds 8 and 8d, D399, D400): a move of step 4 can be any curve the Fit page fits, each person's own by age and characteristics, with each strategy's hazard ratio, its years and fading, and characteristics gained, exactly (`qcurve()`, `hcurve()`, also in the live workbook); filled from the Fit page |
+| L48 | More curves in the builder | Option (c): the generalised gamma and gamma, splines (on the hazard, odds and normal scales), mixture cure models, the generalised F and the poly-Weibull, as the Fit page fits them, in R and in the live workbook, their times found by numerical search where no closed form exists. | Done (round 8d, D400): every curve the Fit page fits, with mixture and non-mixture cure fractions, in `qcurve()`, `hcurve()`, the builder, Fill from the Fit page and the live workbook |
+| L34 | The rest of L34 | A simulation's PSA, DSA and scenarios with outcomes in their own units (D391). | Done (round 3) |
+| 72 | The live Excel model's open points | (1) A general population's table by sex for a cohort model's risk of death or utilities, taken with the cohort's share of men and mixed by the share of each sex still alive, in the engine and the workbook (option B; "2b is fine because we are both detailed strong and also ethics or right"). (2) Resources in a simulation that is not constrained refused in plain words, as the workbook does. (3) R's four rejection draws (gamma, beta, Poisson, binomial) ported to the macro, and streams for patients who share resources; kept as the sheets say: the two-way PSA's probabilities as PExEasy's numbers, a simulation's threshold to 1e-6 and the refusal of circular calculations. | Done: (1) and (2) in round 4 (D393, D392); (3) in round 4c (D396): R's draws by rejection in the macro, from R's state before each changed draw, seeded draws from their seed's stream, shared patients' own streams; Poisson-gamma event times stay replay-only |
+| L39 | The UK's EQ-5D-5L value set of 2026 in `pex_eq5d()` | If its licence and form allow (NICE adopted it in August 2026, and the utility norms use it); the 5L to 3L mapping and other countries' sets after the release, as users ask. No national unit costs shipped (L46). | Done (round 5, D394): `"uk_5l"`, Rowen et al. (2026), all 3125 states as EuroQol's table; EuroQol: "free to use by anyone" |
+| T8, T9, L37 | The data checks | Before the testing pass, as they change data the tests then check. | Done (round 6, D395): the reference cases and thresholds checked (T8, L37), the price data rebuilt, unchanged (T9) |
+| L39 | The EQ-5D-3L to 5L mapping | NICE's interim methods statement of 27 August 2026 asks for EQ-5D-3L answers mapped to the UK 5L value set (the NICE DSU's mapping, Hernández Alava et al. 2023, its April 2026 release with the value set of Rowen et al. 2026). Your choice, 31 December 2026 ("Build"): before the testing pass, if its licence allows. | Done (round 9, D401): `pex_eq5d_map()` and the app's EQ-5D tool, the UK's columns of the DSU's tables built in, other countries' from the DSU's table given; the DSU's own R function gives the same results exactly |
+| L49 | The NICE DSU's EQ-5D mapping tables shipped | Option (a): the UK's columns, the values unchanged, with the citation, as eq5dsuite and eq5d ship them (the DSU states no licence). | Done (round 9, D401): inst/pexeasy/eq5d_map_uk.rds, listed in inst/COPYRIGHTS |
 
 ### Trees and cohort models
 
@@ -552,3 +553,5 @@ items* is ticked.
 | L34 | A simulation's outcomes in their own units in its PSA, DSA and scenarios | Closed: the engine keeps each run's totals, so a simulation's PSA, one-way and scenario analyses give its outcomes of kind "other" with a direction, as the other model types do (round 3, D391). | Done |
 | L44 | Treatment switching by RPSFTM only | `pex_ipcw()` adds inverse probability of censoring weights (switching at the ends of periods by logistic regression, apart at the moment of becoming eligible; stabilised by the share not yet switched; a weighted Cox model in base R), `pex_switching_bootstrap()` the bootstrap of RPSFTM, the two-stage method or IPCW, and the first two give the hazard ratio of their adjusted data; the fit page offers all three (D386). | Done |
 | L45 | Plots restyled by colour only | `pex_plot_frame()` and the setting *Downloaded plots* give plots a title and axis ranges of one's own (11.206); plots without axes keep theirs. | Done |
+| L42 | Covariate fits give curves at the average patient | Closed: the builder's simulations read every curve the Fit page fits at each person's age and characteristics (rounds 8 and 8d, D399, D400); for cohort models, `pex_fit_survival(standardize = TRUE)` gives standardised curves over the data's people (11.208). | Done |
+| L47 | The builder makes no characteristics that change, nor queues | Closed: characteristics gained during a simulation, each person keeping their luck (round 2a, D390), and a place people wait for (round 7b, D398), on each event's own random numbers (round 7a, D397). More than one place, places that change over time, priorities and people who give up waiting are made on the simulation's pages after Create. | Done |

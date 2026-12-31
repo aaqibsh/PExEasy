@@ -557,6 +557,23 @@
                                           "England, EQ-5D-5L (Devlin et al. 2018)" =
                                             "england_5l"),
                                         width = "18rem")),
+          # Mapped between the EQ-5D-3L and 5L by the NICE DSU's tables (D401).
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("eq_map_from", "Or map by the NICE DSU's mapping",
+                                        c("Not mapped" = "",
+                                          "EQ-5D-3L answers to the UK 5L value set" = "3L",
+                                          "EQ-5D-5L answers to the UK 3L value set" = "5L"),
+                                        width = "22rem"),
+                     shiny::numericInput("eq_map_age", "Age", 60, min = 16, max = 100,
+                                         width = "7rem"),
+                     shiny::selectInput("eq_map_sex", "Sex",
+                                        c("Female" = "female", "Male" = "male"), width = "8rem"),
+                     shiny::numericInput("eq_map_mean", "Or a mean value", NA, width = "9rem")),
+          shiny::p(class = "small text-muted",
+                   paste("The NICE Decision Support Unit's mapping (Hern\u00e1ndez Alava, Pudney and",
+                         "Wailoo 2023; its tables of April 2026, the UK's columns, built in), which",
+                         "NICE asks for where only EQ-5D-3L answers exist. A mean value maps with",
+                         "the DSU's bandwidth (0.1 above 0.6, 0.4 otherwise).")),
           shiny::uiOutput("eq_result")),
         # A drug's cost per cycle from its dosing (D274), added as a parameter.
         bslib::accordion_panel(

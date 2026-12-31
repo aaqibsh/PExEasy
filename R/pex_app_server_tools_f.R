@@ -530,10 +530,34 @@
       shiny::updateNumericInput(session, "cv_a", label = lab[1L])
       if (nzchar(lab[2L])) shiny::updateNumericInput(session, "cv_b", label = lab[2L])
     })
-    # Utilities from EQ-5D answers (D287).
+    # Utilities from EQ-5D answers (D287), or mapped between the EQ-5D-3L and
+    # 5L by the NICE DSU's tables (D401).
     output$eq_result <- shiny::renderUI({
       st <- strsplit(trimws(input$eq_states %||% ""), "[ ,;]+")[[1L]]
       st <- st[nzchar(st)]
+      from <- input$eq_map_from %||% ""
+      if (from %in% c("3L", "5L")) {
+        mean_value <- input$eq_map_mean
+        has_mean <- length(mean_value) == 1L && is.finite(mean_value)
+        if (length(st) == 0L && !has_mean) return(NULL)
+        u <- tryCatch(
+          if (length(st)) {
+            pex_eq5d_map(st, input$eq_map_age, input$eq_map_sex, from)
+          } else {
+            pex_eq5d_map(mean_value, input$eq_map_age, input$eq_map_sex, from, bwidth = "default")
+          },
+          error = function(e) sub("^pex_eq5d_map\\(\\): ", "", conditionMessage(e)))
+        if (is.character(u)) return(shiny::p(class = "text-danger", u))
+        to <- if (from == "3L") "UK EQ-5D-5L" else "UK EQ-5D-3L"
+        if (length(st)) {
+          return(shiny::p(paste0("On the ", to, " value set: ",
+                                 paste0(st, ": ", formatC(u, format = "f", digits = 3),
+                                        collapse = "; "))))
+        }
+        return(shiny::p(paste0("The mean ", mean_value, " maps to ",
+                               formatC(u, format = "f", digits = 3), " on the ", to,
+                               " value set.")))
+      }
       if (length(st) == 0L) return(NULL)
       u <- tryCatch(pex_eq5d(st, input$eq_set %||% "uk_3l"),
                     error = function(e) sub("^pex_eq5d\\(\\): ", "", conditionMessage(e)))
