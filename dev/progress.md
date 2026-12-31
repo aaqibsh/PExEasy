@@ -935,6 +935,10 @@ card Run step by step. Tests: test-pex_sim_step_f.R (15 expectations) and
 the app's breakpoint test, run once. Found there, for the testing pass:
 the test of the website's workflow expects no pull_request trigger, which
 main's required check (D379) now needs. Changed tests: none.
+Round 13, M29 (D405): pex_merge() row by row by pex_changes()'s keys,
+conflicts listed with mine kept; the card Merge two edited copies on Save
+and export. Tests: test-pex_merge_f.R (14 expectations) and the app's merge
+test, run once. Changed tests: none.
 
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a

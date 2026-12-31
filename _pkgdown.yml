@@ -333,6 +333,7 @@ reference:
       - pex_update_from_xlsx
       - pex_read_heemod
       - pex_changes
+      - pex_merge
       - pex_compare_versions
       - pex_import_inputs
       - pex_seal

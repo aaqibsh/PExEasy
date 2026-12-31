@@ -336,6 +336,37 @@ test_that(".pex_parse_utilities reads utilities by age, for both sexes or each",
   expect_error(.pex_parse_utilities(""), "a row for each age")
 })
 
+test_that("the app merges another person's copy into the model (M29)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  base <- pex_example("hiv")
+  theirs <- base
+  theirs$settings$n_cycles <- 25L
+  theirs$parameters$se[theirs$parameters$name == "rr_comb"] <- 0.3
+  fb <- tempfile(fileext = ".json")
+  ft <- tempfile(fileext = ".json")
+  pex_write_json(base, fb)
+  pex_write_json(theirs, ft)
+  file <- \(path, name) data.frame(name = name, size = 1, type = "application/json",
+                                   datapath = path)
+  expect_match(as.character(.pex_ui()), "Merge two edited copies", fixed = TRUE)
+  shiny::testServer(.pex_server(base), {
+    session$setInputs(mrg_go = 1)
+    expect_match(output$mrg_note$html, "Give the original and their copy.", fixed = TRUE)
+    m <- model()
+    m$parameters$se[m$parameters$name == "rr_comb"] <- 0.2
+    m$parameters$value[m$parameters$name == "c_zido"] <- 2500
+    set_model(m)
+    session$setInputs(mrg_base = file(fb, "base.json"), mrg_theirs = file(ft, "theirs.json"),
+                      mrg_go = 2)
+    expect_identical(model()$settings$n_cycles, 25L)
+    expect_identical(model()$parameters$value[model()$parameters$name == "c_zido"], 2500)
+    expect_identical(model()$parameters$se[model()$parameters$name == "rr_comb"], 0.2)
+    expect_match(output$mrg_note$html, "1 change from their copy; 1 conflict", fixed = TRUE)
+  })
+})
+
 test_that("the app updates parameters from the linked cells of a workbook (D19)", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

@@ -462,6 +462,38 @@
       if (!is.null(m)) chg_file_model(list(model = m, name = input$chg_file$name))
     })
     shiny::observeEvent(input$chg_opened, chg_file_model(NULL))
+    # Two edited copies merged (survey M29, D405): the current model is mine.
+    mrg_note <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$mrg_go, {
+      if (is.null(input$mrg_base) || is.null(input$mrg_theirs)) {
+        mrg_note(shiny::p(class = "text-danger", "Give the original and their copy."))
+        return()
+      }
+      base <- read_model_file(input$mrg_base$datapath)
+      theirs <- read_model_file(input$mrg_theirs$datapath)
+      if (is.null(base) || is.null(theirs)) return()
+      mine <- full_model()
+      merged <- tryCatch(pex_merge(base, mine, theirs),
+                         error = function(e) sub("^pex_merge\\(\\): ", "", conditionMessage(e)))
+      if (is.character(merged)) {
+        mrg_note(shiny::p(class = "text-danger", merged))
+        return()
+      }
+      cf <- attr(merged, "conflicts")
+      attr(merged, "conflicts") <- NULL
+      n <- nrow(pex_changes(mine, merged))
+      set_full_model(merged)
+      mrg_note(shiny::tagList(
+        shiny::p(paste0(n, if (n == 1L) " change" else " changes", " from their copy; ",
+                        nrow(cf), if (nrow(cf) == 1L) " conflict" else " conflicts",
+                        if (nrow(cf) > 0L) ", where this model's value is kept:" else ".")),
+        if (nrow(cf) > 0L) {
+          shiny::renderTable(data.frame(Section = cf$section, Item = cf$item, Field = cf$field,
+                                        Original = cf$base, Kept = cf$mine,
+                                        Theirs = cf$theirs))
+        }))
+    })
+    output$mrg_note <- shiny::renderUI(mrg_note())
     # Named versions (D307): kept in the session; comparing with one makes it
     # the reference of the changes and puts both versions' results side by
     # side; going back is an edit that can be undone.
