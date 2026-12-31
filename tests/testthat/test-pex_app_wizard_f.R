@@ -1149,6 +1149,138 @@ test_that("a simulation's characteristics change the risks of the people who hav
   expect_equal(r$summary[1, -1], r$summary[2, -1], ignore_attr = TRUE)
 })
 
+test_that("a simulation adds characteristics that people gain, by year or at an event (L47)", {
+  m <- .pex_wizard_model(do.call(with_traits, c(wizard_events, list(
+    age = 60, other_death = 1, trait_other = c(Smoker = 2),
+    trait_event_effects = data.frame(trait = "Smoker", event = "Fall", rr = 1.5),
+    trait_gains = c(Smoker = 5), trait_gain_events = c(Woman = "Fall")))))
+  p <- m$parameters
+  expect_equal(p$name[match("share_smoker", p$name) + 1L], "p_gain_smoker")
+  expect_equal(p$value[p$name == "p_gain_smoker"], 0.05)
+  expect_equal(m$calculations$expression[m$calculations$name == "r_gain_smoker"],
+               "prob_to_rate(p_gain_smoker)")
+  it <- m$items
+  level <- stats::setNames(it$level, it$name)
+  expect_equal(unname(level[c("hr_person_healthy_sick", "hr_person_sick_dead",
+                              "hr_person_other_death", "rr_person_fall", "time_gain_smoker",
+                              "with_woman", "with_smoker")]),
+               c("patient_strategy", "patient_strategy", "patient", "patient_strategy",
+                 "patient", "patient_strategy", "patient_strategy"))
+  expect_equal(it$expression[it$name == "time_gain_smoker"], "qexp(runif(1), r_gain_smoker)")
+  expect_equal(utils::tail(m$events$name, 2L), c("gain_woman", "gain_smoker"))
+  rx <- m$reactions
+  got <- paste(rx$event, rx$strategy, rx$action, rx$target, rx$expression, rx$condition,
+               sep = " | ")
+  pending <- \(x) paste0("has_event(\"", x, "\", exclude_inf = TRUE)")
+  expect_true(all(c(
+    " |  | schedule | gain_smoker | time_gain_smoker | has_smoker == 0",
+    "fall |  | schedule | gain_woman | time | with_woman == 0 && n_fall == 1",
+    "gain_smoker |  | set | with_smoker | 1 | ",
+    paste("gain_smoker |  | set | hr_person_healthy_sick | hr_woman_healthy_sick^with_woman *",
+          "hr_smoker_healthy_sick^with_smoker | "),
+    paste0("gain_smoker |  | schedule | to_sick | time + (get_event(\"to_sick\") - time) / ",
+           "hr_smoker_healthy_sick | state == \"Healthy\" && ", pending("to_sick")),
+    paste0("gain_smoker |  | schedule | to_dead | time + (get_event(\"to_dead\") - time) / ",
+           "hr_smoker_sick_dead | state == \"Sick\" && ", pending("to_dead")),
+    "gain_smoker |  | set | rate_fall | rate_fall * rr_smoker_fall | ",
+    paste0("gain_smoker |  | schedule | fall | time + (get_event(\"fall\") - time) / ",
+           "rr_smoker_fall | ", pending("fall"))) %in% got))
+  expect_match(m$description, "People can gain Woman and Smoker during the simulation",
+               fixed = TRUE)
+  expect_false(any(pex_validate(m)$severity %in% c("error", "warning")))
+  m$settings$patients <- 50
+  expect_equal(nrow(pex_run(m)$summary), 2L)
+})
+
+test_that("the times drawn again when a characteristic is gained keep each person's luck", {
+  # The rows of `event` for strategy `s` run with `values`; the pending times.
+  react <- function(m, event, s, values, due) {
+    env <- list2env(c(as.list(stats::setNames(m$parameters$value, m$parameters$name)), values),
+                    parent = asNamespace("PExEasy"))
+    env$get_event <- function(x) due[[x]]
+    env$has_event <- function(x, exclude_inf = FALSE) {
+      !is.null(due[[x]]) && (!exclude_inf || is.finite(due[[x]]))
+    }
+    rx <- m$reactions[m$reactions$event == event & m$reactions$strategy %in% c("", s), ]
+    for (k in seq_len(nrow(rx))) {
+      if (nzchar(rx$condition[k]) && !eval(str2lang(rx$condition[k]), env)) next
+      v <- eval(str2lang(rx$expression[k]), env)
+      if (rx$action[k] == "set") assign(rx$target[k], v, envir = env)
+      if (rx$action[k] == "schedule") due[[rx$target[k]]] <- v
+    }
+    due
+  }
+  start <- list(state = "Healthy", has_woman = 0, has_smoker = 0, with_woman = 0,
+                with_smoker = 0, hazard_draw = 0, effect_share = 0, fade_draw = 0, age = 60)
+  # The integral of the shape of Statin's hazard (0.5 for 3 years, fading
+  # over B years) from a to b, and the time that uses up 1 / th of it to due.
+  shape <- function(a, b, B) {
+    g <- \(x) ifelse(x < 3, 0.5, ifelse(x < 3 + B, 1 - 0.5 * (3 + B - x) / B, 1))
+    cuts <- sort(unique(c(a, b, 3, 3 + B)))
+    cuts <- cuts[cuts >= a & cuts <= b]
+    sum(vapply(seq_len(length(cuts) - 1L), \(i) {
+      stats::integrate(g, cuts[i], cuts[i + 1L], rel.tol = 1e-13)$value
+    }, numeric(1)))
+  }
+  again <- function(t0, due, th, B) {
+    left <- shape(t0, due, B) / th
+    stats::uniroot(\(x) shape(t0, x, B) - left, c(t0, t0 + 200), tol = 1e-13)$root
+  }
+  for (B in c(2, 0)) {
+    fade <- if (B > 0) c(Statin = B)
+    m <- .pex_wizard_model(with_traits(effect_years = c(Statin = 3), effect_fade = fade,
+                                       trait_gains = c(Woman = 5, Smoker = 5)))
+    for (t0 in c(1, 3.5, 6)) {
+      for (wait in c(0.7, 2.4, 6.3)) {
+        for (trait in c("smoker", "woman")) {
+          th <- c(smoker = 2, woman = 0.8)[[trait]]
+          due <- list(to_sick = t0 + wait, to_dead = t0 + 1)
+          got <- react(m, paste0("gain_", trait), "Statin", c(start, time = t0), due)
+          expect_equal(got$to_sick, again(t0, t0 + wait, th, B), tolerance = 1e-9,
+                       label = paste(B, t0, wait, trait))
+          expect_equal(got$to_dead, t0 + 1)
+          plain <- react(m, paste0("gain_", trait), "No statin", c(start, time = t0), due)
+          expect_equal(plain$to_sick, t0 + wait / th)
+        }
+      }
+    }
+    still <- react(m, "gain_smoker", "Statin", c(start, time = 1), list(to_sick = Inf))
+    expect_identical(still$to_sick, Inf)
+  }
+  # Death from other causes by Gompertz's law and by the life table.
+  m <- .pex_wizard_model(with_traits(age = 60, other_death = 1, trait_other = c(Smoker = 2),
+                                     trait_gains = c(Smoker = 5)))
+  k <- log(2) / m$parameters$value[m$parameters$name == "other_death_doubling"]
+  got <- react(m, "gain_smoker", "No statin", c(start, time = 2), list(other_death = 9))
+  expect_equal(got$other_death, 2 + log1p(expm1(k * 7) / 2) / k)
+  lt <- list(country = "GBR", sex = "both", share = 0.5)
+  m <- .pex_wizard_model(with_traits(age = 60, other_death = 1, life_table = lt,
+                                     trait_other = c(Smoker = 2), trait_gains = c(Smoker = 5)))
+  tb <- .pex_wizard_life_table(lt, 60)
+  rates <- as.numeric(sprintf("%.6g", -log1p(-pmin(tb$q, 1 - 1e-12))))
+  H <- \(x) sum(rates * pmax(0, pmin(x, c(tb$age[-1L], Inf)) - tb$age))
+  got <- react(m, "gain_smoker", "No statin", c(start, time = 2), list(other_death = 9))
+  left <- (H(69) - H(62)) / 2
+  expect_equal(got$other_death,
+               stats::uniroot(\(x) H(62 + x) - H(62) - left, c(0, 50), tol = 1e-13)$root + 2,
+               tolerance = 1e-9)
+})
+
+test_that("a characteristic gained at a yearly rate changes the risk from then on (L47)", {
+  m <- .pex_wizard_model(wizard_alive_dead(
+    type = "des", age_sd = NA, patients = 4000, horizon = 5, discount = 0, traits = "Frail",
+    trait_shares = c(Frail = 0), trait_gains = c(Frail = 20),
+    trait_effects = data.frame(trait = "Frail", from = "Alive", to = "Dead", hr = 3)))
+  alive <- mean(pex_run(m)$patients$ly_undisc > 5 - 1e-9)
+  r <- -log(0.9)
+  g <- -log(0.8)
+  h <- 3 * r
+  expected <- exp(-(r + g) * 5) + g * exp(-h * 5) * -expm1(-(r + g - h) * 5) / (r + g - h)
+  expect_lt(abs(alive - expected) / sqrt(expected * (1 - expected) / 4000), 4)
+  never <- exp(-r * 5)
+  expect_gt(abs(alive - never) / sqrt(never * (1 - never) / 4000), 10)
+})
+
 test_that(".pex_wizard_model adds how long effects and yearly costs last to a simulation", {
   m <- .pex_wizard_model(do.call(wizard_sim, with_events(
     effect_years = c(Statin = 2), cost_years = c(Statin = 3),
@@ -1479,6 +1611,19 @@ test_that("the checks of characteristics say what to change", {
                      "characteristic Smoker\\), drops of 30 weeks would overlap"))
 })
 
+test_that("the checks of characteristics that people gain say what to change (L47)", {
+  check <- function(...) .pex_wizard_check(do.call(with_traits, c(wizard_events, list(...))), 5)
+  expect_null(check(trait_gains = c(Smoker = 5), trait_gain_events = c(Woman = "Fall")))
+  expect_match(check(trait_gains = c(Smoker = 100)),
+               paste("^Step 5\\. The number of 100 people without the characteristic Smoker who",
+                     "gain it in a year must be a number from 0 to below 100"))
+  expect_match(check(trait_gains = c(Smoker = -1)), "from 0 to below 100")
+  expect_match(check(trait_gains = c(Tall = 5)), "There is no characteristic 'Tall'")
+  expect_match(check(trait_gains = c(Smoker = 5, Smoker = 6)), "more than once")
+  expect_match(check(trait_gain_events = c(Woman = "Sneeze")),
+               "^Step 5\\. Sneeze happens in no state in step 4, so people cannot gain")
+})
+
 test_that("the checks of the years that effects and yearly costs last say what to change", {
   check <- function(step, ...) .pex_wizard_check(wizard_answers(...), step)
   expect_null(check(5, effect_years = c(Statin = 2)))
@@ -1721,6 +1866,15 @@ test_that("the reviews ask about characteristics that change nothing or that eve
   facts <- .pex_wizard_try(with_traits(age = 60, other_death = 1, horizon = "lifetime"))$facts
   expect_match(facts[1L], paste("years in Sick, for people with none of the characteristics,",
                                 "not counting death from other causes\\.$"))
+})
+
+test_that("the reviews know that people gain a characteristic nobody has at the start (L47)", {
+  prompts <- function(...) .pex_wizard_review_sim(with_traits(horizon = 60, ...))$prompts
+  expect_false(any(grepl("Nobody has", prompts(trait_shares = c(Woman = 0, Smoker = 20),
+                                               trait_gains = c(Woman = 5)), fixed = TRUE)))
+  expect_true(any(grepl("hold for nobody, and nobody gains it",
+                        prompts(trait_shares = c(Woman = 50, Smoker = 100),
+                                trait_gains = c(Smoker = 5)), fixed = TRUE)))
 })
 
 test_that("the reviews ask about years that change nothing and count events while effects last", {
@@ -2302,6 +2456,23 @@ test_that(".pex_wizard_answers reads the characteristics of a simulation alone",
   expect_equal(c(nrow(a$trait_effects), nrow(a$trait_event_effects)), c(0L, 0L))
 })
 
+test_that(".pex_wizard_answers reads the characteristics that people gain (L47)", {
+  id <- .pex_wizard_id
+  inputs <- list(wz_strategies = "A\nB", wz_states = "Well\nSick\nDead", wz_start = "Well",
+                 wz_type = "des", wz_patients = 1000, wz_horizon = 10, wz_discount = 3,
+                 wz_wtp = 1, wz_events = "Fall", wz_traits = "Woman\nSmoker")
+  inputs[[id("wz_mv", "Well", "Sick")]] <- 10
+  inputs[[id("wz_ev", "Fall", "Sick")]] <- 1
+  inputs[[id("wz_tg", "Smoker")]] <- 4
+  inputs[[id("wz_tge", "Woman")]] <- "Fall"
+  inputs[[id("wz_tge", "Smoker")]] <- ""
+  a <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_equal(a$trait_gains, c(Smoker = 4))
+  expect_equal(a$trait_gain_events, c(Woman = "Fall"))
+  inputs[[id("wz_tge", "Woman")]] <- "Sneeze"
+  expect_null(.pex_wizard_answers(\(x) inputs[[x]])$trait_gain_events)
+})
+
 test_that(".pex_wizard_answers reads the years that effects and yearly costs last", {
   id <- .pex_wizard_id
   inputs <- list(wz_strategies = "A\nB\nC", wz_states = "Well\nDead", wz_start = "Well",
@@ -2450,6 +2621,23 @@ test_that("the dialogue asks for characteristics in step 3 and for their numbers
   expect_false(grepl("wz_to", html, fixed = TRUE))
   html <- as.character(.pex_wizard_effects_ui(.pex_wizard_tidy(wizard_sim()), \(x) NULL))
   expect_false(grepl("wz_ts", html, fixed = TRUE))
+})
+
+test_that("step 5 asks whether people gain each characteristic, by year or at an event (L47)", {
+  skip_if_not_installed("shiny")
+  id <- .pex_wizard_id
+  a <- .pex_wizard_tidy(with_traits(events = "Fall",
+                                    event_rates = data.frame(event = "Fall", state = "Sick",
+                                                             rate = 1)))
+  html <- as.character(.pex_wizard_effects_ui(a, \(x) if (x == id("wz_tge", "Woman")) "Fall"))
+  for (x in c(id("wz_tg", "Woman"), id("wz_tg", "Smoker"), id("wz_tge", "Smoker"))) {
+    expect_match(html, paste0('id="', x, '"'), fixed = TRUE, label = x)
+  }
+  expect_match(html, "Of 100 people without the characteristic Smoker, how many gain it in a year?",
+               fixed = TRUE)
+  expect_match(html, '<option value="Fall" selected>Each Fall</option>', fixed = TRUE)
+  html <- as.character(.pex_wizard_effects_ui(.pex_wizard_tidy(with_traits()), \(x) NULL))
+  expect_false(grepl("wz_tge", html, fixed = TRUE))
 })
 
 test_that("steps 5 and 6 ask for how many years effects and yearly costs last", {

@@ -253,6 +253,23 @@ test_that("clocks, arrival times, tables and Walker's draws reach the macro", {
   expect_identical(u, sample.int(301L, 1L, replace = TRUE) - 1 + stats::runif(1L))
 })
 
+test_that("a builder simulation with a life table and a characteristic gained reaches the macro", {
+  m <- .pex_wizard_model(list(
+    name = "Statin", type = "des", strategies = c("No statin", "Statin"),
+    states = c("Healthy", "Sick", "Dead"), start = "Healthy", age = 60, age_sd = NA,
+    other_death = 1, life_table = list(country = "GBR", sex = "both", share = 0.5),
+    horizon = 10, cycle = "year", patients = 5,
+    moves = data.frame(from = c("Healthy", "Healthy", "Sick"), to = c("Sick", "Dead", "Dead"),
+                       number = c(10, 2, 20)),
+    effects = data.frame(strategy = "Statin", from = "Healthy", to = "Sick", hr = 0.5),
+    state_costs = c(Healthy = 100, Sick = 2000), utilities = c(Healthy = 0.9, Sick = 0.6),
+    currency = "EUR", discount = 3, wtp = 30000, traits = "Smoker",
+    trait_shares = c(Smoker = 20), trait_other = c(Smoker = 2), trait_gains = c(Smoker = 5)))
+  code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
+  expect_true(any(grepl("PexQpiecewise(", code, fixed = TRUE)))
+  expect_true(any(grepl("PexHpiecewise(", code, fixed = TRUE)))
+})
+
 test_that("changes at set times reach the macro", {
   m <- unclass(pex_example("ssd_sim"))
   m$calculations <- data.frame(name = "c_sicker", description = "",

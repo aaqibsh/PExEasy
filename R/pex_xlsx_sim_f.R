@@ -676,6 +676,23 @@
     return(out(paste0("PexFindInterval(", paste(vapply(p, `[[`, "", "val"), collapse = ", "), ")"),
                p[[1L]]$shape, unlist(lapply(p, `[[`, "pre"), use.names = FALSE)))
   }
+  # qpiecewise() and hpiecewise() of one value each (D237, D390), as the
+  # builder's simulations call them; an argument left out is Empty, but hr.
+  if (f %in% c("qpiecewise", "hpiecewise")) {
+    def <- if (f == "qpiecewise") function(u, times, rates, from, hr = 1, hazard) NULL else
+      function(from, to, times, rates, hr = 1) NULL
+    m <- as.list(match.call(def, e))[-1L]
+    named <- names(formals(def))
+    p <- lapply(named, \(a) if (!is.null(m[[a]])) sub(m[[a]]) else if (a == "hr") sub(1) else
+      out("Empty"))
+    shapes <- vapply(p, `[[`, "", "shape")
+    if (any(shapes == "m") || any(shapes[!named %in% c("times", "rates")] != "s")) {
+      stop(f, "() of several values at once has no macro translation")
+    }
+    return(out(paste0(if (f == "qpiecewise") "PexQpiecewise(" else "PexHpiecewise(",
+                      paste(vapply(p, `[[`, "", "val"), collapse = ", "), ")"), "s",
+               unlist(lapply(p, `[[`, "pre"), use.names = FALSE)))
+  }
   # Calls whose arguments are translated in order.
   parts <- lapply(args, sub)
   if (any(vapply(parts, \(p) p$shape == "m", TRUE)) && !f %in% c("t", "nrow", "ncol")) {

@@ -446,37 +446,32 @@
 # The time, from `from` on, to an event whose yearly rate changes at given
 # times (D237; D149 (1)): rates[k] from times[k] until times[k + 1], the last
 # rate after the last time, each times the hazard ratio `hr`; the quantile u
-# of its distribution, by the cumulative hazard -log(1 - u). With a life
-# table's ages as `times` and -log(1 - q) as `rates`, the time to death of a
-# person aged `from`. A rate of Inf is certain death at the start of its
-# interval; the time is Inf where the rates are 0 from some time on, or where
-# hr is 0. Vectorized over u, from and hr; simulation formulas call it, from
-# PExEasy's namespace, where the simulation engine runs.
-qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
+# of its distribution, by the cumulative hazard -log(1 - u), or the cumulative
+# hazard `hazard` itself (D390), which keeps its precision where u would round
+# to 1. With a life table's ages as `times` and -log(1 - q) as `rates`, the
+# time to death of a person aged `from`. A rate of Inf is certain death at the
+# start of its interval; the time is Inf where the rates are 0 from some time
+# on, or where hr is 0. Vectorized over u (or hazard), from and hr; simulation
+# formulas call it, from PExEasy's namespace, where the simulation engine runs.
+qpiecewise <- function(u, times, rates, from = times[1L], hr = 1, hazard = NULL) {
   refuse <- function(...) stop("qpiecewise(): ", ..., call. = FALSE)
-  if (!is.numeric(times) || !is.numeric(rates) || length(times) == 0L ||
-      length(times) != length(rates) || anyNA(times) || anyNA(rates) ||
-      any(!is.finite(times))) {
-    refuse("'times' and 'rates' must be numbers, as many of each, the times finite.")
+  .pex_piecewise_check("qpiecewise", times, rates, from, hr)
+  if (is.null(hazard)) {
+    if (missing(u) || !is.numeric(u) || length(u) == 0L || anyNA(u) || any(u < 0 | u > 1)) {
+      refuse("'u' must be a number from 0 to 1.")
+    }
+    need <- -log1p(-u)
+  } else {
+    if (!missing(u)) refuse("give 'u' or 'hazard', not both.")
+    if (!is.numeric(hazard) || length(hazard) == 0L || anyNA(hazard) || any(hazard < 0)) {
+      refuse("'hazard' must be a cumulative hazard of 0 or more.")
+    }
+    need <- hazard
   }
-  if (any(diff(times) <= 0)) refuse("'times' must increase.")
-  if (any(rates < 0)) refuse("'rates' must be 0 or more (Inf for certain death).")
-  if (!is.numeric(u) || length(u) == 0L || anyNA(u) || any(u < 0 | u > 1)) {
-    refuse("'u' must be a number from 0 to 1.")
-  }
-  if (!is.numeric(from) || length(from) == 0L || anyNA(from) || any(!is.finite(from)) ||
-      any(from < times[1L])) {
-    refuse("'from' must be a finite number at or after the first time (", format(times[1L]),
-           ").")
-  }
-  if (!is.numeric(hr) || length(hr) == 0L || anyNA(hr) || any(!is.finite(hr) | hr < 0)) {
-    refuse("'hr' must be a finite number of 0 or more.")
-  }
-  n <- max(length(u), length(from), length(hr))
-  u <- rep_len(u, n)
+  n <- max(length(need), length(from), length(hr))
+  need <- rep_len(need, n)
   from <- rep_len(from, n)
   hr <- rep_len(hr, n)
-  need <- -log1p(-u)
   out <- ifelse(need == 0, 0, Inf)
   open <- need > 0 & hr > 0
   ends <- c(times[-1L], Inf)
@@ -500,6 +495,53 @@ qpiecewise <- function(u, times, rates, from = times[1L], hr = 1) {
     open[rest[k[rest] > length(times)]] <- FALSE
   }
   out
+}
+
+# The cumulative hazard from `from` to `to` of the rates that qpiecewise()
+# takes, times the hazard ratio `hr` (D390): with a life table's ages and
+# rates, that of death between two ages. qpiecewise(times = , rates = , from =
+# , hr = , hazard = h) gives back the time that uses up h, which the builder's
+# simulations use to draw a time again when a hazard ratio changes, each
+# person keeping their luck. A span that enters an interval of rate Inf gives
+# Inf; hr = 0 gives 0. Vectorized over from, to and hr.
+hpiecewise <- function(from, to, times, rates, hr = 1) {
+  refuse <- function(...) stop("hpiecewise(): ", ..., call. = FALSE)
+  .pex_piecewise_check("hpiecewise", times, rates, from, hr)
+  if (!is.numeric(to) || length(to) == 0L || anyNA(to)) refuse("'to' must be a number.")
+  n <- max(length(from), length(to), length(hr))
+  from <- rep_len(from, n)
+  to <- rep_len(to, n)
+  hr <- rep_len(hr, n)
+  if (any(to < from)) refuse("'to' must be at or after 'from'.")
+  ends <- c(times[-1L], Inf)
+  out <- numeric(n)
+  for (k in seq_along(times)) {
+    span <- pmin(to, ends[k]) - pmax(from, times[k])
+    inside <- span > 0 & rates[k] > 0
+    out[inside] <- out[inside] + rates[k] * span[inside]
+  }
+  ifelse(hr == 0, 0, hr * out)
+}
+
+# The checks that qpiecewise() and hpiecewise() (function `fn`) share.
+.pex_piecewise_check <- function(fn, times, rates, from, hr) {
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!is.numeric(times) || !is.numeric(rates) || length(times) == 0L ||
+      length(times) != length(rates) || anyNA(times) || anyNA(rates) ||
+      any(!is.finite(times))) {
+    refuse("'times' and 'rates' must be numbers, as many of each, the times finite.")
+  }
+  if (any(diff(times) <= 0)) refuse("'times' must increase.")
+  if (any(rates < 0)) refuse("'rates' must be 0 or more (Inf for certain death).")
+  if (!is.numeric(from) || length(from) == 0L || anyNA(from) || any(!is.finite(from)) ||
+      any(from < times[1L])) {
+    refuse("'from' must be a finite number at or after the first time (", format(times[1L]),
+           ").")
+  }
+  if (!is.numeric(hr) || length(hr) == 0L || anyNA(hr) || any(!is.finite(hr) | hr < 0)) {
+    refuse("'hr' must be a finite number of 0 or more.")
+  }
+  invisible(NULL)
 }
 
 # Why the web version runs no simulation before its simulation engine is

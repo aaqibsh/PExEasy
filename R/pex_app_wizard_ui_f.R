@@ -599,6 +599,14 @@
                            "wz_rr", "rr"),
     traits = traits,
     trait_shares = named("wz_ts", traits),
+    trait_gains = named("wz_tg", traits),
+    trait_gain_events = {
+      at <- vapply(traits, \(t) {
+        v <- text(get(.pex_wizard_id("wz_tge", t)))
+        if (is.na(v) || !(v %in% happening)) "" else v
+      }, character(1))
+      if (any(nzchar(at))) at[nzchar(at)]
+    },
     trait_effects = filled(data.frame(trait = rep(traits, times = nrow(up)),
                                       from = rep(up$from, each = length(traits)),
                                       to = rep(up$to, each = length(traits))), "wz_th", "hr"),
@@ -889,6 +897,29 @@
         id <- .pex_wizard_id("wz_ts", traits[i])
         .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
           "Of 100 people at the start, how many have the characteristic ", traits[i], "?"))
+      }),
+    # Characteristics that people gain during the simulation (L47, D390).
+    .pex_wizard_table(
+      paste("Do people gain a characteristic during the simulation, in any state? From when a",
+            "person gains it, its ratios hold for them, and the times of the moves, deaths and",
+            "events they wait for are drawn again from the new risks, each person keeping their",
+            "luck. A blank box is never."),
+      traits, c("Of 100 without it, gain it in a year", if (length(happening)) "Gain it at"),
+      function(i, j) {
+        if (j == 1L) {
+          id <- .pex_wizard_id("wz_tg", traits[i])
+          return(.pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
+            "Of 100 people without the characteristic ", traits[i], ", how many gain it in a ",
+            "year?")))
+        }
+        id <- .pex_wizard_id("wz_tge", traits[i])
+        chosen <- get(id)
+        shiny::selectInput(
+          id, shiny::span(class = "visually-hidden",
+                          paste("The event at which people gain the characteristic", traits[i])),
+          c("No event" = "", stats::setNames(happening, paste("Each", happening))),
+          if (is.character(chosen) && length(chosen) == 1L && chosen %in% happening) chosen else "",
+          width = "100%")
       }),
     if (length(rows)) {
       .pex_wizard_table(
@@ -1215,10 +1246,10 @@
                         intro("People can also differ in characteristics other than age, such as",
                               "sex, smoking or another disease. Each person has a characteristic",
                               "or not, by chance, and it changes their risks: step 5 asks how many",
-                              "people have it and how it changes each risk. A characteristic that",
-                              "people gain during the simulation, and a limit on how many can be",
-                              "treated at once, are added after Create on the simulation's own",
-                              "pages (items with reactions, and resources)."),
+                              "people have it at the start, whether they gain it during the",
+                              "simulation, and how it changes each risk. A limit on how many can",
+                              "be treated at once is added after Create on the simulation's own",
+                              "pages (resources)."),
                         shiny::textAreaInput("wz_traits",
                                              paste("Characteristics that change the risks, one per",
                                                    "line (optional), such as Woman or Smoker"),

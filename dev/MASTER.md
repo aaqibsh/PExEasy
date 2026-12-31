@@ -19,7 +19,8 @@ testing once the website and its look are final, with a pilot just before the re
 testing pass starts only on your call, once the work before it is done (31 December 2026).
 
 Last change, 31 December 2026: your answers to every open choice (section 1, "To build now");
-next_event_time() on the patient's own clock with arrivals (D389, round 1); your rule that the
+next_event_time() on the patient's own clock with arrivals (D389, round 1); characteristics
+gained during the builder's simulations (D390, round 2a); your rule that the
 testing pass starts on your call; T29 marked done (main is protected); the survey's recount
 renumbered T30, as T20 was taken. Before, on 30 December
 2026: the live Excel model done where feasible (72); the engine profiled, with no change (86);
@@ -49,7 +50,9 @@ pass, on your call.
 | # | Feature | Your choice | Size | Status |
 |---|---|---|---|---|
 | D330 | next_event_time() with arrivals | The patient's own clock, as every other time in formulas (D389). | S | Done (round 1) |
-| L47, L42 | The builder's characteristics that change, each patient's covariates, and queues | Option (a): when a person's risk factor changes partway through a health state, the times of the events they are waiting for are drawn again from the new risk, each person keeping their luck (exact, as the simulation pages work), through first-year rates, effect durations and fading; each patient's covariates for fits with covariates (L42); simple queues (a number of units, first come first served). The others were (b) a check and new draw once a year and (c) characteristics that change costs and quality of life only. | L | To do |
+| L47 | The builder's characteristics that change | Option (a): when a person's risk factor changes partway through a health state, the times of the events they are waiting for are drawn again from the new risk, each person keeping their luck (exact, as the simulation pages work), through first-year rates, effect durations and fading. The others were (b) a check and new draw once a year and (c) characteristics that change costs and quality of life only. Characteristics gained by year or at an event (D390). | M | Done (round 2a) |
+| L47 | Queues in the builder | Simple queues: a number of places, first come first served. | M | To do (round 2b) |
+| L42 | Each patient's covariates in the builder | Fits with covariates evaluated at each person's age and characteristics. Larger than first thought: the builder's simulations take no fitted curves yet, so this adds curves to them (round 2c). | L | To do (round 2c) |
 | L34 | The rest of L34 | A simulation's PSA, DSA and scenarios with outcomes in their own units, now. | S-M | To do |
 | 72 | The live Excel model's open points | (1) A general population's table by sex for a cohort model's risk of death or utilities, taken with the cohort's share of men and mixed by the share of each sex still alive, in the engine and the workbook (option B; "2b is fine because we are both detailed strong and also ethics or right"). (2) Resources in a simulation that is not constrained refused in plain words, as the workbook does. (3) R's four rejection draws (gamma, beta, Poisson, binomial) ported to the macro, and streams for patients who share resources; kept as the sheets say: the two-way PSA's probabilities as PExEasy's numbers, a simulation's threshold to 1e-6 and the refusal of circular calculations. | M | To do |
 | L39 | The UK's EQ-5D-5L value set of 2026 in `pex_eq5d()` | If its licence and form allow (NICE adopted it in August 2026, and the utility norms use it); the 5L to 3L mapping and other countries' sets after the release, as users ask. No national unit costs shipped (L46). | S | To do |

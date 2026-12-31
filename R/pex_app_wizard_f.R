@@ -74,10 +74,17 @@
 # `hr` (a name, or NULL). A probability of 1 becomes a rate that kills within
 # days, as Inf is not a number a formula can write.
 .pex_wizard_table_draw <- function(tb, hr = NULL) {
-  rates <- -log1p(-pmin(tb$q, 1 - 1e-12))
-  paste0("qpiecewise(runif(1), ", min(tb$age), ":", max(tb$age), ", c(",
-         paste(sprintf("%.6g", rates), collapse = ", "), "), from = age",
+  x <- .pex_wizard_table_parts(tb)
+  paste0("qpiecewise(runif(1), ", x$times, ", ", x$rates, ", from = age",
          if (!is.null(hr)) paste0(", hr = ", hr), ")")
+}
+
+# The ages and yearly rates of the life table `tb` as a formula writes them:
+# `times` and `rates`.
+.pex_wizard_table_parts <- function(tb) {
+  rates <- -log1p(-pmin(tb$q, 1 - 1e-12))
+  list(times = paste0(min(tb$age), ":", max(tb$age)),
+       rates = paste0("c(", paste(sprintf("%.6g", rates), collapse = ", "), ")"))
 }
 
 # The number of 100 people who die within a year at the age at the start, by
@@ -376,6 +383,11 @@
     if (is.null(nm)) nm <- rep("", length(x))
     stats::setNames(suppressWarnings(as.numeric(x)), nm)
   }
+  named_text <- function(x) {
+    nm <- names(x)
+    if (is.null(nm)) nm <- rep("", length(x))
+    stats::setNames(as.character(x), nm)
+  }
   a$strategies <- as.character(a$strategies)
   a$states <- as.character(a$states)
   a$moves <- table(a$moves, c("from", "to", "number"))
@@ -395,6 +407,8 @@
   a$event_drops <- table(a$event_drops, c("event", "drop", "weeks"), c("drop", "weeks"))
   a$traits <- as.character(a$traits)
   a$trait_shares <- named(a$trait_shares)
+  a$trait_gains <- named(a$trait_gains)
+  a$trait_gain_events <- named_text(a$trait_gain_events)
   a$trait_effects <- table(a$trait_effects, c("trait", "from", "to", "hr"))
   a$trait_other <- named(a$trait_other)
   a$trait_event_effects <- table(a$trait_event_effects, c("trait", "event", "rr"))
@@ -886,6 +900,37 @@
     if (length(missing)) {
       return(paste0("Enter how many of 100 people have the characteristic ", missing[1L],
                     " at the start."))
+    }
+    # The characteristics that people gain during a simulation (L47, D390):
+    # of 100 people without one, how many gain it in a year, and the event of
+    # step 2 at which they gain it.
+    tg <- a$trait_gains
+    for (k in seq_along(tg)) {
+      t <- names(tg)[k]
+      if (!(t %in% traits)) return(unknown(t))
+      if (!(is.finite(tg[[k]]) && tg[[k]] >= 0 && tg[[k]] < 100)) {
+        return(paste0("The number of 100 people without the characteristic ", t, " who gain ",
+                      "it in a year must be a number from 0 to below 100."))
+      }
+    }
+    twice <- .pex_wizard_repeat(names(tg))
+    if (!is.null(twice)) {
+      return(paste0("The number of 100 people who gain the characteristic ", twice, " in a ",
+                    "year is given more than once."))
+    }
+    tge <- a$trait_gain_events
+    for (k in seq_along(tge)) {
+      t <- names(tge)[k]
+      if (!(t %in% traits)) return(unknown(t))
+      if (nzchar(tge[[k]]) && !(tge[[k]] %in% happening)) {
+        return(paste0(tge[[k]], " happens in no state in step 4, so people cannot gain the ",
+                      "characteristic ", t, " at it."))
+      }
+    }
+    twice <- .pex_wizard_repeat(names(tge))
+    if (!is.null(twice)) {
+      return(paste0("The event at which people gain the characteristic ", twice, " is given ",
+                    "more than once."))
     }
     te <- a$trait_effects
     for (k in seq_len(nrow(te))) {

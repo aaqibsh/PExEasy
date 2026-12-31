@@ -53,8 +53,12 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   environment, the parse trees identical before and after (D388). On 31
   December the owner answered every open choice (MASTER.md, "To build now",
   in Claude's order, a pull request each): round 1, next_event_time() on the
-  patient's own clock with arrivals (D389), done; next, L47 option (a) with
-  L42 and simple queues in the builder; then the rest of L34, the live
+  patient's own clock with arrivals (D389), done (pull request 37); round 2a,
+  characteristics gained during the builder's simulations, each person
+  keeping their luck (L47 option (a), D390), done; next, round 2b, simple
+  queues in the builder, and round 2c, L42 (fitted curves with each
+  person's covariates in the builder's simulations, which take no curves
+  yet); then the rest of L34, the live
   Excel model's three open points, the UK's 2026 EQ-5D-5L value set if its
   licence allows (L39; no national unit costs, L46), the data checks T8, T9
   and L37, and the survey's recount T30 with the drafts of T22.

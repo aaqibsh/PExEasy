@@ -120,6 +120,14 @@
   tother <- tother[order(match(names(tother), traits))]
   tee <- a$trait_event_effects[a$trait_event_effects$rr != 1, , drop = FALSE]
   tee <- tee[order(match(tee$event, events), match(tee$trait, traits)), , drop = FALSE]
+  # The characteristics that people gain during a simulation (L47, D390), in
+  # their order: the yearly numbers above 0 (`tg`) and the events of step 2
+  # at which people gain them (`tge`).
+  tg <- if (sim) a$trait_gains[intersect(traits, names(a$trait_gains))] else numeric(0)
+  tg <- tg[tg > 0]
+  tge <- if (sim) a$trait_gain_events[intersect(traits, names(a$trait_gain_events))] else
+    character(0)
+  tge <- tge[nzchar(tge)]
   # The years that strategies' effects and yearly costs last (D167), where
   # they change something: a strategy's effect is its hazard ratios and rate
   # ratios other than 1, and its yearly costs are those above 0.
@@ -145,7 +153,7 @@
            id("pf", first_year$from, first_year$to), id("rate", ev$event, ev$state),
            id("hr", ef$strategy, ef$from, ef$to), id("chr", ch$strategy, ch$state),
            id("rr", ee$strategy, ee$event),
-           ifelse(y_fade, id("yf", y_s), id("ye", y_s)), id("ts", traits),
+           ifelse(y_fade, id("yf", y_s), id("ye", y_s)), id("ts", traits), id("tg", names(tg)),
            id("th", te$trait, te$from, te$to),
            id("to", names(tother)), id("tr", tee$trait, tee$event), id("c", living),
            id("sc", gc$strategy, gc$state), id("yc", names(yc)), id("c0", names(c0)),
@@ -167,6 +175,7 @@
              ifelse(y_fade, paste("years_fade", skey[y_s], sep = "_", recycle0 = TRUE),
                     paste("years_effect", skey[y_s], sep = "_", recycle0 = TRUE)),
              paste("share", tkey, sep = "_", recycle0 = TRUE),
+             paste("p_gain", tkey[names(tg)], sep = "_", recycle0 = TRUE),
              paste("hr", tkey[te$trait], key[te$from], key[te$to], sep = "_", recycle0 = TRUE),
              paste("hr", tkey[names(tother)], "other_death", sep = "_", recycle0 = TRUE),
              paste("rr", tkey[tee$trait], ekey[tee$event], sep = "_", recycle0 = TRUE),
@@ -244,6 +253,8 @@
       paste0("Of 100 people at the start, how many have the characteristic ", traits,
              "? (step 5): ", vapply(a$trait_shares[traits], num, ""), " of 100.",
              recycle0 = TRUE),
+      paste0("Of 100 people without the characteristic ", names(tg), ", how many gain it in a ",
+             "year, in any state? (step 5): ", vapply(tg, num, ""), " of 100.", recycle0 = TRUE),
       paste0("Hazard ratio of moving from ", te$from, " to ", te$to, " for people with the ",
              "characteristic ", te$trait, ", against those without it (step 5): ",
              vapply(te$hr, num, ""), ".", recycle0 = TRUE),
@@ -288,7 +299,8 @@
               if (horizon) a$horizon, if (psm) a$curve_years[1L],
               if (nrow(cv2)) a$curve_years[2L], cv$first / 100, cv2$second / 100,
               later$number / 100, first_year$first / 100, ev$rate, ef$hr, ch$hr, ee$rr, y_value,
-              unname(a$trait_shares[traits]) / 100, te$hr, unname(tother), tee$rr, care,
+              unname(a$trait_shares[traits]) / 100, unname(tg) / 100, te$hr, unname(tother),
+              tee$rr, care,
               gc$cost, unname(yc), unname(c0), unname(ca),
               unname(ce), a$utilities[living], c(rbind(d0$drop, d0$weeks)),
               c(rbind(da$drop, da$weeks)), c(rbind(de$drop, de$weeks))))
@@ -335,6 +347,8 @@
        event_cost = stats::setNames(unname(name[id("ce", names(ce))]), names(ce)),
        event_loss = stats::setNames(loss(id("ude", de$event), id("uwe", de$event)), de$event),
        traits = traits, tkey = tkey, te = te, tother = tother, tee = tee, ef = ef, skey = skey,
+       gain_number = stats::setNames(unname(name[id("tg", names(tg))]), names(tg)),
+       gain_event = tge,
        psm = psm, cv = cv, ch = ch,
        effect_years = stats::setNames(unname(name[id("ye", names(ye))]), names(ye)),
        effect_fade = stats::setNames(unname(name[id("yf", names(yf))]), names(yf)),
@@ -372,8 +386,10 @@
   lo <- v - share * abs(v)
   hi <- v + share * abs(v)
   lo[kind != "u"] <- pmax(lo[kind != "u"], 0)
-  unit <- kind %in% c("p", "pf", "ts", "u", "ud0", "uda", "ude")
+  unit <- kind %in% c("p", "pf", "ts", "tg", "u", "ud0", "uda", "ude")
   hi[unit] <- pmin(hi[unit], 1)
+  # A yearly number of people who gain a characteristic stays below 1 (L47).
+  hi[kind == "tg"] <- pmin(hi[kind == "tg"], 1 - .pex_wizard_tol)
   curve <- kind %in% c("s1", "s2")
   hi[curve] <- pmin(hi[curve], (v[curve] + 1) / 2)
   for (x in arg(2L)[kind == "s2"]) {
@@ -953,6 +969,24 @@
   rr_events <- unique(tee$event)
   rr_person <- stats::setNames(fresh(paste0("rr_person_", p$ekey[rr_events], recycle0 = TRUE)),
                                rr_events)
+  # The characteristics that people gain during the simulation (L47, D390):
+  # whether each person has each one now (`with`), the time at which they
+  # gain it at its yearly rate, its yearly rate, and the event of gaining it.
+  # The person's ratios of the moves and events that a characteristic gained
+  # changes are each strategy's own, set again when it is gained; the ratio
+  # of death from other causes serves the first draw alone.
+  gain_number <- p$gain_number
+  gain_event <- p$gain_event
+  gained <- traits[traits %in% c(names(gain_number), names(gain_event))]
+  with_now <- stats::setNames(fresh(paste0("with_", p$tkey[gained], recycle0 = TRUE)), gained)
+  by_year <- names(gain_number)
+  gain_time <- stats::setNames(fresh(paste0("time_gain_", p$tkey[by_year], recycle0 = TRUE)),
+                               by_year)
+  gain_rate <- stats::setNames(fresh(paste0("r_gain_", p$tkey[by_year], recycle0 = TRUE)),
+                               by_year)
+  gain_ev <- stats::setNames(fresh(paste0("gain_", p$tkey[gained], recycle0 = TRUE)), gained)
+  changing_hr <- unique(te_move[te$trait %in% gained])
+  changing_rr <- unique(tee$event[tee$trait %in% gained])
   # The strategies whose effect ends (D167) and that have a hazard ratio draw
   # each move from one number of an exponential distribution of rate 1, the
   # cumulative hazard at which it happens; those whose yearly costs end
@@ -1012,7 +1046,7 @@
   r_first <- rates(first_year,
                    ifelse(is.na(mv$first), prob, unname(name[id("pf", mv$from, mv$to)])),
                    paste(" in the first year in", mv$from))
-  calculations <- if (p$gompertz || nrow(mv) || length(ratios)) {
+  calculations <- if (p$gompertz || nrow(mv) || length(ratios) || length(gain_rate)) {
     data.frame(
       name = c(rate_other, rate[later], rate_first[first_year], unname(rr_max)),
       description = c(
@@ -1031,6 +1065,13 @@
                        rr <- name[id("rr", p$ee$strategy[p$ee$event == e], e)]
                        paste0("max(1, ", paste(rr, collapse = ", "), ")")
                      }, character(1), USE.NAMES = FALSE)))
+  }
+  if (length(gain_rate)) {
+    calculations <- rbind(calculations, data.frame(
+      name = unname(gain_rate),
+      description = paste0("Yearly rate at which people without the characteristic ", by_year,
+                           " gain it, in any state, from the number of step 5."),
+      expression = paste0("prob_to_rate(", gain_number[by_year], ")")))
   }
 
   age <- if (p$has_age) name[["age"]]
@@ -1133,7 +1174,10 @@
         if (length(tother)) paste("The person's hazard ratio of death from other causes:",
                                   with_them),
         paste0("The person's rate ratio of ", rr_events, ": ", with_them, recycle0 = TRUE)),
-      level = "patient",
+      level = c(rep("patient", length(traits)),
+                ifelse(names(hr_person) %in% changing_hr, "patient_strategy", "patient"),
+                if (length(tother)) "patient",
+                ifelse(rr_events %in% changing_rr, "patient_strategy", "patient")),
       expression = c(
         paste0("as.numeric(runif(1) < ", share, ")"),
         vapply(hr_rows, \(r) {
@@ -1145,6 +1189,26 @@
           product(name[id("tr", tee$trait[r], e)], tee$trait[r])
         }, character(1), USE.NAMES = FALSE)),
       output = rep(c(TRUE, FALSE), c(length(traits), n_ratios)))
+    changing <- person$name %in% c(hr_person[changing_hr], rr_person[changing_rr])
+    person$description[changing] <- sub(with_them, paste("the product of those of the",
+                                                         "characteristics they have, set again",
+                                                         "when they gain one (L47)."),
+                                        person$description[changing], fixed = TRUE)
+    if (length(gained)) {
+      person <- rbind(person, data.frame(
+        name = c(unname(gain_time), unname(with_now)),
+        description = c(
+          paste0("The time at which a person gains the characteristic ", by_year, ", drawn at ",
+                 "its yearly rate (step 5), the same in every strategy: the event ",
+                 gain_ev[by_year], " then, for those who do not have it.", recycle0 = TRUE),
+          paste0("1 if the person has the characteristic ", gained, " now: ", has[gained],
+                 " at the start, and 1 from the event ", gain_ev[gained], " on.",
+                 recycle0 = TRUE)),
+        level = rep(c("patient", "patient_strategy"), c(length(gain_time), length(with_now))),
+        expression = c(paste0("qexp(runif(1), ", gain_rate[by_year], ")", recycle0 = TRUE),
+                       unname(has[gained])),
+        output = rep(c(FALSE, TRUE), c(length(gain_time), length(with_now)))))
+    }
     aged <- seq_len(nrow(items)) <= p$has_age
     items <- rbind(items[aged, , drop = FALSE], person, items[!aged, , drop = FALSE])
     rownames(items) <- NULL
@@ -1178,7 +1242,7 @@
 
   events <- data.frame(
     name = c("start", unname(enter[reached]), unname(year_in), if (other) "other_death",
-             "horizon_end", unname(ev_name), stop_costs),
+             "horizon_end", unname(ev_name), stop_costs, unname(gain_ev)),
     description = c(
       paste0("Start: everyone is in ", a$start),
       ifelse(reached == dead, paste0(if (other) "Dies of the disease" else "Dies", " (", dead, ")"),
@@ -1194,18 +1258,23 @@
         paste0(e, ", which happens again and again in ",
                .pex_wizard_and(p$ev$state[p$ev$event == e]), " without changing the state")
       }, character(1), USE.NAMES = FALSE),
-      if (length(yc)) "The yearly costs of a strategy stop, at the years of step 6 from the start"))
+      if (length(yc)) "The yearly costs of a strategy stop, at the years of step 6 from the start",
+      paste0("Gains the characteristic ", gained, ": its ratios hold from then, and the moves, ",
+             "death from other causes and events the person waits for are drawn again from the ",
+             "new risks, each person keeping their luck (L47)", recycle0 = TRUE)))
 
   rows <- list()
-  row <- function(event, strategy, action, target = "", expression = "") {
-    rows[[length(rows) + 1L]] <<- c(event, strategy, action, target, expression)
+  row <- function(event, strategy, action, target = "", expression = "", condition = "") {
+    rows[[length(rows) + 1L]] <<- c(event, strategy, action, target, expression, condition)
   }
   # A row for every strategy, or a row for each where their values differ.
-  each <- function(event, action, target, values) {
+  each <- function(event, action, target, values, condition = "") {
     if (all(values == values[1L])) {
-      row(event, "", action, target, values[1L])
+      row(event, "", action, target, values[1L], condition)
     } else {
-      for (i in seq_along(strategies)) row(event, strategies[i], action, target, values[i])
+      for (i in seq_along(strategies)) {
+        row(event, strategies[i], action, target, values[i], condition)
+      }
     }
   }
   # The share of the effect of strategy s left at an event (11.31), set once
@@ -1278,6 +1347,88 @@
         rate_of[i], " * ", left, ") / ", r_alone))
     }
   }
+  # The time of the move from `from` to `to_state` drawn again when a
+  # characteristic whose hazard ratio for it is `th` is gained (L47, D390),
+  # each person keeping their luck. Each strategy's hazard of the move has
+  # the shape g(s): its hazard ratio hr while its effect lasts (D years from
+  # the start), moving evenly to 1 over B years where it fades away (11.31),
+  # and 1 after (a constant hr where its effect does not end). The move
+  # happens when its rate times g, added up from when it was drawn, reaches
+  # the person's number; what is left at the gain, J, is the rate times the
+  # integral of g from now to the time it waits at. With the rate times th,
+  # it happens where the integral of g from now reaches J / th, by
+  # draw_move()'s inverse at a rate of 1; a constant g gives time + (T -
+  # time) / th. No new random number is drawn.
+  redraw_move <- function(event, from, to_state, th) {
+    to <- enter[[to_state]]
+    pending <- .pex_wizard_text(to)
+    due <- paste0("get_event(", pending, ")")
+    cond <- paste0(state_item, " == ", .pex_wizard_text(from), " && has_event(", pending,
+                   ", exclude_inf = TRUE)")
+    hr <- unname(name[id("hr", strategies, from, to_state)])
+    piece <- !is.na(hr) & strategies %in% piecewise
+    constant <- paste0("time + (", due, " - time) / ", th)
+    if (!any(piece)) return(row(event, "", "schedule", to, constant, cond))
+    for (i in seq_along(strategies)) {
+      s <- strategies[i]
+      if (!piece[i]) {
+        row(event, s, "schedule", to, constant, cond)
+        next
+      }
+      D <- ye[[s]]
+      left <- paste0("max(0, ", D, " - time)")
+      during <- paste0(hr[i], " * max(0, min(", due, ", ", D, ") - min(time, ", D, "))")
+      at_hr <- paste0("ifelse(", hr[i], " > 0, min(", hazard, " / ", hr[i], ", ", left, "), ",
+                      left, ")")
+      if (!(s %in% fade_moves)) {
+        after <- paste0("max(0, ", due, " - max(time, ", D, "))")
+        row(event, s, "set", hazard, paste0("(", during, " + ", after, ") / ", th), cond)
+        row(event, s, "schedule", to, paste0("time + ", at_hr, " + max(0, ", hazard, " - ",
+                                             hr[i], " * ", left, ")"), cond)
+        next
+      }
+      set_share(event, s)
+      B <- yf[[s]]
+      fade <- paste0("max(0, ", B, ")")
+      a1 <- paste0("min(max(time, ", D, "), ", D, " + ", fade, ")")
+      b1 <- paste0("min(max(", due, ", ", D, "), ", D, " + ", fade, ")")
+      fading <- paste0("ifelse(", fade, " > 0, (", b1, " - ", a1, ") * (1 + (", hr[i], " - 1) * (",
+                       D, " + ", fade, " - (", a1, " + ", b1, ") / 2) / ", fade, "), 0)")
+      after <- paste0("max(0, ", due, " - max(time, ", D, " + ", fade, "))")
+      row(event, s, "set", hazard, paste0("(", during, " + ", fading, " + ", after, ") / ", th),
+          cond)
+      used <- paste0(hazard, " - ", hr[i], " * ", left)
+      rate_now <- paste0("(1 + (", hr[i], " - 1) * ", share_item, ")")
+      row(event, s, "set", fade_item, paste0("min(max(", used, ", 0), ", share_item, " * ",
+                                             fade, " * (1 + (", hr[i], " - 1) * ", share_item,
+                                             " / 2))"), cond)
+      row(event, s, "schedule", to, paste0(
+        "time + ", at_hr, " + ifelse(", fade_item, " > 0, 2 * ", fade_item, " / (", rate_now,
+        " + sqrt(", rate_now, "^2 + 2 * (1 - ", hr[i], ") * ", fade_item, " / ", B,
+        ")), 0) + max(0, ", used, " - ", fade_item, ")"), cond)
+    }
+  }
+  # The time of death from other causes drawn again when a characteristic
+  # whose hazard ratio for it is `th` is gained (L47, D390), each person
+  # keeping their luck: by Gompertz's law, whose hazard at time s is c *
+  # exp(k s), the time T' with exp(k (T' - time)) - 1 = (exp(k (T - time)) -
+  # 1) / th; by the life table, the time from the age now that uses up the
+  # table's cumulative hazard up to T divided by th (hpiecewise(), and
+  # qpiecewise() with the hazard ratio th).
+  redraw_other <- function(event, th) {
+    due <- "get_event(\"other_death\")"
+    expr <- if (p$gompertz) {
+      k <- paste0("(log(2) / ", doubling, ")")
+      paste0("time + log(1 + (exp(", k, " * (", due, " - time)) - 1) / ", th, ") / ", k)
+    } else {
+      x <- .pex_wizard_table_parts(p$life_table)
+      paste0("time + qpiecewise(times = ", x$times, ", rates = ", x$rates, ", from = age + time, ",
+             "hr = ", th, ", hazard = hpiecewise(age + time, age + ", due, ", ", x$times, ", ",
+             x$rates, "))")
+    }
+    row(event, "", "schedule", "other_death", expr,
+        "has_event(\"other_death\", exclude_inf = TRUE)")
+  }
   # The moves out of a state that are drawn on arriving there, or at the
   # start: those with a first-year rate where it is followed in time (D165).
   on_arrival <- function(from) {
@@ -1337,6 +1488,9 @@
   draw_events("", a$start, "")
   if (length(p$start_cost)) each("start", "set", "one_off", at_start(p$start_cost))
   if (length(p$start_qaly)) each("start", "set", "one_off_qaly", at_start(p$start_qaly))
+  # A characteristic gained at a yearly rate (L47, D390), at the time drawn
+  # for the person, for those who do not have it at the start.
+  for (t in by_year) row("", "", "schedule", gain_ev[[t]], gain_time[[t]], paste(has[[t]], "== 0"))
   for (y in reached) {
     event <- enter[[y]]
     if (y == dead) {
@@ -1392,6 +1546,12 @@
     } else {
       row(event, "", "set", n, "1")
     }
+    # A characteristic gained at this event (L47, D390), the first time it
+    # happens to the person.
+    for (t in names(gain_event)[gain_event == e]) {
+      row(event, "", "schedule", gain_ev[[t]], "time",
+          paste0(with_now[[t]], " == 0 && ", n, " == 1"))
+    }
     if (e %in% names(p$event_cost)) {
       row(event, "", "set", event_item, paste(p$event_cost[[e]], "*", n))
     }
@@ -1401,9 +1561,46 @@
     row(event, "", "schedule", event, paste0("time + qexp(runif(1), ", ev_rate[[e]], ")"))
   }
   if (length(yc)) row(stop_costs, "", "set", "treatment", "0")
+  # Gaining a characteristic (L47, D390): the person has it, their ratios are
+  # set again, and each time they wait for that it changes is drawn again
+  # from the new risk, each keeping their luck.
+  now <- function(tr) vapply(tr, \(x) if (x %in% gained) with_now[[x]] else has[[x]], "")
+  for (t in gained) {
+    event <- gain_ev[[t]]
+    row(event, "", "set", with_now[[t]], "1")
+    for (m in changing_hr) {
+      r <- which(te_move == m)
+      if (t %in% te$trait[r]) {
+        row(event, "", "set", hr_person[[m]],
+            paste(paste0(name[id("th", te$trait[r], te$from[r], te$to[r])], "^", now(te$trait[r])),
+                  collapse = " * "))
+      }
+    }
+    for (e in changing_rr) {
+      r <- which(tee$event == e)
+      if (t %in% tee$trait[r]) {
+        row(event, "", "set", rr_person[[e]],
+            paste(paste0(name[id("tr", tee$trait[r], e)], "^", now(tee$trait[r])),
+                  collapse = " * "))
+      }
+    }
+    for (k in which(te$trait == t)) {
+      redraw_move(event, te$from[k], te$to[k], name[[id("th", t, te$from[k], te$to[k])]])
+    }
+    if (other && t %in% names(tother)) redraw_other(event, name[[id("to", t)]])
+    for (k in which(tee$trait == t)) {
+      e <- tee$event[k]
+      rr <- name[[id("tr", t, e)]]
+      pending <- .pex_wizard_text(ev_name[[e]])
+      row(event, "", "set", ev_rate[[e]], paste(ev_rate[[e]], "*", rr))
+      row(event, "", "schedule", ev_name[[e]],
+          paste0("time + (get_event(", pending, ") - time) / ", rr),
+          paste0("has_event(", pending, ", exclude_inf = TRUE)"))
+    }
+  }
   cell <- function(j) vapply(rows, \(r) r[j], character(1))
   reactions <- data.frame(event = cell(1L), strategy = cell(2L), action = cell(3L),
-                          target = cell(4L), expression = cell(5L), condition = "")
+                          target = cell(4L), expression = cell(5L), condition = cell(6L))
 
   pex_model(
     type = "des",
@@ -1435,6 +1632,11 @@
       if (length(traits)) {
         paste0(". Each person has each characteristic of step 3 (", .pex_wizard_and(traits),
                ") or not, by chance, and its hazard and rate ratios change their risks")
+      },
+      if (length(gained)) {
+        paste0(". People can gain ", .pex_wizard_and(gained), " during the simulation (step 5): ",
+               "the times of the moves, deaths and events they wait for are then drawn again ",
+               "from the new risks, each person keeping their luck")
       },
       if (!is.null(p$lasting)) paste0(". S", substring(p$lasting, 2L)),
       ". Each answer is a parameter (5) whose description holds its question; the ",
@@ -1611,7 +1813,9 @@
     ratios <- c(a$trait_effects$hr[a$trait_effects$trait == t],
                 a$trait_other[names(a$trait_other) == t],
                 a$trait_event_effects$rr[a$trait_event_effects$trait == t])
-    prompts <- c(prompts, if (share == 0) {
+    gains <- (t %in% names(a$trait_gains) && isTRUE(a$trait_gains[[t]] > 0)) ||
+      (t %in% names(a$trait_gain_events) && nzchar(a$trait_gain_events[[t]]))
+    prompts <- c(prompts, if (share == 0 && !gains) {
       paste0("Step 5. Nobody has the characteristic ", t, " (0 of 100), so it changes nothing: ",
              "check the number, or remove it from step 3.")
     } else if (all(ratios == 1)) {
@@ -1620,7 +1824,8 @@
     } else if (share == 100) {
       paste0("Step 5. Everyone has the characteristic ", t, " (100 of 100), so the numbers of ",
              "steps 3 and 4, which are those of the people with none of the characteristics, ",
-             "hold for nobody: check that this is what you meant.")
+             "hold for nobody", if (gains) ", and nobody gains it", ": check that this is what ",
+             "you meant.")
     })
   }
   prompts
