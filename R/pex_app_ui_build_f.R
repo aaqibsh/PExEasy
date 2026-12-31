@@ -1096,6 +1096,22 @@
                    "separated by ;, by choosing, and the answers are saved to a file. The",
                    "model file keeps the page, and Save and export gives a link to it alone."),
           .pex_grid_div("grid_present")),
+        # The value dossier's parts as the modeller writes them (item 256, D402).
+        bslib::accordion_panel(
+          "Dossier", value = "dossier",
+          shiny::p(class = "text-muted",
+                   "The value dossier for payers, one web page without scripts so that it",
+                   "opens in any browser, offline, even where scripts are blocked, and can be",
+                   "sent by email as it is (Save and export makes it): a row per part, in",
+                   "order. Key messages, the disease and its burden, the technology, clinical",
+                   "evidence, the economic model, results, uncertainty, budget impact and",
+                   "references take your text, and the model fills its parts after it; a part",
+                   "of one's own needs its heading. An input row gives a parameter and its",
+                   "values (such as 2000 2278 2600): the results then have buttons that switch",
+                   "between them, at most three inputs. In the text, a blank line starts a",
+                   "paragraph, - an item of a list, ### a subheading, rows between | a table;",
+                   "web addresses become links; **bold** and *italic*."),
+          .pex_grid_div("grid_dossier")),
         # Sealed parts (item 236).
         bslib::accordion_panel(
           "Sealed parts", value = "sealed",

@@ -12,7 +12,7 @@
                    "calibration_parameters", "items", "events", "resources", "reactions",
                    "timed_changes", "outcomes", "patient_data", "nodes", "node_values",
                    "review_notes",
-                   "present", "sealed")
+                   "present", "dossier", "sealed")
 
 .pex_need <- function(pkg, fn) {
   if (!requireNamespace(pkg, quietly = TRUE)) {

@@ -256,6 +256,17 @@
                          "means, the efficiency frontier, and the PSA's, the one-way",
                          "analysis's and the scenarios' results where they have run."),
                 shiny::downloadButton("dl_slides", "Download (.pptx)")),
+    # A value dossier for payers (item 256, D402).
+    bslib::card(bslib::card_header("Value dossier"),
+                shiny::p("One web page for payers, without scripts, so that it opens in any",
+                         "browser, offline, even where scripts are blocked, and can be sent by",
+                         "email as it is: your text (the Dossier rows, on page 8) around the",
+                         "model, its results, the analyses that have run and the budget impact,",
+                         "with buttons that switch the results between its inputs' values."),
+                shiny::textInput("dossier_link", "Link to run the model again (optional)",
+                                 placeholder = "the Present page's link, from Share"),
+                shiny::downloadButton("dl_dossier", "Download (.html)",
+                                      class = "align-self-start")),
     # Results laid out as in NICE's template for company submissions (D321).
     bslib::card(bslib::card_header("Submission tables"),
                 shiny::p("The base-case, pairwise and net health benefit tables, the PSA's,",

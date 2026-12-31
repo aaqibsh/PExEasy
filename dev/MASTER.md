@@ -21,9 +21,9 @@ testing pass starts only on your call, once the work before it is done (31 Decem
 Last change, 31 December 2026: what is done moved out of section 1, which now lists only what
 is open (the choices you answered and the features built before the testing pass are in
 section 6, the gaps they closed under "Gaps closed"); round 9, the EQ-5D-3L to 5L mapping
-(L39), done (D401), the UK's columns of the DSU's tables shipped (your choice L49 (a)); the
-interactive value dossiers (256) moved to now, as you asked, as one web page file without
-scripts (your choice (a)). Earlier that day: rounds 1 to 8d built from
+(L39), done (D401), the UK's columns of the DSU's tables shipped (your choice L49 (a)); round
+10, the interactive value dossiers (256), moved to now as you asked and done as one web page
+file without scripts, the reason at its top (your choice (a), D402). Earlier that day: rounds 1 to 8d built from
 your answers to every open choice (D389 to D400); your rule that the testing pass starts on
 your call; the survey's recount renumbered T30, as T20 was taken. Before, on 30 December
 2026: the live Excel model done where feasible (72); the engine profiled, with no change (86);
@@ -38,9 +38,9 @@ or more.
 
 ### Waiting on your choice
 
-Nothing waits on your choice. Your answers of 31 December 2026: L47 (b), L42 (a), L48 (c) and
-L49 (a), built (section 6, "Built before the testing pass"); 256 (a), the value dossiers as one
-web page file without scripts, the reason for that given up front, to build now.
+Nothing waits on your choice. Your answers of 31 December 2026: L47 (b), L42 (a), L48 (c), L49
+(a) and 256 (a), the value dossiers as one web page file without scripts, the reason for that
+given up front, all built (section 6, "Built before the testing pass").
 
 Taken as Claude advised, unless you say otherwise: item 86 closed with no change (a compiled
 engine for the desktop only would break one source for two builds); the limits of
@@ -54,7 +54,6 @@ pass, on your call. What is built is in section 6 ("Built before the testing pas
 
 | # | Feature | Your choice | Size | Status |
 |---|---|---|---|---|
-| 256 | Interactive value dossiers | Your choice, 31 December 2026: now, after round 9, before the testing pass; option (a), one web page file without scripts, as the report, the reason for that given up front ("1a with reason upfront for so"): sections that open and close, the model's parts written in from the model, and the results for other inputs switched by buttons of HTML alone; the Present page's link for re-running the model. | L | Round 10, next |
 | T30, T22 | The survey's recount and the drafts of the reports | Once the last feature is in; you send the reports at the release. | S | T22's drafts done (round 6, dev/reports/); T30 to do, after round 8 |
 
 ### To build after the testing pass
@@ -235,6 +234,7 @@ Your answers of 31 December 2026 to every open choice, a pull request each.
 | T8, T9, L37 | The data checks | Before the testing pass, as they change data the tests then check. | Done (round 6, D395): the reference cases and thresholds checked (T8, L37), the price data rebuilt, unchanged (T9) |
 | L39 | The EQ-5D-3L to 5L mapping | NICE's interim methods statement of 27 August 2026 asks for EQ-5D-3L answers mapped to the UK 5L value set (the NICE DSU's mapping, Hernández Alava et al. 2023, its April 2026 release with the value set of Rowen et al. 2026). Your choice, 31 December 2026 ("Build"): before the testing pass, if its licence allows. | Done (round 9, D401): `pex_eq5d_map()` and the app's EQ-5D tool, the UK's columns of the DSU's tables built in, other countries' from the DSU's table given; the DSU's own R function gives the same results exactly |
 | L49 | The NICE DSU's EQ-5D mapping tables shipped | Option (a): the UK's columns, the values unchanged, with the citation, as eq5dsuite and eq5d ship them (the DSU states no licence). | Done (round 9, D401): inst/pexeasy/eq5d_map_uk.rds, listed in inst/COPYRIGHTS |
+| 256 | Interactive value dossiers | Your choice, 31 December 2026: now, after round 9, before the testing pass; option (a), one web page file without scripts, as the report, the reason for that given up front ("1a with reason upfront for so"): sections that open and close, the model's parts written in from the model, and the results for other inputs switched by buttons of HTML alone; the Present page's link for re-running the model. | Done (round 10, D402): `pex_dossier()`, the model's `dossier` rows (page 8 of the app) and Save and export's card; one page without scripts, the reason at its top, the inputs' buttons made of HTML and CSS alone |
 
 ### Trees and cohort models
 

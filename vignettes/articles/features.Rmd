@@ -156,6 +156,10 @@ Across all four:
 - **Reports** in HTML and Word, a short summary report, the methods written
   out with the CHEERS 2022 checklist filled in from the model, and PowerPoint
   slides of the key results.
+- **An interactive value dossier** for payers: one web page without scripts,
+  so that it opens anywhere and can be sent by email, with your text on the
+  disease, the technology and the evidence around the model and its results,
+  and buttons that switch the results between values of chosen inputs.
 - **An Excel workbook** of the inputs, results and samples, and **CSV files**.
 - **The model as a live Excel workbook**, for every type of model: its
   formulas compute the model as PExEasy does, so that a change of an input

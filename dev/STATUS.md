@@ -78,12 +78,13 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   columns shipped (the owner's choice L49 (a), "2a"; D401), done. The
   owner's ask of 31 December: item 256, interactive value dossiers, now,
   before the testing pass, as one web page file without scripts, the reason
-  for that given up front ("1a with reason upfront for so"): round 10.
+  for that given up front ("1a with reason upfront for so"): round 10,
+  `pex_dossier()` and the model's dossier rows, done (D402).
   Round 6: the reference
   cases and thresholds checked (T8, L37, D395; no national unit costs,
   L46), done; the drafts of T22 in dev/reports/, for the owner to send.
-  Next: round 10 (item 256), then the survey's recount T30; then the
-  testing pass, on the owner's call. The owner, 31 December: the Lab of
+  Next: the survey's recount T30; then the testing pass, on the owner's
+  call. The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every

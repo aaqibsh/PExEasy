@@ -425,6 +425,12 @@
   .pex_rows(out, nzchar(out$kind) | nzchar(trimws(out$name)) | nzchar(trimws(out$label)))
 }
 
+.pex_norm_dossier <- function(x) {
+  out <- .pex_df(x, "dossier")
+  out$part <- tolower(trimws(out$part))
+  .pex_rows(out, nzchar(out$part) | nzchar(trimws(out$name)) | nzchar(trimws(out$text)))
+}
+
 .pex_norm_review_notes <- function(x) {
   out <- .pex_df(x, "review_notes")
   out <- .pex_rows(out, nzchar(trimws(out$note)))
@@ -715,6 +721,7 @@
     price_changes = .pex_norm_price_changes(x[["price_changes"]]),
     review_notes = .pex_norm_review_notes(x[["review_notes"]]),
     present = .pex_norm_present(x[["present"]]),
+    dossier = .pex_norm_dossier(x[["dossier"]]),
     sealed = .pex_norm_sealed(x[["sealed"]]),
     budget_scenarios = .pex_norm_budget_scenarios(x[["budget_scenarios"]]),
     budget_prevalent = .pex_norm_budget_prevalent(x[["budget_prevalent"]]),

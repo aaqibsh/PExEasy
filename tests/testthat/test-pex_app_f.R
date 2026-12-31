@@ -336,6 +336,31 @@ test_that(".pex_parse_utilities reads utilities by age, for both sexes or each",
   expect_error(.pex_parse_utilities(""), "a row for each age")
 })
 
+test_that("the app keeps the dossier's rows and downloads the dossier (item 256)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  ui <- as.character(.pex_ui())
+  expect_match(ui, "grid_dossier", fixed = TRUE)
+  expect_match(ui, "without scripts, so that it opens in any", fixed = TRUE)
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    g <- .pex_grid_get(model(), "dossier")
+    rows <- data.frame(part = c("disease", "results", "input"), name = c("", "", "rr_comb"),
+                       text = c("HIV is **chronic**.", "", "0.4 0.509 0.6"))
+    session$setInputs(grid_dossier = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_identical(model()$dossier$part, c("disease", "results", "input"))
+    session$setInputs(dossier_link = "https://example.org/app/#present=abc")
+    html <- paste(readLines(output$dl_dossier, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, "HIV is <strong>chronic</strong>.", fixed = TRUE)
+    expect_match(html, "0.509 (base case)", fixed = TRUE)
+    expect_match(html, "href=\"https://example.org/app/#present=abc\"", fixed = TRUE)
+    session$setInputs(dossier_link = "not a link")
+    html <- paste(readLines(output$dl_dossier, encoding = "UTF-8"), collapse = "\n")
+    expect_false(grepl("the model in PExEasy", html, fixed = TRUE))
+  })
+})
+
 test_that("the EQ-5D tool values states with the chosen value set (D287, D394)", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
