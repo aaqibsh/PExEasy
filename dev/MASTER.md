@@ -40,8 +40,10 @@ or more.
 ### Waiting on your choice
 
 Nothing waits on your choice. Your answers of 31 December 2026: L47 (b), L42 (a), L48 (c), L49
-(a) and 256 (a), the value dossiers as one web page file without scripts, the reason for that
-given up front, all built (section 6, "Built before the testing pass").
+(a) and 256 (a), all built (section 6, "Built before the testing pass"); L50, the survey's
+missing features: the six Claude advised building now and the six it would have left until
+users ask, all before the testing pass ("'Build now: worth it, feasible, fits PExEasy', 'Feasible,
+but I'd wait until users ask', work on these"), rounds 11 to 20 below.
 
 Taken as Claude advised, unless you say otherwise: item 86 closed with no change (a compiled
 engine for the desktop only would break one source for two builds); the limits of
@@ -50,8 +52,22 @@ experimental arm not adjusted).
 
 ### To build now, before the testing pass
 
-Your answers of 31 December 2026, in Claude's order, a pull request each: all built (section 6,
-"Built before the testing pass"). The testing pass waits on your call.
+Your answers of 31 December 2026, in Claude's order, a pull request each. Built: section 6
+("Built before the testing pass"). Then your answer on L50: twelve of the survey's missing
+features (T30), the most valuable first. The testing pass waits on your call.
+
+| # | Feature | Your choice | Size | Status |
+|---|---|---|---|---|
+| D19 | Parameters linked to cells of a workbook | The user's own workbook's cells (or names) give parameters their values, standard errors and DSA ranges, read again on demand, the values its formulas last computed included; in R and the app. | M | Done (round 11, D403): `pex_update_from_xlsx()` and the model's `cell_links` rows; the app's panel Cells of a workbook |
+| M14 | Breakpoints | A step-by-step simulation stops when a formula becomes true; with the formula debugger, pause, step and inspect. | S-M | Round 12, next |
+| M29 | Two edited copies of a model merged | Against their common original, row by row, conflicts listed; files only, no server. | M | Round 13 |
+| K14, L52, H37 | Three small ones | The live workbook's PSA with 95% intervals and the probability of a positive net benefit; memory in pex_profile(); R functions run before or after each PSA sample or simulation run. | S each | Round 14 |
+| C31 | Batches that start when full, and splitting | Patients gathered until a batch is full, served together and separated again; in the live workbook's macro where feasible. | M | Round 15 |
+| C41 | Continuous flows inside a simulation | Values that change by formulas of their rate between events, with events when they cross a level. | M-L | Round 16 |
+| C38 | Patients who move during a run | Patients who travel between places during a simulation, the time of each trip from the roads of access to care. | M | Round 17 |
+| L13 | Submodels drawn inside one another | The app draws a tree's linked subtrees and a tree in front of a Markov model as one picture, opened level by level. | M | Round 18 |
+| A18 | Number ranges in network tables | A network's probability rows for ranges of a number parent, and rows shared as in a decision diagram. | M | Round 19 |
+| F08 | Reinforcement learning on simulations | Q-learning with a patient-level simulation as its environment, the policy checked against simulated outcomes. | M-L | Round 20 |
 
 ### To build after the testing pass
 

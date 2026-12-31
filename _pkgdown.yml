@@ -330,6 +330,7 @@ reference:
       - pex_write_xlsx
       - pex_write_results_json
       - pex_read_xlsx
+      - pex_update_from_xlsx
       - pex_read_heemod
       - pex_changes
       - pex_compare_versions

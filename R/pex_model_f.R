@@ -90,6 +90,8 @@
   # The value dossier's parts as the modeller writes them (item 256): a row
   # per part, in order.
   dossier = list(part = "", name = "", text = ""),
+  # Parameters' fields linked to cells of a workbook (survey D19).
+  cell_links = list(parameter = "", field = "value", cell = ""),
   # Seals of rows or parts of the model, with a copy of what each covers
   # (item 236).
   sealed = list(section = "", name = "", content = "", by = "", note = ""),
@@ -1421,6 +1423,11 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   256), changing no result: a row per part, in order, with `part`, `name`
 #'   (a heading of one's own, or an input's parameter) and `text`; see
 #'   [pex_dossier()].
+#' @param cell_links Parameters' fields linked to cells of a workbook (survey
+#'   D19), changing no result until [pex_update_from_xlsx()] reads them: a row
+#'   per link, with `parameter`, `field` (`"value"`, `"se"`, `"min"`, `"max"`,
+#'   `"dsa_low"` or `"dsa_high"`) and `cell` (such as `Inputs!C5`, or a name
+#'   defined in the workbook).
 #' @param review_notes Reviewers' notes on the model, kept in its file: one row
 #'   per note, `section` (the part of the model, as [pex_add_note()] names it),
 #'   `row` (the row's name or key), `note`, `reply`, `status` (`"open"`, the
@@ -1756,7 +1763,7 @@ pex_model <- function(name = "Untitled model", description = "",
                       dirichlet = NULL, price_changes = NULL, budget_scenarios = NULL,
                       budget_prevalent = NULL, natural_outcomes = NULL,
                       review_notes = NULL, functions = NULL, constraints = NULL, present = NULL,
-                      expected = NULL, dossier = NULL) {
+                      expected = NULL, dossier = NULL, cell_links = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -1776,7 +1783,8 @@ pex_model <- function(name = "Untitled model", description = "",
     subgroups = subgroups, subgroup_values = subgroup_values, resources = resources,
     calibration_targets = calibration_targets,
     calibration_parameters = calibration_parameters, nodes = nodes, node_values = node_values,
-    review_notes = review_notes, functions = functions, present = present, dossier = dossier
+    review_notes = review_notes, functions = functions, present = present, dossier = dossier,
+    cell_links = cell_links
   )
   .pex_warn_unknown(x, "pex_model")
   .pex_as_model(x)

@@ -431,6 +431,14 @@
   .pex_rows(out, nzchar(out$part) | nzchar(trimws(out$name)) | nzchar(trimws(out$text)))
 }
 
+.pex_norm_cell_links <- function(x) {
+  out <- .pex_df(x, "cell_links")
+  out$parameter <- trimws(out$parameter)
+  out$field <- tolower(trimws(out$field))
+  out$field[!nzchar(out$field)] <- "value"
+  .pex_rows(out, nzchar(out$parameter) | nzchar(trimws(out$cell)))
+}
+
 .pex_norm_review_notes <- function(x) {
   out <- .pex_df(x, "review_notes")
   out <- .pex_rows(out, nzchar(trimws(out$note)))
@@ -722,6 +730,7 @@
     review_notes = .pex_norm_review_notes(x[["review_notes"]]),
     present = .pex_norm_present(x[["present"]]),
     dossier = .pex_norm_dossier(x[["dossier"]]),
+    cell_links = .pex_norm_cell_links(x[["cell_links"]]),
     sealed = .pex_norm_sealed(x[["sealed"]]),
     budget_scenarios = .pex_norm_budget_scenarios(x[["budget_scenarios"]]),
     budget_prevalent = .pex_norm_budget_prevalent(x[["budget_prevalent"]]),

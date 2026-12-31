@@ -1083,7 +1083,7 @@ pex_checklist <- function(model, checks = NULL) {
   neutral <- c("observed", "parameter_groups", "budget", "price_changes", "budget_scenarios",
                "budget_prevalent", "calibration_targets", "calibration_parameters",
                "analysis_settings", "review_notes", "expected", "present", "dossier",
-               "sealed")
+               "cell_links", "sealed")
   # A parameter's source changes no result (D234).
   strip <- function(m) {
     m <- m[!names(m) %in% neutral]

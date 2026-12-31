@@ -92,7 +92,7 @@
                      "events", "resources", "items", "reactions", "outcomes", "patient_data",
                      "timed_changes", "nodes", "node_probabilities", "node_payoffs",
                      "review_notes",
-                     "expected", "present", "dossier")
+                     "expected", "present", "dossier", "cell_links")
   # Grids to show again after an edit: the scenarios and subgroup values grids
   # offer the names of the parameters and calculations (and the second the
   # subgroups), the correlations grid the parameters with a distribution, the

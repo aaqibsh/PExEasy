@@ -253,9 +253,11 @@
 **`R/pex_import_f.R`** — Models read from Excel, CSV and heemod's tabular files (D322)
 - `pex_read_xlsx()` [L41–46] / `pex_read_csv()` [L50–63] *(exported)*: a model from PExEasy's workbook or its sheets as CSV files
 - `.pex_check_paths()` [L66–75] / `.pex_model_from_tables()` [L79–122] / `.pex_list_model()` [L126–129] / `.pex_settings_from_text()` [L136–156] / `.pex_read_csv_file()` [L160–187]: paths, tables to a model, settings from text, a CSV file as text
-- `.pex_xlsx_read()` [L198–241] / `.pex_xml_attr()` [L244–249] / `.pex_xml_decode()` [L254–270] / `.pex_sub_each()` [L273–281] / `.pex_xlsx_strings()` [L284–289] / `.pex_xlsx_runs()` [L292–295] / `.pex_xlsx_table()` [L298–345] / `.pex_xlsx_refs()` [L349–369] / `.pex_xlsx_col()` [L372–375] / `.pex_read_table_file()` [L378–389]: the base-R workbook reader
-- `pex_read_heemod()` [L439–463] *(exported)* / `.pex_heemod_import()` [L468–851] / `.pex_import_files()` [L862–892]: heemod's tabular files as a model, and the app's import of uploads
-- `.pex_heemod_number()` [L896–909] / `.pex_heemod_multinomial()` [L912–919] / `.pex_heemod_psa()` [L923–989] / `.pex_substitute_symbols()` [L992–1002] / `.pex_heemod_walk()` [L1013–1074] / `.pex_heemod_lookup()` [L1079–1144]: numbers from literal arithmetic, distributions, formulas and look-ups in PExEasy's terms
+- `.pex_xlsx_read()` [L198–206] / `.pex_xml_attr()` [L251–256] / `.pex_xml_decode()` [L261–277] / `.pex_sub_each()` [L280–288] / `.pex_xlsx_strings()` [L291–296] / `.pex_xlsx_runs()` [L299–302] / `.pex_xlsx_table()` [L305–327] / `.pex_xlsx_refs()` [L367–387] / `.pex_xlsx_col()` [L390–393] / `.pex_read_table_file()` [L396–407]: the base-R workbook reader
+- `pex_read_heemod()` [L457–481] *(exported)* / `.pex_heemod_import()` [L486–869] / `.pex_import_files()` [L880–910]: heemod's tabular files as a model, and the app's import of uploads
+- `.pex_heemod_number()` [L914–927] / `.pex_heemod_multinomial()` [L930–937] / `.pex_heemod_psa()` [L941–1007] / `.pex_substitute_symbols()` [L1010–1020] / `.pex_heemod_walk()` [L1031–1092] / `.pex_heemod_lookup()` [L1097–1162]: numbers from literal arithmetic, distributions, formulas and look-ups in PExEasy's terms
+- `.pex_xlsx_open()` [L211–248]: A workbook's parts: its sheets' `names` and the `paths` of their XML, its shared `strings`, the XML of `workbook.xml`, and `read()`, which gives the text of any part (NULL for one the workbook does..
+- `.pex_xlsx_values()` [L334–363]: A sheet's cells that hold a value: their references (`ref`, such as "C5") and values as text (`value`): numbers as the shortest text that reads back as the same number, the last value a formula com..
 
 
 **`R/pex_expr_f.R`** — Formula sandbox and conversion helpers
@@ -305,22 +307,22 @@
 
 **`R/pex_model_f.R`** — Settings, HTA presets, the columns of each section, and `pex_model()` with its covariance and sample sets
 - Constants [L3–64]: spec version, choices, cycle units per year, limits, reserved names, column specs (`.pex_cols`, incl. `observed`, `subgroups`, `subgroup_values` and the simulation sections `items`, `events`, `reactions`, `outcomes`), settings a scenario can change (`.pex_scenario_settings`; those whose values are words, `.pex_scenario_words`), `.pex_base_label` ("Base case"), `.pex_population_label` ("Population"), `.pex_os_curve` ("Overall survival", the observed curve that is overall survival in every model)
-- `.pex_par_scale()` [L136–148]: The factors of parameters typed in days, weeks or months, or per day, week or month (D262)
-- `pex_settings()` [L400–589] *(exported)*: Build settings (cycle, horizon, discounting from a cycle's start, middle or end, by cycle or by whole years (D09), correction, transitions as probabilities or yearly rates (D186), WTP, comparator; for simulations patients, seed and accumulation; `mortality_table` and `start_age`, the general population's risk of death as the lowest, D225; `utility_norms`, utilities that fall with age, D226); a comparator or patient weight that is not a vector is refused with no warning from `is.na()` (D134)
-- `pex_hta_presets()` [L765–765] / `pex_apply_preset()` [L769–795] *(exported)*: reference cases of seven HTA bodies (table `.pex_hta_presets`: rates, currency, threshold or NA, scenario rates, source); applying one sets the rates, currency and a stated threshold (D190)
-- `.pex_match_arg()` [L798–806] / `.pex_as_count()` [L808–815]: Argument helpers
-- `pex_analysis_settings()` [L895–982] *(exported)*: Choices of the app's analysis pages saved with the model (PSA samples, seed, highest WTP and scenario; threshold and two-way parameters, strategy, ranges, grid; VOI population; budget categories, NULL = all; a simulation's repeated runs and numbers of patients, NULL = the model's, a file's list unlisted); NA = the app's default; change no result (D83); `.pex_budget_choice()` [L1012–1016]: the budget impact's categories from the saved ones; `.pex_cost_units()` [L1039–1043]: each cost category's unit, "year" or "cycle" (blank or missing column; D178); `.pex_cost_names()` [L1047–1053]: the budget's categories, a simulation's cost outcomes or the cost categories (D168); `decimal_mark` (item 135) and `.pex_decimal_text()` [L1000–1006]: text with a decimal comma read with a point
-- `.pex_cat_weights()` [L1022–1033]: Each cost category's weight in the perspective chosen (D278)
-- `pex_model()` [L1742–1783] *(exported)*: Build a `pex_model` from states, strategies, parameters, correlations, transitions, values, scenarios; `type` `"markov"`, `"psm"` (partitioned survival, with `curves`; D62) or `"des"` (patient-level simulation with `items`, `events`, `reactions`, `outcomes`, run by WARDEN; D86); `observed` survival to compare with (D68); `budget` table of the people who start each strategy in each year (D72); `analysis_settings` (D83); `subgroups` and `subgroup_values` (D87); warns about columns and settings it ignores (D71)
-- `pex_set_covariance()` [L1829–1919] *(exported)*: Standard errors and correlations of a group of parameters from a covariance matrix (`stats::cov2cor()`), or correlations from a correlation matrix; pairs among them replaced, zeros dropped, plain errors (D65)
-- `pex_set_samples()` [L1962–2044] *(exported)*: A table of samples (a row per sample, a column per parameter) as a set of the `samples` section, in the place of a set of that name (parameters it drops become fixed); its parameters get the distribution "samples", lose their correlations and keep their values or take the samples' mean or median; NULL removes a set and fixes its parameters (D127)
+- `.pex_par_scale()` [L138–150]: The factors of parameters typed in days, weeks or months, or per day, week or month (D262)
+- `pex_settings()` [L402–591] *(exported)*: Build settings (cycle, horizon, discounting from a cycle's start, middle or end, by cycle or by whole years (D09), correction, transitions as probabilities or yearly rates (D186), WTP, comparator; for simulations patients, seed and accumulation; `mortality_table` and `start_age`, the general population's risk of death as the lowest, D225; `utility_norms`, utilities that fall with age, D226); a comparator or patient weight that is not a vector is refused with no warning from `is.na()` (D134)
+- `pex_hta_presets()` [L767–767] / `pex_apply_preset()` [L771–797] *(exported)*: reference cases of seven HTA bodies (table `.pex_hta_presets`: rates, currency, threshold or NA, scenario rates, source); applying one sets the rates, currency and a stated threshold (D190)
+- `.pex_match_arg()` [L800–808] / `.pex_as_count()` [L810–817]: Argument helpers
+- `pex_analysis_settings()` [L897–984] *(exported)*: Choices of the app's analysis pages saved with the model (PSA samples, seed, highest WTP and scenario; threshold and two-way parameters, strategy, ranges, grid; VOI population; budget categories, NULL = all; a simulation's repeated runs and numbers of patients, NULL = the model's, a file's list unlisted); NA = the app's default; change no result (D83); `.pex_budget_choice()` [L1014–1018]: the budget impact's categories from the saved ones; `.pex_cost_units()` [L1041–1045]: each cost category's unit, "year" or "cycle" (blank or missing column; D178); `.pex_cost_names()` [L1049–1055]: the budget's categories, a simulation's cost outcomes or the cost categories (D168); `decimal_mark` (item 135) and `.pex_decimal_text()` [L1002–1008]: text with a decimal comma read with a point
+- `.pex_cat_weights()` [L1024–1035]: Each cost category's weight in the perspective chosen (D278)
+- `pex_model()` [L1749–1791] *(exported)*: Build a `pex_model` from states, strategies, parameters, correlations, transitions, values, scenarios; `type` `"markov"`, `"psm"` (partitioned survival, with `curves`; D62) or `"des"` (patient-level simulation with `items`, `events`, `reactions`, `outcomes`, run by WARDEN; D86); `observed` survival to compare with (D68); `budget` table of the people who start each strategy in each year (D72); `analysis_settings` (D83); `subgroups` and `subgroup_values` (D87); warns about columns and settings it ignores (D71)
+- `pex_set_covariance()` [L1837–1927] *(exported)*: Standard errors and correlations of a group of parameters from a covariance matrix (`stats::cov2cor()`), or correlations from a correlation matrix; pairs among them replaced, zeros dropped, plain errors (D65)
+- `pex_set_samples()` [L1970–2052] *(exported)*: A table of samples (a row per sample, a column per parameter) as a set of the `samples` section, in the place of a set of that name (parameters it drops become fixed); its parameters get the distribution "samples", lose their correlations and keep their values or take the samples' mean or median; NULL removes a set and fixes its parameters (D127)
 - `.pex_reserved_names()` [L40–43]: Names a parameter, calculation or table may not take: the time variables, `C` and the functions formulas allow
-- `.pex_curves_max()` [L989–995]: The highest threshold of the acceptability curves that shows the model's threshold: `wtp_max` when it reaches the threshold, otherwise a round number at least twice the threshold (curves that stopp..
+- `.pex_curves_max()` [L991–997]: The highest threshold of the acceptability curves that shows the model's threshold: `wtp_max` when it reaches the threshold, otherwise a round number at least twice the threshold (curves that stopp..
 
 **`R/pex_model_read_f.R`** — A model's sections read and normalised: numbers, text, tables, functions
-- `.pex_norm_functions()` [L441–444] / `.pex_function_defs()` [L449–461] / `.pex_function_args()` [L465–470]: the model's functions (item 99), read and parsed
-- `.pex_expand_functions()` [L477–498]: a formula with each call to a model function replaced by its formula, arguments in brackets; refuses recursion
-- `.pex_check_functions()` [L503–548]: names, arguments and formulas of the model's functions
+- `.pex_norm_functions()` [L449–452] / `.pex_function_defs()` [L457–469] / `.pex_function_args()` [L473–478]: the model's functions (item 99), read and parsed
+- `.pex_expand_functions()` [L485–506]: a formula with each call to a model function replaced by its formula, arguments in brackets; refuses recursion
+- `.pex_check_functions()` [L511–556]: names, arguments and formulas of the model's functions
 - `.pex_number_pattern` / `.pex_number_padded` [L50–55]: A number as written (R's decimal numbers with an optional exponent; no hexadecimal, Inf or separators; the grid's `NUMBER` in pex-grid.js is the same text, D133), and the same with the spaces, tabs and line ends `trimws()` trims around it
 - `.pex_as_number()` [L63–74]: Text read as a number only in decimal notation (PCRE on bytes on the values `as.numeric()` reads; "1e" and "0x1A" are NA), Inf and NaN only in decimal notation or as R's names ("0x1p9999" is NA), values that are not text by `as.numeric()` (D133)
 - `.pex_text()` / `.pex_number()` / `.pex_flag()` / `.pex_df()` / `.pex_named_df()` [L5–212]: Coerce columns to their types (`.pex_text()` trims the distinct values only, made UTF-8 by `.pex_utf8()`, and `.pex_number()` reads text by `.pex_as_number()`, text Inf as NA, and leaves numbers as they are, for the million rows of a set of samples; `.pex_df()` builds with `list2DF()`; reads a list of columns by its section's names, NULL no column, one value or one per row; refuses two columns of one name, a column not a vector, a list with an unnamed column, 10.46, and a value neither a list nor a vector, D134; reads the columns of `.pex_optional_numbers` by `.pex_optional_number()`, but a subgroup's weight; `.pex_named_df()` reads text in a vector or one-column matrix as names, a text matrix of more columns by its columns)
@@ -337,21 +339,22 @@
 - `.pex_norm_observed()` [L363–369]: Observed survival rows (blank rows dropped, a blank curve is overall survival)
 - `.pex_norm_parameter_groups()` [L385–388]: Parameter group rows (rows with both columns blank dropped)
 - `.pex_norm_budget()` [L400–404]: Budget rows (blank rows dropped)
-- `.pex_norm_price_changes()` [L550–554], `.pex_norm_budget_scenarios()` [L556–560]: price changes and scenarios of the budget table (D214)
-- `.pex_norm_budget_prevalent()` [L562–566]: people already in a state at the start (D222)
-- `.pex_norm_calibration_targets()` [L570–574] / `.pex_norm_calibration_parameters()` [L576–580]: Calibration rows (blank rows dropped; D101)
-- `.pex_norm_patient_data()` [L582–585]: Patient data rows of a simulation (blank rows dropped)
+- `.pex_norm_price_changes()` [L558–562], `.pex_norm_budget_scenarios()` [L564–568]: price changes and scenarios of the budget table (D214)
+- `.pex_norm_budget_prevalent()` [L570–574]: people already in a state at the start (D222)
+- `.pex_norm_calibration_targets()` [L578–582] / `.pex_norm_calibration_parameters()` [L584–588]: Calibration rows (blank rows dropped; D101)
+- `.pex_norm_patient_data()` [L590–593]: Patient data rows of a simulation (blank rows dropped)
 - `.pex_norm_samples()` [L371–378]: Rows of the sets of samples (blank rows dropped, looked for only when a row has no set; D127)
 - `.pex_norm_dirichlet()` [L380–383]: Rows of the Dirichlet groups (blank rows dropped; D183)
 - `.pex_norm_subgroups()` [L323–336] / `.pex_norm_subgroup_values()` [L342–350]: Subgroup rows (blank rows dropped; a weight given as text that is not a number becomes NaN, given once or in a text matrix too; values kept as exact text, as scenarios)
 - `.pex_blank_weight()` [L339–339]: weights left blank (NA, not NaN)
-- `.pex_expand()` [L588–608]: Expand matrix sections to every strategy x state combination
-- `.pex_as_model()` [L610–745]: Normalise a list into a valid-shaped `pex_model` (used by the app and JSON); refuses in its own words a version that is not one number, a type, name or description that is not a vector, and settings that `pex_settings()`/`pex_analysis_settings()` refuse (given as values, `quote = TRUE`; messages start "The model's settings: ", D134)
+- `.pex_expand()` [L596–616]: Expand matrix sections to every strategy x state combination
+- `.pex_as_model()` [L618–754]: Normalise a list into a valid-shaped `pex_model` (used by the app and JSON); refuses in its own words a version that is not one number, a type, name or description that is not a vector, and settings that `pex_settings()`/`pex_analysis_settings()` refuse (given as values, `quote = TRUE`; messages start "The model's settings: ", D134)
 - `.pex_norm_present()` [L422–426], `.pex_norm_sealed()` [L417–420]: the parts present and sealed (items 218, 236)
 - `.pex_norm_constraints()` [L390–393]: The PSA constraints' rows normalised; rows with neither limit dropped (D351)
 - `.pex_norm_expected()` [L395–398]: The expected results' rows normalised; empty rows dropped (D353)
-- `.pex_norm_review_notes()` [L434–439]: The review notes' rows normalised; a note is open unless its status is resolved
+- `.pex_norm_review_notes()` [L442–447]: The review notes' rows normalised; a note is open unless its status is resolved
 - `.pex_norm_dossier()` [L428–432]: Not described yet
+- `.pex_norm_cell_links()` [L434–440]: Not described yet
 
 **`R/pex_model_checks_f.R`** — The checks of a model's sections, formulas and structure
 - `.pex_check_natural_outcomes()` [L349–372]: Their checks: names as cost categories have, none of a cost category or another value, known units and directions; a simulation's are not used (warning)
@@ -385,8 +388,8 @@
 - `.pex_check_initial_shares()` [L1558–1592]: starting shares of strategies (unknown names, duplicates, one complement, no time variables directly or through calculations; not used by PSM or DES: warning)
 - `.pex_check_start_values()` [L1598–1611]: values at the start (no time variables; DES: not used, warning; D98)
 - `.pex_uses_time()` [L1616–1626]: which parsed formulas use cycle, time, cycle_in_state or time_in_state, directly or through calculations
-- `.pex_check_structure()` [L1628–1683]; `.pex_check_unused()` [L1690–1707]: parameters, calculations and tables that no formula of the model's type uses, directly or through calculations (scenario and subgroup formulas count for their calculation), one warning per section, only without errors (D67)
-- `.pex_used_names()` [L1713–1738] / `.pex_used_parameters()` [L1743–1751]: names the formulas use, through calculations; the parameters that can change a cohort model's results (item 125)
+- `.pex_check_structure()` [L1628–1684]; `.pex_check_unused()` [L1691–1708]: parameters, calculations and tables that no formula of the model's type uses, directly or through calculations (scenario and subgroup formulas count for their calculation), one warning per section, only without errors (D67)
+- `.pex_used_names()` [L1714–1739] / `.pex_used_parameters()` [L1744–1752]: names the formulas use, through calculations; the parameters that can change a cohort model's results (item 125)
 - `.pex_check_expected()` [L962–985]: `pex_validate()`'s checks of the expected results: a known strategy and outcome, a number, no repeats (D353)
 - `.pex_correlation_matrix()` [L1025–1043]: The correlation matrix of the parameters in `correlations`, in the order of the parameters table, or NULL without correlations
 - `.pex_formula_where()` [L1045–1045]: Where a formula is, for messages: its section and row
@@ -706,35 +709,35 @@
 - `.pex_check_des_patient_data()` [L730–790]: Patient data: whole patients from 1 with no gaps or repeats for every variable, numbers, at least as many patients as the setting in order or without replacement; the weights of a draw (finite, at least 0, enough above 0)
 
 **`R/pex_des_translate_f.R`** — Simulations: their formulas checked and translated for the simulation engine
-- `.pex_des_translate()` [L807–814]: a formula made ready for the engine (names, group functions, arrival clock)
-- `.pex_des_with_start_changes()` [L821–828]: the parameters' changes at the start inserted after the arrival statements (item 258)
+- `.pex_des_translate()` [L808–815]: a formula made ready for the engine (names, group functions, arrival clock)
+- `.pex_des_with_start_changes()` [L822–829]: the parameters' changes at the start inserted after the arrival statements (item 258)
 - `.pex_des_change_expr()` [L507–524]: a change's formula checked through the sandbox
 - `.pex_check_timed_changes()` [L530–563]: the rows of *Changes at set times* (item 258)
-- `.pex_change_react` [L832–837] / `.pex_change_guard` [L841–842]: the hidden event `.pex_change` (applies the changes due, schedules the next) and its removal when it is a patient's only event left
-- `.pex_change_alone()` [L847–851] / `.pex_change_real()` [L855–858]: whether the patient's next event is only it, or a real one
-- `.pex_change_apply()` [L868–919]: applies the changes due (modes parameters, items, event), recomputing calculations from the patient's parameters, and gives the next change's time
+- `.pex_change_react` [L833–838] / `.pex_change_guard` [L842–843]: the hidden event `.pex_change` (applies the changes due, schedules the next) and its removal when it is a patient's only event left
+- `.pex_change_alone()` [L848–852] / `.pex_change_real()` [L856–859]: whether the patient's next event is only it, or a real one
+- `.pex_change_apply()` [L869–920]: applies the changes due (modes parameters, items, event), recomputing calculations from the patient's parameters, and gives the next change's time
 - `.pex_check_des_ast()` [L11–314]: A simulation formula against `.pex_des_funs` and the names it may see (no assignment, function definitions, `$` or loops; `[[` allowed like `[`, D130; `get_event()`/`has_event()` only in reactions, with an event's name; `qtimecov()`'s luck, `a`, `b` and steps written as numbers checked with `.pex_qtimecov_luck_check`, `.pex_qtimecov_check()` and `.pex_qtimecov_checks`; the compiled helpers' arguments: known, those needed given, none written as text, TRUE, FALSE or NA, `condq` written only as TRUE or FALSE; `draw_tte()` matched to WARDEN's arguments and checked by `.pex_draw_tte_refusal()`; `rpoisgamma()` matched, its `return_ind_rate` and `return_df` refused (D130); `...` and `..1` refused as unknown names before a call is matched (`match_args()`); `shared_add()`'s amount and `adj_val()`'s `from`, `to`, `by` and `discount` written in the formula against `.pex_des_value_rules`, a discount written as TRUE or FALSE with the hint to name `vectorized`)
 - `.pex_des_compile()` [L360–502]: parses and checks every formula once, with each level's scope (an event's time written as text, TRUE, FALSE or NA refused, and a random stream's number written outside 0 to 1)
-- `.pex_check_des_structure()` [L752–800]: the checks of a simulation
+- `.pex_check_des_structure()` [L752–801]: the checks of a simulation
 - `.pex_check_des_resources()` [L571–687]: resources' kinds, and warnings (not constrained, random draws in a constrained model's reactions, seized but never released, unused)
 - `.pex_des_draws()` [L691–700] / `.pex_des_seized()` [L703–707]: the random draws and the resources seized in a formula
 - `.pex_des_has_call()` [L711–718]: whether a formula has a call of a function that a test of its matched arguments picks
 - `.pex_check_des_calls()` [L728–750]: warnings about items and reactions with a normal draw of `draw_tte()` without `beta_tx` (1 lower than `coef1`, D114) or a `qtimecov()` other than "exp" with `dt` above 0.1 (D115), and a "poisgamma" draw (written in `draw_tte()`) or `rpoisgamma()` without `obs_time` (D130)
 - `.pex_des_strategy_texts()` [L318–340]: the texts a formula compares with `strategy`, which `.pex_des_compile()` checks against the strategies
-- `.pex_des_rename()` [L925–972]: Built-in names to WARDEN's, `stats::f` and `flexsurv::f` in a checked formula, resource functions to `r$method()` and `shared_add()` to `shared_incr()`
-- `.pex_des_own_queue()` [L1319–1326]: `next_event()` to `next_event_pt()` (the patient's own next event in the constrained engine's shared queue)
-- `.pex_des_rename_timed()` [L984–1023]: `qtimecov()`/`adj_val()` for WARDEN: formulas of `at` become `function(.time)` (with `$tte`) or expressions of `.time` (`vectorized` as `vectorized_f`, the values checked in `.pex_value`: one per time, none missing; the checks of `qtimecov()`'s values are added by `.pex_qtimecov_checked()`)
-- `.pex_qtimecov_checked()` [L1034–1059]: the translated code with the checks of `qtimecov()`'s luck before each call and its steps where one is a formula other than a number, a luck or steps given by such formulas evaluated once in `local()`; `a` and `b` are checked by `qtimecov()` itself at each step (D238)
-- `.pex_des_not()` [L1068–1071]: `!x` with the brackets that `deparse()` writes around an x joined by && or ||, so the script reads its code back and writes numbers as typed
-- `.pex_des_time_rule()` [L1073–1076]: the rule of an event's time in messages ("the (new) time of event 'x' must be one number, or Inf if it does not happen, not ")
-- `.pex_des_time_checked()` [L1102–1111]: a time checked as it runs (D125): at the start the check of the event's name after its row, in a reaction the value without its name or a stop (`evalq(check, list(.value = ...))` for a formula other than a name, which adds no assignment for WARDEN's reading); numbers and plain times keep their plain code
-- `.pex_des_time_plain()` [L1081–1090]: whether a time is WARDEN's time plus or minus a finite number (one number, not checked)
-- `.pex_compiled_checked()` [L1123–1165]: the translated code with the checks of the compiled helpers' arguments as they run (names checked in a block before the call, other formulas evaluated once by `evalq()` in the order of the arguments)
-- `.pex_draws_checked()` [L1269–1313]: the translated code with each draw of `.pex_des_draw_pars` (R's draws, `draw_tte()`, `rpoisgamma()`) checked for the first patient of a run (`i == 1L`), or every time for the run's items (`always`): a function with the draw's arguments stops at a parameter that is not a number, one or one for each draw (`rpoisgamma()` and "poisgamma" one), then draws (D126, 11.34)
-- `.pex_des_written()` [L1169–1171]: whether a parsed formula is a value written in it (a number, minus a number, text, TRUE, FALSE or NA)
-- `.pex_des_refusal()` [L1177–1183]: the refusal of a value written in a formula that breaks a rule of `.pex_des_value_rules`, or NULL (D126)
-- `.pex_des_value_checked()` [L1191–1198]: a translated formula checked as it runs by a rule (a name as it is, another formula bound by `evalq()`), stopping with the rule's words, the value and an ending
-- `.pex_helpers_checked()` [L1209–1243]: the translated code with the checks as they run of `adj_val()`'s `from`, `to`, `by` and `discount` (each where `adj_val()` evaluates it; WARDEN's time and previous time, the time plus or minus a number and the settings' rates are not checked; a `to` of `next_event_time()` adds that it gives no time at a patient's last event), `shared_incr()`'s amount and each read of a random stream's last number (D126)
+- `.pex_des_rename()` [L926–973]: Built-in names to WARDEN's, `stats::f` and `flexsurv::f` in a checked formula, resource functions to `r$method()` and `shared_add()` to `shared_incr()`
+- `.pex_des_own_queue()` [L1320–1327]: `next_event()` to `next_event_pt()` (the patient's own next event in the constrained engine's shared queue)
+- `.pex_des_rename_timed()` [L985–1024]: `qtimecov()`/`adj_val()` for WARDEN: formulas of `at` become `function(.time)` (with `$tte`) or expressions of `.time` (`vectorized` as `vectorized_f`, the values checked in `.pex_value`: one per time, none missing; the checks of `qtimecov()`'s values are added by `.pex_qtimecov_checked()`)
+- `.pex_qtimecov_checked()` [L1035–1060]: the translated code with the checks of `qtimecov()`'s luck before each call and its steps where one is a formula other than a number, a luck or steps given by such formulas evaluated once in `local()`; `a` and `b` are checked by `qtimecov()` itself at each step (D238)
+- `.pex_des_not()` [L1069–1072]: `!x` with the brackets that `deparse()` writes around an x joined by && or ||, so the script reads its code back and writes numbers as typed
+- `.pex_des_time_rule()` [L1074–1077]: the rule of an event's time in messages ("the (new) time of event 'x' must be one number, or Inf if it does not happen, not ")
+- `.pex_des_time_checked()` [L1103–1112]: a time checked as it runs (D125): at the start the check of the event's name after its row, in a reaction the value without its name or a stop (`evalq(check, list(.value = ...))` for a formula other than a name, which adds no assignment for WARDEN's reading); numbers and plain times keep their plain code
+- `.pex_des_time_plain()` [L1082–1091]: whether a time is WARDEN's time plus or minus a finite number (one number, not checked)
+- `.pex_compiled_checked()` [L1124–1166]: the translated code with the checks of the compiled helpers' arguments as they run (names checked in a block before the call, other formulas evaluated once by `evalq()` in the order of the arguments)
+- `.pex_draws_checked()` [L1270–1314]: the translated code with each draw of `.pex_des_draw_pars` (R's draws, `draw_tte()`, `rpoisgamma()`) checked for the first patient of a run (`i == 1L`), or every time for the run's items (`always`): a function with the draw's arguments stops at a parameter that is not a number, one or one for each draw (`rpoisgamma()` and "poisgamma" one), then draws (D126, 11.34)
+- `.pex_des_written()` [L1170–1172]: whether a parsed formula is a value written in it (a number, minus a number, text, TRUE, FALSE or NA)
+- `.pex_des_refusal()` [L1178–1184]: the refusal of a value written in a formula that breaks a rule of `.pex_des_value_rules`, or NULL (D126)
+- `.pex_des_value_checked()` [L1192–1199]: a translated formula checked as it runs by a rule (a name as it is, another formula bound by `evalq()`), stopping with the rule's words, the value and an ending
+- `.pex_helpers_checked()` [L1210–1244]: the translated code with the checks as they run of `adj_val()`'s `from`, `to`, `by` and `discount` (each where `adj_val()` evaluates it; WARDEN's time and previous time, the time plus or minus a number and the settings' rates are not checked; a `to` of `next_event_time()` adds that it gives no time at a patient's last event), `shared_incr()`'s amount and each read of a random stream's last number (D126)
 
 **`R/pex_des_run_f.R`** — Simulations: prepared, run and collected; replications and R scripts
 - `.pex_des_engine_current()` [L768–780]: refuses an engine too old for steps or capacity plans
@@ -1136,11 +1139,11 @@
 - `.pex_sequence_dialog()` [L368–412] / `.pex_sequence_from_dialog()` [L415–454]: the Start page's dialogue and its model, errors in plain words
 
 **`R/pex_changes_f.R`** — The changes between two versions of a model (D80)
-- `.pex_change_keys` [L6–30]: The columns that identify a row of each section (a correlation's pair in either order); `.pex_change_sections` [L32–52] / `.pex_change_fields` [L56–69] / `.pex_change_settings` [L70–95]: the app's names of sections, fields and settings
-- `.pex_change_text()` [L120–131]: Values as text: numbers with 15 significant digits, never scientific; yes/no; missing values blank
-- `pex_changes()` [L182–372] *(exported)*: Model and settings changes, then per section rows matched by key and occurrence (numbers exact, `%.17g`): changed fields, removed rows, added rows; 17 digits where 15 would show two numbers alike; the repeated runs' numbers of patients as one list ("the model's number" for NULL); `print.pex_changes()` [L375–396]
-- `pex_compare_versions()` [L419–447] *(exported)*: Two versions' costs, QALYs and net benefit by strategy side by side (D307)
-- `pex_add_note()` [L473–498] *(exported)*: adds a reviewer's note to `review_notes` (D325)
+- `.pex_change_keys` [L6–31]: The columns that identify a row of each section (a correlation's pair in either order); `.pex_change_sections` [L33–54] / `.pex_change_fields` [L58–71] / `.pex_change_settings` [L72–97]: the app's names of sections, fields and settings
+- `.pex_change_text()` [L122–133]: Values as text: numbers with 15 significant digits, never scientific; yes/no; missing values blank
+- `pex_changes()` [L184–375] *(exported)*: Model and settings changes, then per section rows matched by key and occurrence (numbers exact, `%.17g`): changed fields, removed rows, added rows; 17 digits where 15 would show two numbers alike; the repeated runs' numbers of patients as one list ("the model's number" for NULL); `print.pex_changes()` [L378–399]
+- `pex_compare_versions()` [L422–450] *(exported)*: Two versions' costs, QALYs and net benefit by strategy side by side (D307)
+- `pex_add_note()` [L476–501] *(exported)*: adds a reviewer's note to `review_notes` (D325)
 
 **`R/pex_pieces_f.R`** — Ready-made pieces of a cohort model (item 114, D345)
 - `pex_add_adverse_event()` [L63–109] *(exported)*: an adverse event at the start: shares per strategy, cost, QALYs lost (drop x weeks), as start values in category `adverse_events`
@@ -1414,17 +1417,17 @@
 
 **`R/pex_app_grid_f.R`** — Grid data for the app
 - `.pex_named_sections` / `.pex_formula_name_sections` / `.pex_des_name_sections` / `.pex_id_sections` / `.pex_matrix_sections` [L17–24]; `.pex_tree_grids` [L27–27]: a decision tree's two grids of node values (the branches' probabilities; the costs and effects at the nodes); `.pex_strategy_sections` [L30–31]: the sections with rows by strategy, which renamed, deleted, added and copied strategies carry; `.pex_formula_columns` [L34–40]: the formula columns that renames rewrite; `.pex_section_grids` [L42–42]: the grids that show a section, where they are not its own (a tree's node values)
-- `.pex_col()` / `.pex_grid_columns()` / `.pex_grid_values()` [L50–381]: Column specs (selects with `labels` for stored values, `counts` (a choice that keeps a row) `initial` (a new row's choice) and `names_of` (a select of the names in a column of the grid's own rows, which the browser follows as they are edited: a node's parent, D119); simulation grids: events, resources (kind units/shared), items, reactions (release targets: resources of units), outcomes; the scenario settings of a simulation are the discount rates; the states grid of a partitioned survival model has no share at start or time tracking; the scenario *Change* column offers parameters, calculations and settings; the correlation columns offer parameters with a distribution; the observed survival grid offers the strategies and "Overall survival" plus the alive states but the last; the budget grid offers the strategies); `.pex_grid_states()` [L388–396]: rows of a matrix grid (curves: alive states, plus a dead state that has a curve)
-- `.pex_grid_get()` [L398–408] / `.pex_grid_get_matrix()` [L410–460]: Model section to grid rows (`.id` column for `.pex_id_sections`)
-- `.pex_grid_rows()` / `.pex_grid_fail()` [L463–469]
-- `.pex_grid_bad_number()` [L476–489]: Refuse text that is not a number in every number column (D37), in the words of the grid's labels
-- `.pex_grid_bad_starts()` [L493–501]: Refuse starts of the parameters to calibrate that are not numbers separated by spaces or semicolons
-- `.pex_grid_set_subgroups()` [L863–897]: subgroups grid edits by row id (names given and unique; renamed subgroups keep their value rows, deleted ones lose them)
-- `.pex_grid_set()` [L503–542] / `.pex_grid_set_named()` [L544–713] (`follow()`: observed survival follows renamed states and strategies and goes with deleted ones, the budget renamed and deleted strategies) / `.pex_grid_set_formula_names()` [L757–857] / `.pex_grid_set_matrix()` [L958–1006]: Grid edits to the model (renames cascade by row id; the states columns a partitioned survival grid hides keep their values; clean parameter/calculation/table renames rewrite formulas, scenarios and subgroup values and return `changed` sections, names moved between rows do not; reserved cost category names refused; a tree's grids replace only the rows of the nodes they list)
-- `.pex_grid_spread()` [L1013–1034]: The cells an edit of one strategy's matrix grid changed (rows compared by key columns before and after), set the same or cleared in every other strategy (D217)
-- `.pex_grid_renames()` [L721–733]: the clean renames of a named section (shared); `.pex_grid_row_ids()` [L736–741]; `.pex_grid_reserved()` [L745–747]: reserved names by type; `.pex_grid_set_des_names()` [L908–956]: items, events and resources (renames reach item and reaction formulas, reaction targets and events, outcome items, and event names in `get_event()`/`has_event()`; a resource reaches formulas and release targets); strategy renames also rename reactions' strategy and the names compared with `strategy`, deletions remove a strategy's reactions
-- `.pex_copy_strategy()` [L1040–1051]: Adds a strategy as a copy of another (description and all its matrix rows, curves included; D61)
-- `.pex_grid_input()` [L1056–1061]: Parse the JSON sent by the grid: rows, context, the edit's `nonce` and the `version` of the rows it edits (each `NULL` unless one number)
+- `.pex_col()` / `.pex_grid_columns()` / `.pex_grid_values()` [L50–388]: Column specs (selects with `labels` for stored values, `counts` (a choice that keeps a row) `initial` (a new row's choice) and `names_of` (a select of the names in a column of the grid's own rows, which the browser follows as they are edited: a node's parent, D119); simulation grids: events, resources (kind units/shared), items, reactions (release targets: resources of units), outcomes; the scenario settings of a simulation are the discount rates; the states grid of a partitioned survival model has no share at start or time tracking; the scenario *Change* column offers parameters, calculations and settings; the correlation columns offer parameters with a distribution; the observed survival grid offers the strategies and "Overall survival" plus the alive states but the last; the budget grid offers the strategies); `.pex_grid_states()` [L395–403]: rows of a matrix grid (curves: alive states, plus a dead state that has a curve)
+- `.pex_grid_get()` [L405–415] / `.pex_grid_get_matrix()` [L417–467]: Model section to grid rows (`.id` column for `.pex_id_sections`)
+- `.pex_grid_rows()` / `.pex_grid_fail()` [L470–476]
+- `.pex_grid_bad_number()` [L483–496]: Refuse text that is not a number in every number column (D37), in the words of the grid's labels
+- `.pex_grid_bad_starts()` [L500–508]: Refuse starts of the parameters to calibrate that are not numbers separated by spaces or semicolons
+- `.pex_grid_set_subgroups()` [L870–904]: subgroups grid edits by row id (names given and unique; renamed subgroups keep their value rows, deleted ones lose them)
+- `.pex_grid_set()` [L510–549] / `.pex_grid_set_named()` [L551–720] (`follow()`: observed survival follows renamed states and strategies and goes with deleted ones, the budget renamed and deleted strategies) / `.pex_grid_set_formula_names()` [L764–864] / `.pex_grid_set_matrix()` [L965–1013]: Grid edits to the model (renames cascade by row id; the states columns a partitioned survival grid hides keep their values; clean parameter/calculation/table renames rewrite formulas, scenarios and subgroup values and return `changed` sections, names moved between rows do not; reserved cost category names refused; a tree's grids replace only the rows of the nodes they list)
+- `.pex_grid_spread()` [L1020–1041]: The cells an edit of one strategy's matrix grid changed (rows compared by key columns before and after), set the same or cleared in every other strategy (D217)
+- `.pex_grid_renames()` [L728–740]: the clean renames of a named section (shared); `.pex_grid_row_ids()` [L743–748]; `.pex_grid_reserved()` [L752–754]: reserved names by type; `.pex_grid_set_des_names()` [L915–963]: items, events and resources (renames reach item and reaction formulas, reaction targets and events, outcome items, and event names in `get_event()`/`has_event()`; a resource reaches formulas and release targets); strategy renames also rename reactions' strategy and the names compared with `strategy`, deletions remove a strategy's reactions
+- `.pex_copy_strategy()` [L1047–1058]: Adds a strategy as a copy of another (description and all its matrix rows, curves included; D61)
+- `.pex_grid_input()` [L1063–1068]: Parse the JSON sent by the grid: rows, context, the edit's `nonce` and the `version` of the rows it edits (each `NULL` unless one number)
 
 **`R/pex_app_f.R`** — Shiny app: starting it, links, dialogues, new models, pasted tables, saving and restoring inputs
 - `run_pexeasy()` [L40–43] / `pexeasy_app()` [L47–56] *(exported)*: Launch or build the app (needs shiny >= 1.11.0, bslib, jsonlite)
@@ -1753,10 +1756,10 @@
 - `.pex_server_results()` [L8–1801]: The base case, the checks, the distributional analysis, the Results tab and calibration
 
 **`R/pex_app_server_tools_f.R`** — The app's server: analysis settings and the Build pages' tools (D388)
-- `.pex_server_tools()` [L9–1091]: The analysis settings, exercises, the new-model dialogue, the builders, pasted matrices, opened files, converters and the other tools of the Build pages
+- `.pex_server_tools()` [L9–1114]: The analysis settings, exercises, the new-model dialogue, the builders, pasted matrices, opened files, converters and the other tools of the Build pages
 
 **`R/pex_app_ui_build_f.R`** — The app's page: the Build pages (D388)
-- `.pex_ui_build()` [L6–1197]: The Build pages: the model's steps 1 to 8
+- `.pex_ui_build()` [L6–1211]: The Build pages: the model's steps 1 to 8
 
 **`R/pex_app_ui_results_f.R`** — The app's page: the Results tab (D388)
 - `.pex_ui_results()` [L7–591]: The Results tab: the base case's results and their cards
@@ -1842,3 +1845,11 @@
 - `.pex_dossier_uncertainty()` [L354–362]: The analyses of uncertainty given, as the report shows them, their headings one level down
 - `.pex_dossier_demote()` [L365–368]: A part the report writes under its own heading `heading`, without it
 - `.pex_dossier_switch()` [L376–424]: The buttons that switch the results between the inputs' values, and each combination's results (pex_precompute()), by HTML and CSS alone: a radio button and its label for each value, all before the..
+
+**`R/pex_cells_f.R`** — Not described yet
+- `pex_update_from_xlsx()` [L42–75]: Update a model's parameters from the cells of a workbook
+- `.pex_cell_links_plan()` [L91–119]: The links of the model that can be used (`links`: parameter, field, cell) and the problems of the others, named by their row (.pex_check_cell_links() reports them as warnings): an unknown parameter..
+- `.pex_check_cell_links()` [L123–131]: The model's warnings about its links to cells, which change no result until pex_update_from_xlsx() reads them: a link that cannot be used is left out
+- `.pex_xlsx_cell_values()` [L137–196]: The numbers in the cells `cells` of the workbook `file` (`values`) and what stops any of them being read (`problems`): a sheet or name the workbook does not have, an empty cell, text that is not a ..
+- `.pex_xlsx_defined_names()` [L201–210]: The names a workbook defines for one cell or range, their targets as text (such as "Inputs!$C$5"), without names local to one sheet's view of others (the first of a name defined twice is kept)
+- `.pex_xlsx_formula_refs()` [L213–217]: The references of a sheet's cells that hold a formula
