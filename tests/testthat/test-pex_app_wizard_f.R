@@ -1477,6 +1477,48 @@ test_that("a simulation's move can follow a fitted curve, each person's own (L42
   expect_true(any(rx2$event == "year_in_healthy" & rx2$target == "to_dead"))
 })
 
+test_that("a simulation's move can follow every other fitted curve, with a cure fraction (L48)", {
+  sim <- function(cv, coefs = NULL, age_sd = NA) {
+    cv <- modifyList(list(from = "Healthy", to = "Sick", a = NA, b = NA, c = NA, d = NA, cure = 0,
+                          mixture = TRUE, gamma = "", knots = ""), cv)
+    .pex_wizard_model(wizard_sim(patients = 150, age = 60, age_sd = age_sd,
+                                 moves = data.frame(from = "Sick", to = "Dead", number = 20),
+                                 move_curves = as.data.frame(cv), curve_coefs = coefs,
+                                 effect_years = c(Statin = 3), effect_fade = c(Statin = 2)))
+  }
+  same <- function(m1, m2) {
+    expect_equal(pex_run(m1)$summary[c("cost", "qaly", "ly")],
+                 pex_run(m2)$summary[c("cost", "qaly", "ly")], tolerance = 1e-10)
+  }
+  # A spline on the hazard scale with no inner knots is a Weibull PH curve,
+  # and a generalised gamma with Q = 1 a Weibull curve: the times searched for
+  # are the closed forms', through a strategy's effect that lasts and fades.
+  same(sim(list(dist = "spline", gamma = "-2.5, 1.3", knots = "-2, 2.5")),
+       sim(list(dist = "weibull_ph", a = 1.3, b = exp(-2.5))))
+  same(sim(list(dist = "gengamma", a = 2.2, b = 0.8, c = 1)),
+       sim(list(dist = "weibull", a = 1 / 0.8, b = exp(2.2))))
+  # A coefficient of age on mu, with everyone of one age, is mu at that age.
+  same(sim(list(dist = "gengamma", a = 2.2, b = 0.8, c = 0.5),
+           data.frame(from = "Healthy", to = "Sick", covariate = "age", coefficient = -0.01)),
+       sim(list(dist = "gengamma", a = 2.2 - 0.01 * (60 + 0), b = 0.8, c = 0.5)))
+  # The formulas: a spline's gammas as parameters, its knots as numbers, and
+  # a cure fraction and its kind.
+  m <- sim(list(dist = "spline_odds", gamma = "-1.8, 1.3, 0.05", knots = "-2.4, 0.8, 2.1",
+                cure = 0.2, mixture = FALSE))
+  expect_true(all(c("healthy_sick_gamma0", "healthy_sick_gamma2", "healthy_sick_cure") %in%
+                    m$parameters$name))
+  expect_match(m$reactions$expression[m$reactions$target == "to_sick"][1L],
+               paste("a = c(healthy_sick_gamma0, healthy_sick_gamma1, healthy_sick_gamma2),",
+                     "b = c(-2.4, 0.8, 2.1), cure = healthy_sick_cure, mixture = FALSE"),
+               fixed = TRUE)
+  expect_false(any(pex_validate(m)$severity == "error"))
+  expect_match(.pex_wizard_model(wizard_sim(
+    moves = data.frame(from = "Sick", to = "Dead", number = 20),
+    move_curves = data.frame(from = "Healthy", to = "Sick", dist = "genf", a = 2, b = 0.8, c = 0.4,
+                             d = 1.2)))$reactions$expression[3L],
+    "c = healthy_sick_Q, d = healthy_sick_P", fixed = TRUE)
+})
+
 test_that("the checks of a simulation's answers say what to change", {
   check <- function(step, ...) .pex_wizard_check(wizard_sim(...), step)
   expect_match(check(3, age_sd = 10), "^Step 3\\..*needs the age")
@@ -1759,7 +1801,7 @@ test_that("the checks of a move's fitted curve say what to change (L42)", {
   expect_null(check(dist = "lognormal", a = -0.5, b = 0.8))
   expect_null(check(coefs = data.frame(from = "Healthy", to = "Sick",
                                        covariate = c("age", "Smoker"), coefficient = c(-0.03, 1))))
-  expect_match(check(dist = "gamma"), "^Step 4\\. Choose the fitted curve of the move from")
+  expect_match(check(dist = "beta"), "^Step 4\\. Choose the fitted curve of the move from")
   expect_match(check(a = 0), "The shape of the Weibull curve of the move from Healthy to Sick")
   expect_match(check(dist = "exponential", a = -1, b = NA), "rate of the exponential curve")
   expect_match(check(b = NA), "The scale of the Weibull curve of the move from Healthy to Sick")
@@ -1782,6 +1824,32 @@ test_that("the checks of a move's fitted curve say what to change (L42)", {
   markov <- curve()
   markov$type <- "markov"
   expect_equal(nrow(.pex_wizard_tidy(markov)$move_curves), 0L)
+})
+
+test_that("the checks of the other fitted curves and cure fractions say what to change (L48)", {
+  check <- function(cv, coefs = NULL) {
+    cv <- modifyList(list(from = "Healthy", to = "Sick", a = NA, b = NA, c = NA, d = NA, cure = 0,
+                          mixture = TRUE, gamma = "", knots = ""), cv)
+    .pex_wizard_check(wizard_sim(age = 60,
+                                 moves = data.frame(from = "Sick", to = "Dead", number = 20),
+                                 move_curves = as.data.frame(cv), curve_coefs = coefs), 4)
+  }
+  expect_null(check(list(dist = "spline", gamma = "-2.5, 1.3, 0.1", knots = "-2, 1, 2.5")))
+  expect_null(check(list(dist = "polyweibull", a = 0.7, b = 8, c = 2.5, d = 12)))
+  expect_null(check(list(dist = "weibull", a = 1.3, b = 6, cure = 0.3, mixture = FALSE)))
+  expect_match(check(list(dist = "spline", gamma = "-2.5, 1.3", knots = "-2, 1, 2.5")),
+               "must be numbers, as many of each, two or more")
+  expect_match(check(list(dist = "spline", gamma = "-2.5, 1.3", knots = "2, 1")), "must increase")
+  expect_match(check(list(dist = "spline", gamma = "-2.5, -1.3", knots = "-2, 2")),
+               "gamma1\\) of the spline, hazard scale curve")
+  expect_match(check(list(dist = "gengamma", a = 2, b = 0.8)), "The Q of the generalised gamma")
+  expect_match(check(list(dist = "genf", a = 2, b = 0.8, c = 0.4, d = 0)),
+               "The P of the generalised F")
+  expect_match(check(list(dist = "weibull", a = 1.3, b = 6, cure = 1)),
+               "share of people cured for the move from Healthy to Sick")
+  expect_match(check(list(dist = "polyweibull", a = 0.7, b = 8, c = 2.5, d = 12),
+                     data.frame(from = "Healthy", to = "Sick", covariate = "age", coefficient = 1)),
+               "takes no covariates, as on the Fit page")
 })
 
 test_that("the checks of the years that effects and yearly costs last say what to change", {
@@ -2662,11 +2730,35 @@ test_that(".pex_wizard_answers reads the moves given by fitted curves (L42)", {
   inputs[[id("wz_hr", "B", "Well", "Sick")]] <- 0.7
   a <- .pex_wizard_answers(\(x) inputs[[x]])
   expect_equal(a$move_curves, data.frame(from = "Well", to = "Sick", dist = "weibull", a = 1.3,
-                                         b = 12))
+                                         b = 12, c = NA_real_, d = NA_real_, cure = 0,
+                                         mixture = TRUE, gamma = "", knots = ""))
   expect_equal(a$curve_coefs$coefficient, c(-0.03, 0.5))
   expect_equal(a$effects, data.frame(strategy = "B", from = "Well", to = "Sick", hr = 0.7))
   inputs$wz_type <- "markov"
   expect_null(.pex_wizard_answers(\(x) inputs[[x]])$move_curves)
+})
+
+test_that(".pex_wizard_answers reads a spline, more parameters and a cure fraction (L48)", {
+  id <- .pex_wizard_id
+  inputs <- list(wz_strategies = "A\nB", wz_states = "Well\nSick\nDead", wz_start = "Well",
+                 wz_type = "des", wz_patients = 1000, wz_horizon = 10, wz_discount = 3,
+                 wz_wtp = 1, wz_age = 60)
+  inputs[[id("wz_cd", "Well", "Sick")]] <- "spline"
+  inputs[[id("wz_ca", "Well", "Sick")]] <- "-2.5, 1.3,0.1"
+  inputs[[id("wz_cb", "Well", "Sick")]] <- "-2 1 2.5"
+  inputs[[id("wz_cf", "Well", "Sick")]] <- 0.2
+  inputs[[id("wz_ck", "Well", "Sick")]] <- "non_mixture"
+  inputs[[id("wz_cd", "Sick", "Dead")]] <- "gengamma"
+  inputs[[id("wz_ca", "Sick", "Dead")]] <- "2"
+  inputs[[id("wz_cb", "Sick", "Dead")]] <- 0.8
+  inputs[[id("wz_c34", "Sick", "Dead")]] <- "-0.4"
+  cv <- .pex_wizard_answers(\(x) inputs[[x]])$move_curves
+  expect_identical(cv$gamma, c("-2.5, 1.3, 0.1", ""))
+  expect_identical(cv$knots, c("-2, 1, 2.5", ""))
+  expect_equal(cv$a, c(NA, 2))
+  expect_equal(cv$c, c(NA, -0.4))
+  expect_equal(cv$cure, c(0.2, 0))
+  expect_identical(cv$mixture, c(FALSE, TRUE))
 })
 
 test_that(".pex_wizard_answers reads the years that effects and yearly costs last", {
@@ -2772,14 +2864,69 @@ test_that("a curve fitted on the Fit page fills a move's boxes in years (L42)", 
   years <- .pex_wizard_fit_boxes(fit("weibull", "years", c(1.4, 5, -0.02, 0.4)), "Healthy", "Sick",
                                  60, "Smoker")
   expect_match(years$note, "name the fit healthy_sick on the Fit page", fixed = TRUE)
-  expect_match(.pex_wizard_fit_boxes(fit("gamma", "years", c(1, 1, 0, 0),
-                                         pars = c("shape", "rate")), "Healthy", "Sick", 60,
-                                     "Smoker")$error, "The Fit page's curve is gamma")
+  relative <- fit("weibull", "years", c(1.4, 5, 0, 0))
+  relative$curve$relative <- TRUE
+  expect_match(.pex_wizard_fit_boxes(relative, "Healthy", "Sick", 60, "Smoker")$error,
+               "The Fit page's curve is weibull, which the builder does not take")
   expect_match(.pex_wizard_fit_boxes(fit("weibull", "years", c(1.4, 5, -0.02, 0.4)), "Healthy",
                                      "Sick", 60, "Woman")$error,
                "The covariate smoker of the Fit page's curve is neither the age nor")
   expect_match(.pex_wizard_fit_boxes(NULL, "Healthy", "Sick", 60, "Smoker")$error,
                "Fit a curve on the Fit page")
+})
+
+test_that("the Fit page's other curves and cure models fill a move's boxes in years (L48)", {
+  fit <- function(dist, pars, values, unit = "months", curve = list()) {
+    structure(list(curve = modifyList(list(name = "x", distribution = dist, label = dist,
+                                           unit = unit, clock = "time"), curve),
+                   parameters = data.frame(name = paste0("x_", pars), value = values)),
+              class = "pex_survival_fit")
+  }
+  id <- .pex_wizard_id
+  t <- c(0.5, 2, 7)
+  box <- \(r, prefix) r[[id(prefix, "Healthy", "Sick")]]
+  more <- \(r) .pex_wizard_numbers(box(r, "wz_c34"))
+  cases <- list(
+    list("gamma", c("shape", "rate"), c(1.6, 0.03),
+         \(r, t) surv_gamma(t, box(r, "wz_ca"), box(r, "wz_cb")), \(t) surv_gamma(t, 1.6, 0.03)),
+    list("gengamma", c("mu", "sigma", "Q"), c(3.5, 0.8, 0.6),
+         \(r, t) surv_gengamma(t, box(r, "wz_ca"), box(r, "wz_cb"), more(r)[1L]),
+         \(t) surv_gengamma(t, 3.5, 0.8, 0.6)),
+    list("genf", c("mu", "sigma", "Q", "P"), c(3.5, 0.8, 0.4, 1.2),
+         \(r, t) surv_genf(t, box(r, "wz_ca"), box(r, "wz_cb"), more(r)[1L], more(r)[2L]),
+         \(t) surv_genf(t, 3.5, 0.8, 0.4, 1.2)),
+    list("polyweibull", c("shape1", "scale1", "shape2", "scale2"), c(0.7, 90, 2.5, 140),
+         \(r, t) surv_polyweibull(t, box(r, "wz_ca"), box(r, "wz_cb"), more(r)[1L], more(r)[2L]),
+         \(t) surv_polyweibull(t, 0.7, 90, 2.5, 140)))
+  for (cs in cases) {
+    r <- .pex_wizard_fit_boxes(fit(cs[[1L]], cs[[2L]], cs[[3L]]), "Healthy", "Sick", 60,
+                               "Smoker")$values
+    expect_identical(box(r, "wz_cd"), cs[[1L]])
+    expect_equal(cs[[4L]](r, t), cs[[5L]](12 * t), tolerance = 1e-12, label = cs[[1L]])
+  }
+  # A spline's knots and gamma0 in years.
+  sp <- fit("spline", paste0("gamma", 0:2), c(-4, 1.3, 0.05),
+            curve = list(knots = c(-0.5, 2.5, 4.6)))
+  r <- .pex_wizard_fit_boxes(sp, "Healthy", "Sick", 60, "Smoker")$values
+  expect_equal(surv_spline(t, .pex_wizard_numbers(box(r, "wz_ca")),
+                           .pex_wizard_numbers(box(r, "wz_cb"))),
+               surv_spline(12 * t, c(-4, 1.3, 0.05), c(-0.5, 2.5, 4.6)), tolerance = 1e-12)
+  # A cure model's share cured through its link, and its curve's covariates
+  # named after the location parameter.
+  for (link in c("logistic", "probit", "loglog")) {
+    prefix <- c(logistic = "logit", probit = "probit", loglog = "loglog")[[link]]
+    cm <- fit("weibull", c(paste0(prefix, "_theta"), "shape", "scale", "scale_age"),
+              c(-1, 1.3, 60, -0.02), curve = list(cure = "non_mixture", link = link))
+    r <- .pex_wizard_fit_boxes(cm, "Healthy", "Sick", 60, "Smoker")$values
+    expect_equal(box(r, "wz_cf"), switch(link, logistic = plogis(-1), probit = pnorm(-1),
+                                         loglog = exp(-exp(-1))), label = link)
+    expect_identical(box(r, "wz_ck"), "non_mixture")
+    expect_identical(r[[id("wz_cc", "Healthy", "Sick", "age")]], -0.02)
+  }
+  cc <- fit("weibull", c("logit_theta", "shape", "scale", "logit_theta_age"), c(-1, 1.3, 60, 0.1),
+            curve = list(cure = "mixture", link = "logistic"))
+  expect_match(.pex_wizard_fit_boxes(cc, "Healthy", "Sick", 60, "Smoker")$error,
+               "covariates on its cure fraction")
 })
 
 test_that("Fill from the Fit page fills a move's boxes of step 4 (L42)", {
@@ -2819,6 +2966,19 @@ test_that("step 4 of a simulation asks for moves given by fitted curves (L42)", 
   expect_match(html, '<option value="lognormal" selected>', fixed = TRUE)
   markov <- as.character(.pex_wizard_moves_ui(.pex_wizard_tidy(wizard_answers()), \(x) NULL))
   expect_false(grepl("wz_cd", markov, fixed = TRUE))
+})
+
+test_that("step 4's fitted curves take more parameters and a cure fraction (L48)", {
+  skip_if_not_installed("shiny")
+  id <- .pex_wizard_id
+  a <- .pex_wizard_tidy(wizard_sim(age = 60))
+  html <- as.character(.pex_wizard_moves_ui(a, \(x) NULL))
+  for (x in c(id("wz_c34", "Healthy", "Sick"), id("wz_cf", "Healthy", "Sick"),
+              id("wz_ck", "Sick", "Dead"))) {
+    expect_match(html, paste0('id="', x, '"'), fixed = TRUE, label = x)
+  }
+  expect_match(html, "spline, hazard scale (gammas; knots on log time)", fixed = TRUE)
+  expect_match(html, "generalised F (mu, sigma; Q, P)", fixed = TRUE)
 })
 
 test_that("the dialogue asks for events in step 2 and for their numbers in steps 4 to 7", {

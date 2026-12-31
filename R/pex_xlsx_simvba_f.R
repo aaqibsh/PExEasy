@@ -4805,72 +4805,376 @@ Private Function PexHpiecewise(ByVal from As Variant, ByVal toTime As Variant, _
     If hr = 0 Then PexHpiecewise = 0# Else PexHpiecewise = hr * total
 End Function
 
-' qcurve() and hcurve() (L42, round 8), as R computes them: the cumulative
-' hazard of a fitted curve (dist "exponential", "weibull", "weibull_ph",
-' "gompertz", "loglogistic" or "lognormal", with parameters a and b), times a
-' hazard ratio hr for `keep` years from `from` (PEX_INF: for ever) that then
-' falls evenly to 1 over `fade` years. PexQcurve gives the time from `from`
-' at which it reaches -log(1 - u), or `hazard` where u is Empty; PexHcurve
-' that cumulative hazard from `from` to toTime. Each step in R's order.
-Private Function PexCurveH(ByVal dist As String, ByVal t As Double, ByVal a As Double, _
-        ByVal b As Double) As Double
-    Dim x As Double, g As Double
+' qcurve() and hcurve() (L42, round 8; L48, round 8d), as R computes them:
+' the cumulative hazard of a fitted curve (dist "exponential", "weibull",
+' "weibull_ph", "gompertz", "loglogistic", "lognormal", "gamma", "gengamma",
+' "genf", "polyweibull", "spline", "spline_odds" or "spline_normal", with
+' parameters a, b, c and d, a spline's gammas and knots the vectors a and b,
+' and a cure fraction, a mixture or not), times a hazard ratio hr for `keep`
+' years from `from` (PEX_INF: for ever) that then falls evenly to 1 over
+' `fade` years. PexQcurve gives the time from `from` at which it reaches
+' -log(1 - u), or `hazard` where u is Empty; PexHcurve that cumulative hazard
+' from `from` to toTime. Each step in R's order; log Gamma and the gamma and
+' beta distribution functions by Stirling's series, series and continued
+' fractions, within about 1e-13 of R's.
+
+' log(1 + exp(x)) without overflow, as R's .pex_log1pexp().
+Private Function PexLog1pexp(ByVal x As Double) As Double
+    Dim m As Double
+    If x > 0 Then m = x Else m = 0
+    If -Abs(x) < -745 Then
+        PexLog1pexp = m
+    Else
+        PexLog1pexp = m + PexLog1p(Exp(-Abs(x)))
+    End If
+End Function
+
+' log Gamma(x) for x above 0: Stirling's series from 10 on, a smaller x
+' shifted up by Gamma(x + 1) = x Gamma(x).
+Private Function PexLgamma(ByVal x As Double) As Double
+    Dim s As Double, z As Double
+    s = 0
+    Do While x < 10
+        s = s - Log(x)
+        x = x + 1
+    Loop
+    z = 1 / (x * x)
+    PexLgamma = s + (x - 0.5) * Log(x) - x + 0.9189385332046727 + _
+        (1 / 12 + z * (-1 / 360 + z * (1 / 1260 + z * (-1 / 1680 + z * (1 / 1188 + _
+        z * (-691 / 360360 + z * (1 / 156))))))) / x
+End Function
+
+' log P(a, x) (lower) or log Q(a, x), the regularised incomplete gamma
+' functions, as R's pgamma(x, a, lower.tail = lower, log.p = TRUE): a series
+' below a + 1, Lentz's continued fraction for Q from there.
+Private Function PexLogPgamma(ByVal x As Double, ByVal a As Double, _
+        ByVal lower As Boolean) As Double
+    Dim lead As Double, total As Double, term As Double, ap As Double, n As Long
+    Dim b As Double, c As Double, d As Double, h As Double, an As Double, del As Double
+    Dim logp As Double
+    If x <= 0 Then
+        If lower Then PexLogPgamma = -PEX_INF Else PexLogPgamma = 0
+        Exit Function
+    End If
+    If x >= PEX_INF Then
+        If lower Then PexLogPgamma = 0 Else PexLogPgamma = -PEX_INF
+        Exit Function
+    End If
+    lead = a * Log(x) - x - PexLgamma(a)
+    If x < a + 1 Then
+        ap = a
+        total = 1 / a
+        term = total
+        For n = 1 To 100000
+            ap = ap + 1
+            term = term * x / ap
+            total = total + term
+            If Abs(term) < Abs(total) * 1E-17 Then Exit For
+        Next n
+        logp = lead + Log(total)
+        If lower Then PexLogPgamma = logp Else PexLogPgamma = PexLog1p(-Exp(logp))
+    Else
+        b = x + 1 - a
+        c = 1 / 1E-300
+        d = 1 / b
+        h = d
+        For n = 1 To 100000
+            an = -n * (n - a)
+            b = b + 2
+            d = an * d + b
+            If Abs(d) < 1E-300 Then d = 1E-300
+            c = b + an / c
+            If Abs(c) < 1E-300 Then c = 1E-300
+            d = 1 / d
+            del = d * c
+            h = h * del
+            If Abs(del - 1) < 1E-16 Then Exit For
+        Next n
+        logp = lead + Log(h)
+        If lower Then PexLogPgamma = PexLog1p(-Exp(logp)) Else PexLogPgamma = logp
+    End If
+End Function
+
+' The continued fraction of the regularised incomplete beta function
+' (Lentz's method), for x below (a + 1) / (a + b + 2).
+Private Function PexBetaCF(ByVal x As Double, ByVal a As Double, ByVal b As Double) As Double
+    Dim m As Long, m2 As Long, aa As Double, c As Double, d As Double, del As Double
+    Dim h As Double, qab As Double, qap As Double, qam As Double
+    qab = a + b
+    qap = a + 1
+    qam = a - 1
+    c = 1
+    d = 1 - qab * x / qap
+    If Abs(d) < 1E-300 Then d = 1E-300
+    d = 1 / d
+    h = d
+    For m = 1 To 100000
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1 + aa * d
+        If Abs(d) < 1E-300 Then d = 1E-300
+        c = 1 + aa / c
+        If Abs(c) < 1E-300 Then c = 1E-300
+        d = 1 / d
+        h = h * d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1 + aa * d
+        If Abs(d) < 1E-300 Then d = 1E-300
+        c = 1 + aa / c
+        If Abs(c) < 1E-300 Then c = 1E-300
+        d = 1 / d
+        del = d * c
+        h = h * del
+        If Abs(del - 1) < 1E-16 Then Exit For
+    Next m
+    PexBetaCF = h
+End Function
+
+' log I_x(a, b) (lower) or log(1 - I_x(a, b)), as R's pbeta(x, a, b,
+' lower.tail = lower, log.p = TRUE), x from 0 to 1: the continued fraction on
+' the side where it converges fast.
+Private Function PexLogPbeta(ByVal x As Double, ByVal a As Double, ByVal b As Double, _
+        ByVal lower As Boolean) As Double
+    Dim lb As Double, l As Double
+    If x <= 0 Then
+        If lower Then PexLogPbeta = -PEX_INF Else PexLogPbeta = 0
+        Exit Function
+    End If
+    If x >= 1 Then
+        If lower Then PexLogPbeta = 0 Else PexLogPbeta = -PEX_INF
+        Exit Function
+    End If
+    lb = PexLgamma(a) + PexLgamma(b) - PexLgamma(a + b)
+    If x < (a + 1) / (a + b + 2) Then
+        l = a * Log(x) + b * PexLog1p(-x) - lb - Log(a) + Log(PexBetaCF(x, a, b))
+        If lower Then PexLogPbeta = l Else PexLogPbeta = PexLog1p(-Exp(l))
+    Else
+        l = b * PexLog1p(-x) + a * Log(x) - lb - Log(b) + Log(PexBetaCF(1 - x, b, a))
+        If lower Then PexLogPbeta = PexLog1p(-Exp(l)) Else PexLogPbeta = l
+    End If
+End Function
+
+' The generalised gamma's log survival at t, as surv_gengamma() on the log
+' scale: an upper gamma tail for Q above 0, a lower one below, the lognormal
+' at 0.
+Private Function PexGengammaLogS(ByVal t As Double, ByVal mu As Double, _
+        ByVal sigma As Double, ByVal qv As Double) As Double
+    Dim w As Double, u As Double, sh As Double
+    If t <= 0 Then
+        PexGengammaLogS = 0
+        Exit Function
+    End If
+    w = (Log(t) - mu) / sigma
+    If qv = 0 Then
+        PexGengammaLogS = PexPnorm(w, 0, 1, 0, 1)
+        Exit Function
+    End If
+    If qv * w > 709 Then u = PEX_INF Else u = Exp(qv * w) / PexPow(qv, 2)
+    sh = 1 / PexPow(qv, 2)
+    If qv > 0 Then
+        PexGengammaLogS = PexLogPgamma(u, sh, False)
+    Else
+        PexGengammaLogS = PexLogPgamma(u, sh, True)
+    End If
+End Function
+
+' The generalised F's log survival at t, as R's .pex_genf_logS(): the upper
+' tail of beta(s1, s2) at plogis(r), taken as the lower tail of beta(s2, s1)
+' at plogis(-r) where r is above 0.
+Private Function PexGenfLogS(ByVal t As Double, ByVal mu As Double, ByVal sigma As Double, _
+        ByVal qv As Double, ByVal pv As Double) As Double
+    Dim delta As Double, small As Double, plus As Double, minus As Double
+    Dim s1 As Double, s2 As Double, r As Double
+    If t <= 0 Then
+        PexGenfLogS = 0
+        Exit Function
+    End If
+    delta = Sqr(PexPow(qv, 2) + 2 * pv)
+    small = 2 * pv / (delta + Abs(qv))
+    If qv < 0 Then plus = small Else plus = delta + qv
+    If qv > 0 Then minus = small Else minus = delta - qv
+    s1 = 2 / (delta * plus)
+    s2 = 2 / (delta * minus)
+    r = (Log(minus) - Log(plus)) + delta * (Log(t) - mu) / sigma
+    If r > 0 Then
+        PexGenfLogS = PexLogPbeta(PexPlogis(-r, 0, 1, 1, 0), s2, s1, True)
+    Else
+        PexGenfLogS = PexLogPbeta(PexPlogis(r, 0, 1, 1, 0), s1, s2, False)
+    End If
+End Function
+
+' A spline's value at log t, as R's .pex_spline(): gammas g and knots kv.
+Private Function PexSplineEta(ByVal t As Double, ByVal g As Variant, ByVal kv As Variant) As Double
+    Dim x As Double, k As Long, kmin As Double, kmax As Double, s As Double, j As Long
+    Dim kj As Double, lj As Double, cmin As Double, cmax As Double
+    If t <= 0 Then
+        PexSplineEta = -PEX_INF
+        Exit Function
+    End If
+    x = Log(t)
+    k = PexLength(kv)
+    kmin = PexNth(kv, 1)
+    kmax = PexNth(kv, k)
+    cmin = PexCube(x - kmin)
+    cmax = PexCube(x - kmax)
+    s = PexNth(g, 1) + PexNth(g, 2) * x
+    For j = 1 To k - 2
+        kj = PexNth(kv, j + 1)
+        lj = (kmax - kj) / (kmax - kmin)
+        s = s + PexNth(g, j + 2) * (PexCube(x - kj) - lj * cmin - (1 - lj) * cmax)
+    Next j
+    PexSplineEta = s
+End Function
+
+Private Function PexCube(ByVal z As Double) As Double
+    If z > 0 Then PexCube = PexPow(z, 3) Else PexCube = 0
+End Function
+
+' The cumulative hazard H0(t) of a curve without its cure fraction.
+Private Function PexCurveBase(ByVal dist As String, ByVal t As Double, ByVal a As Variant, _
+        ByVal b As Variant, ByVal c As Double, ByVal d As Double) As Double
+    Dim x As Double, g As Double, eta As Double
     Select Case dist
     Case "exponential"
-        PexCurveH = a * t
+        PexCurveBase = a * t
     Case "weibull"
-        PexCurveH = PexPow(t / b, a)
+        PexCurveBase = PexPow(t / b, a)
     Case "weibull_ph"
-        PexCurveH = b * PexPow(t, a)
+        PexCurveBase = b * PexPow(t, a)
     Case "gompertz"
         x = a * t
         If x = 0 Then g = 1 Else g = PexExpm1(x) / x
-        PexCurveH = b * t * g
+        PexCurveBase = b * t * g
     Case "loglogistic"
-        PexCurveH = PexLog1p(PexPow(t / b, a))
-    Case Else
+        PexCurveBase = PexLog1p(PexPow(t / b, a))
+    Case "lognormal"
         If t <= 0 Then
-            PexCurveH = 0
+            PexCurveBase = 0
         Else
-            PexCurveH = -PexPnorm((Log(t) - a) / b, 0, 1, 0, 1)
+            PexCurveBase = -PexPnorm((Log(t) - a) / b, 0, 1, 0, 1)
         End If
+    Case "gamma"
+        PexCurveBase = -PexLogPgamma(b * t, a, False)
+    Case "gengamma"
+        PexCurveBase = -PexGengammaLogS(t, a, b, c)
+    Case "genf"
+        PexCurveBase = -PexGenfLogS(t, a, b, c, d)
+    Case "polyweibull"
+        PexCurveBase = PexPow(t / b, a) + PexPow(t / d, c)
+    Case Else
+        eta = PexSplineEta(t, a, b)
+        Select Case dist
+        Case "spline"
+            If eta < -745 Then
+                PexCurveBase = 0
+            ElseIf eta > 709 Then
+                PexCurveBase = PEX_INF
+            Else
+                PexCurveBase = Exp(eta)
+            End If
+        Case "spline_odds"
+            PexCurveBase = PexLog1pexp(eta)
+        Case Else
+            PexCurveBase = -PexPnorm(eta, 0, 1, 0, 1)
+        End Select
     End Select
 End Function
 
-' The time at which the cumulative hazard reaches x, PEX_INF where never.
-Private Function PexCurveTime(ByVal dist As String, ByVal x As Double, ByVal a As Double, _
-        ByVal b As Double) As Double
+' H(t) with the cure fraction: -log(cure + (1 - cure) S0) for a mixture,
+' -log(cure) (1 - S0) otherwise.
+Private Function PexCurveH(ByVal dist As String, ByVal t As Double, ByVal a As Variant, _
+        ByVal b As Variant, ByVal c As Double, ByVal d As Double, ByVal cure As Double, _
+        ByVal mix As Boolean) As Double
+    Dim h As Double, f As Double
+    h = PexCurveBase(dist, t, a, b, c, d)
+    If cure > 0 Then
+        If h >= PEX_INF Then f = 1 Else f = -PexExpm1(-h)
+        If mix Then h = -PexLog1p(-(1 - cure) * f) Else h = -Log(cure) * f
+    End If
+    PexCurveH = h
+End Function
+
+' The time at which H0 reaches x for a curve with no closed form, by bisection
+' on log time from -700 to log(1e15) until the midpoint is an end, as R.
+Private Function PexCurveSearch(ByVal dist As String, ByVal x As Double, ByVal a As Variant, _
+        ByVal b As Variant, ByVal c As Double, ByVal d As Double) As Double
+    Dim lo As Double, hi As Double, mid As Double, k As Long
+    If x = 0 Then
+        PexCurveSearch = 0
+        Exit Function
+    End If
+    If x >= PEX_INF Then
+        PexCurveSearch = PEX_INF
+        Exit Function
+    End If
+    lo = -700
+    hi = Log(1E+15)
+    For k = 1 To 200
+        mid = lo + (hi - lo) / 2
+        If mid <= lo Or mid >= hi Then Exit For
+        If PexCurveBase(dist, Exp(mid), a, b, c, d) < x Then lo = mid Else hi = mid
+    Next k
+    If PexCurveBase(dist, 1E+15, a, b, c, d) < x Then
+        PexCurveSearch = PEX_INF
+    Else
+        PexCurveSearch = Exp(hi)
+    End If
+End Function
+
+' The time at which H0 reaches x: in closed form, a Gompertz curve of
+' negative shape stopping at rate / -shape; otherwise searched for.
+Private Function PexCurveBaseTime(ByVal dist As String, ByVal x As Double, ByVal a As Variant, _
+        ByVal b As Variant, ByVal c As Double, ByVal d As Double) As Double
     Dim y As Double
     If x >= PEX_INF Then
-        PexCurveTime = PEX_INF
+        PexCurveBaseTime = PEX_INF
         Exit Function
     End If
     Select Case dist
     Case "exponential"
-        If a = 0 Then PexCurveTime = PEX_INF Else PexCurveTime = x / a
+        If a = 0 Then PexCurveBaseTime = PEX_INF Else PexCurveBaseTime = x / a
     Case "weibull"
-        PexCurveTime = b * PexPow(x, 1 / a)
+        PexCurveBaseTime = b * PexPow(x, 1 / a)
     Case "weibull_ph"
-        PexCurveTime = PexPow(x / b, 1 / a)
+        PexCurveBaseTime = PexPow(x / b, 1 / a)
     Case "gompertz"
         y = a * x / b
         If a < 0 And y <= -1 Then
-            PexCurveTime = PEX_INF
+            PexCurveBaseTime = PEX_INF
         ElseIf a = 0 Then
-            PexCurveTime = x / b
+            PexCurveBaseTime = x / b
         Else
-            PexCurveTime = PexLog1p(y) / a
+            PexCurveBaseTime = PexLog1p(y) / a
         End If
     Case "loglogistic"
         If x > 709.78 Then
-            PexCurveTime = PEX_INF
+            PexCurveBaseTime = PEX_INF
         Else
-            PexCurveTime = b * PexPow(PexExpm1(x), 1 / a)
+            PexCurveBaseTime = b * PexPow(PexExpm1(x), 1 / a)
         End If
-    Case Else
+    Case "lognormal"
         y = a + b * PexQnorm(-x, 0, 1, 0, 1)
-        If y > 709.78 Then PexCurveTime = PEX_INF Else PexCurveTime = Exp(y)
+        If y > 709.78 Then PexCurveBaseTime = PEX_INF Else PexCurveBaseTime = Exp(y)
+    Case Else
+        PexCurveBaseTime = PexCurveSearch(dist, x, a, b, c, d)
     End Select
+End Function
+
+' The time at which H reaches x, through H0 for a cure model; never for x of
+' -log(cure) or more.
+Private Function PexCurveTime(ByVal dist As String, ByVal x As Double, ByVal a As Variant, _
+        ByVal b As Variant, ByVal c As Double, ByVal d As Double, ByVal cure As Double, _
+        ByVal mix As Boolean) As Double
+    Dim top As Double
+    If cure > 0 Then
+        top = -Log(cure)
+        If x >= top Then
+            PexCurveTime = PEX_INF
+            Exit Function
+        End If
+        If mix Then x = -PexLog1p(PexExpm1(-x) / (1 - cure)) Else x = -PexLog1p(-x / top)
+    End If
+    PexCurveTime = PexCurveBaseTime(dist, x, a, b, c, d)
 End Function
 
 ' Gauss-Legendre's rule of 8 points on [0, 1], as R's .pex_curve_gl.
@@ -4911,37 +5215,45 @@ Private Function PexCurveG(ByVal dist As String, ByVal t As Double, ByVal a As D
     End Select
 End Function
 
-' The integral of H(s) - H(s1) from s1 to s2.
+' The integral of H(s) - H(s1) from s1 to s2: closed forms for the
+' exponential, Weibull and Gompertz curves without a cure fraction,
+' Gauss-Legendre's rule otherwise, as R.
 Private Function PexCurveArea(ByVal dist As String, ByVal s1 As Double, ByVal s2 As Double, _
-        ByVal a As Double, ByVal b As Double) As Double
+        ByVal a As Variant, ByVal b As Variant, ByVal c As Double, ByVal d As Double, _
+        ByVal cure As Double, ByVal mix As Boolean) As Double
     Dim h1 As Double, lenS As Double, total As Double, v As Double, weight As Double
-    Dim panel As Long, j As Long, gx() As Double, gw() As Double
-    h1 = PexCurveH(dist, s1, a, b)
+    Dim panel As Long, j As Long, gx() As Double, gw() As Double, closed As Boolean
+    h1 = PexCurveH(dist, s1, a, b, c, d, cure, mix)
     lenS = s2 - s1
-    If dist = "loglogistic" Or dist = "lognormal" Then
-        PexCurveGL gx, gw
-        total = 0
-        For panel = 0 To 7
-            For j = 1 To 8
-                v = (panel + gx(j)) / 8
-                weight = 4 * (gw(j) / 8) * PexPow(v, 3)
-                total = total + weight * (PexCurveH(dist, s1 + lenS * PexPow(v, 4), a, b) - h1)
-            Next j
-        Next panel
-        PexCurveArea = total * lenS
-    Else
+    closed = (dist = "exponential" Or dist = "weibull" Or dist = "weibull_ph" Or _
+              dist = "gompertz") And cure = 0
+    If closed Then
         PexCurveArea = PexCurveG(dist, s2, a, b) - PexCurveG(dist, s1, a, b) - h1 * lenS
+        Exit Function
     End If
+    PexCurveGL gx, gw
+    total = 0
+    For panel = 0 To 7
+        For j = 1 To 8
+            v = (panel + gx(j)) / 8
+            weight = 4 * (gw(j) / 8) * PexPow(v, 3)
+            total = total + weight * (PexCurveH(dist, s1 + lenS * PexPow(v, 4), a, b, c, d, _
+                cure, mix) - h1)
+        Next j
+    Next panel
+    PexCurveArea = total * lenS
 End Function
 
 ' The cumulative hazard from s1, where a ratio hr falls evenly to 1 over fade
 ' years, to s.
 Private Function PexCurveFading(ByVal dist As String, ByVal s1 As Double, ByVal s As Double, _
-        ByVal a As Double, ByVal b As Double, ByVal hr As Double, ByVal fade As Double) As Double
-    Dim d As Double, m As Double
-    d = PexCurveH(dist, s, a, b) - PexCurveH(dist, s1, a, b)
+        ByVal a As Variant, ByVal b As Variant, ByVal c As Double, ByVal d As Double, _
+        ByVal cure As Double, ByVal mix As Boolean, ByVal hr As Double, _
+        ByVal fade As Double) As Double
+    Dim dh As Double, m As Double
+    dh = PexCurveH(dist, s, a, b, c, d, cure, mix) - PexCurveH(dist, s1, a, b, c, d, cure, mix)
     m = hr + (1 - hr) * (s - s1) / fade
-    PexCurveFading = m * d - (1 - hr) / fade * PexCurveArea(dist, s1, s, a, b)
+    PexCurveFading = m * dh - (1 - hr) / fade * PexCurveArea(dist, s1, s, a, b, c, d, cure, mix)
 End Function
 
 ' Whether x is not one finite number, or is not above 0 (positive), or is
@@ -4956,47 +5268,142 @@ Private Function PexCurveBad(ByVal x As Variant, ByVal positive As Boolean, _
     PexCurveBad = False
 End Function
 
+' The checks of qcurve() and hcurve() (function fn), as R's
+' .pex_curve_make(); a spline's gammas and knots become the vectors ga and kv.
 Private Sub PexCurveCheck(ByVal fn As String, ByVal dist As Variant, ByVal a As Variant, _
-        ByVal b As Variant, ByVal from As Variant, ByVal hr As Variant, ByVal keep As Variant, _
-        ByVal fade As Variant)
-    Dim ok As Boolean, d As String
+        ByVal b As Variant, ByVal c As Variant, ByVal d As Variant, ByVal cure As Variant, _
+        ByVal mixture As Variant, ByVal from As Variant, ByVal hr As Variant, _
+        ByVal keep As Variant, ByVal fade As Variant, ByRef ga As Variant, ByRef kv As Variant)
+    Dim ok As Boolean, dn As String, nm As String, k As Long, n As Long
     ok = (VarType(dist) = vbString)
     If ok Then
-        d = dist
-        ok = (d = "exponential" Or d = "weibull" Or d = "weibull_ph" Or d = "gompertz" Or _
-              d = "loglogistic" Or d = "lognormal")
+        dn = dist
+        Select Case dn
+        Case "exponential", "weibull", "weibull_ph", "gompertz", "loglogistic", "lognormal", _
+                "gamma", "gengamma", "genf", "polyweibull", "spline", "spline_odds", _
+                "spline_normal"
+        Case Else
+            ok = False
+        End Select
     End If
     If Not ok Then
         PexStop fn & "(): 'dist' must be one of ""exponential"", ""weibull"", ""weibull_ph"", " & _
-            """gompertz"", ""loglogistic"", ""lognormal""."
+            """gompertz"", ""loglogistic"", ""lognormal"", ""gamma"", ""gengamma"", ""genf"", " & _
+            """polyweibull"", ""spline"", ""spline_odds"", ""spline_normal""."
     End If
-    Select Case d
-    Case "exponential"
-        If PexCurveBad(a, False, True) Then
-            PexStop fn & "(): the exponential curve's rate 'a' must be a finite number of 0 or more."
-        End If
-    Case "gompertz"
-        If PexCurveBad(a, False, False) Then
-            PexStop fn & "(): the Gompertz curve's shape 'a' must be a finite number."
-        End If
-        If PexCurveBad(b, True, False) Then
-            PexStop fn & "(): the Gompertz curve's rate 'b' must be a finite number above 0."
-        End If
-    Case "lognormal"
-        If PexCurveBad(a, False, False) Then
-            PexStop fn & "(): the lognormal curve's meanlog 'a' must be a finite number."
-        End If
-        If PexCurveBad(b, True, False) Then
-            PexStop fn & "(): the lognormal curve's sdlog 'b' must be a finite number above 0."
-        End If
-    Case Else
-        If PexCurveBad(a, True, False) Then
-            PexStop fn & "(): the curve's shape 'a' must be a finite number above 0."
-        End If
-        If PexCurveBad(b, True, False) Then
-            PexStop fn & "(): the curve's scale 'b' must be a finite number above 0."
-        End If
+    Select Case dn
+    Case "exponential": nm = "exponential"
+    Case "weibull", "weibull_ph": nm = "Weibull"
+    Case "gompertz": nm = "Gompertz"
+    Case "loglogistic": nm = "log-logistic"
+    Case "lognormal": nm = "lognormal"
+    Case "gamma": nm = "gamma"
+    Case "gengamma": nm = "generalised gamma"
+    Case "genf": nm = "generalised F"
+    Case "polyweibull": nm = "poly-Weibull"
     End Select
+    If Left(dn, 6) = "spline" Then
+        ga = PexC(Array(a))
+        kv = PexC(Array(b))
+        n = PexLength(ga)
+        ok = (n >= 2 And n = PexLength(kv))
+        If ok Then
+            For k = 1 To n
+                If PexCurveBad(PexNth(ga, k), False, False) Then ok = False
+                If PexCurveBad(PexNth(kv, k), False, False) Then ok = False
+            Next k
+        End If
+        If Not ok Then
+            PexStop fn & "(): a spline's gammas 'a' and knots 'b' must be finite numbers, as " & _
+                "many of each, two or more."
+        End If
+        For k = 2 To n
+            If PexNth(kv, k) <= PexNth(kv, k - 1) Then
+                PexStop fn & "(): a spline's knots 'b' must increase."
+            End If
+        Next k
+        If PexNth(ga, 2) <= 0 Then
+            PexStop fn & "(): a spline's gamma1, the second of 'a', must be above 0 for the " & _
+                "curve to start at 1."
+        End If
+    Else
+        Select Case dn
+        Case "exponential"
+            If PexCurveBad(a, False, True) Then
+                PexStop fn & "(): the exponential curve's rate 'a' must be a finite number of 0 " & _
+                    "or more."
+            End If
+        Case "gompertz"
+            If PexCurveBad(a, False, False) Then
+                PexStop fn & "(): the Gompertz curve's shape 'a' must be a finite number."
+            End If
+            If PexCurveBad(b, True, False) Then
+                PexStop fn & "(): the Gompertz curve's rate 'b' must be a finite number above 0."
+            End If
+        Case "lognormal"
+            If PexCurveBad(a, False, False) Then
+                PexStop fn & "(): the lognormal curve's meanlog 'a' must be a finite number."
+            End If
+            If PexCurveBad(b, True, False) Then
+                PexStop fn & "(): the lognormal curve's sdlog 'b' must be a finite number above 0."
+            End If
+        Case "gamma"
+            If PexCurveBad(a, True, False) Then
+                PexStop fn & "(): the gamma curve's shape 'a' must be a finite number above 0."
+            End If
+            If PexCurveBad(b, True, False) Then
+                PexStop fn & "(): the gamma curve's rate 'b' must be a finite number above 0."
+            End If
+        Case "gengamma", "genf"
+            If PexCurveBad(a, False, False) Then
+                PexStop fn & "(): the " & nm & " curve's mu 'a' must be a finite number."
+            End If
+            If PexCurveBad(b, True, False) Then
+                PexStop fn & "(): the " & nm & " curve's sigma 'b' must be a finite number above 0."
+            End If
+            If PexCurveBad(c, False, False) Then
+                PexStop fn & "(): the " & nm & " curve's Q 'c' must be a finite number."
+            End If
+            If dn = "genf" Then
+                If PexCurveBad(d, True, False) Then
+                    PexStop fn & "(): the generalised F curve's P 'd' must be a finite number " & _
+                        "above 0."
+                End If
+            End If
+        Case "polyweibull"
+            If PexCurveBad(a, True, False) Then
+                PexStop fn & "(): the poly-Weibull curve's shape1 'a' must be a finite " & _
+                    "number above 0."
+            End If
+            If PexCurveBad(b, True, False) Then
+                PexStop fn & "(): the poly-Weibull curve's scale1 'b' must be a finite " & _
+                    "number above 0."
+            End If
+            If PexCurveBad(c, True, False) Then
+                PexStop fn & "(): the poly-Weibull curve's shape2 'c' must be a finite " & _
+                    "number above 0."
+            End If
+            If PexCurveBad(d, True, False) Then
+                PexStop fn & "(): the poly-Weibull curve's scale2 'd' must be a finite " & _
+                    "number above 0."
+            End If
+        Case Else
+            If PexCurveBad(a, True, False) Then
+                PexStop fn & "(): the " & nm & " curve's shape 'a' must be a finite number above 0."
+            End If
+            If PexCurveBad(b, True, False) Then
+                PexStop fn & "(): the " & nm & " curve's scale 'b' must be a finite number above 0."
+            End If
+        End Select
+        ga = a
+        kv = b
+    End If
+    ok = Not PexCurveBad(cure, False, True)
+    If ok Then ok = (cure < 1)
+    If Not ok Then PexStop fn & "(): 'cure' must be a cure fraction from 0 to below 1."
+    If IsNull(mixture) Or IsEmpty(mixture) Or IsArray(mixture) Then
+        PexStop fn & "(): 'mixture' must be TRUE or FALSE."
+    End If
     If PexCurveBad(from, False, True) Then
         PexStop fn & "(): 'from' must be a finite number of 0 or more."
     End If
@@ -5015,11 +5422,17 @@ End Sub
 
 Private Function PexQcurve(ByVal u As Variant, ByVal dist As Variant, ByVal a As Variant, _
         ByVal b As Variant, ByVal from As Variant, ByVal hr As Variant, ByVal keep As Variant, _
-        ByVal fade As Variant, ByVal hazard As Variant) As Variant
+        ByVal fade As Variant, ByVal hazard As Variant, ByVal c As Variant, ByVal d As Variant, _
+        ByVal cure As Variant, ByVal mixture As Variant) As Variant
     Dim need As Double, h0 As Double, atEnd As Double, s1 As Double, leftH As Double
-    Dim total As Double, lo As Double, hi As Double, mid As Double, k As Long, d As String
-    PexCurveCheck "qcurve", dist, a, b, from, hr, keep, fade
-    d = dist
+    Dim total As Double, lo As Double, hi As Double, mid As Double, k As Long, dn As String
+    Dim ga As Variant, kv As Variant, cc As Double, dd As Double, cu As Double, mix As Boolean
+    PexCurveCheck "qcurve", dist, a, b, c, d, cure, mixture, from, hr, keep, fade, ga, kv
+    dn = dist
+    cc = c
+    dd = d
+    cu = cure
+    mix = (mixture <> 0)
     If IsEmpty(hazard) Then
         If IsEmpty(u) Or IsNull(u) Then PexStop "qcurve(): 'u' must be a number from 0 to 1."
         If u < 0 Or u > 1 Then PexStop "qcurve(): 'u' must be a number from 0 to 1."
@@ -5037,18 +5450,18 @@ Private Function PexQcurve(ByVal u As Variant, ByVal dist As Variant, ByVal a As
         PexQcurve = 0#
         Exit Function
     End If
-    h0 = PexCurveH(d, from, a, b)
+    h0 = PexCurveH(dn, from, ga, kv, cc, dd, cu, mix)
     If keep >= PEX_INF Then
         If hr = 0 Or need >= PEX_INF Then
             PexQcurve = PEX_INF
         Else
-            PexQcurve = PexCurveTime(d, h0 + need / hr, a, b) - from
+            PexQcurve = PexCurveTime(dn, h0 + need / hr, ga, kv, cc, dd, cu, mix) - from
         End If
         Exit Function
     End If
-    atEnd = hr * (PexCurveH(d, from + keep, a, b) - h0)
+    atEnd = hr * (PexCurveH(dn, from + keep, ga, kv, cc, dd, cu, mix) - h0)
     If hr > 0 And need <= atEnd Then
-        PexQcurve = PexCurveTime(d, h0 + need / hr, a, b) - from
+        PexQcurve = PexCurveTime(dn, h0 + need / hr, ga, kv, cc, dd, cu, mix) - from
         Exit Function
     End If
     If need >= PEX_INF Then
@@ -5058,7 +5471,7 @@ Private Function PexQcurve(ByVal u As Variant, ByVal dist As Variant, ByVal a As
     leftH = need - atEnd
     s1 = from + keep
     total = 0
-    If fade > 0 Then total = PexCurveFading(d, s1, s1 + fade, a, b, hr, fade)
+    If fade > 0 Then total = PexCurveFading(dn, s1, s1 + fade, ga, kv, cc, dd, cu, mix, hr, fade)
     If fade > 0 And leftH <= total Then
         ' The time in the fading by bisection, at most 100 halvings, until the
         ' midpoint is an end, as R.
@@ -5067,36 +5480,49 @@ Private Function PexQcurve(ByVal u As Variant, ByVal dist As Variant, ByVal a As
         For k = 1 To 100
             mid = lo + (hi - lo) / 2
             If mid <= lo Or mid >= hi Then Exit For
-            If PexCurveFading(d, s1, mid, a, b, hr, fade) < leftH Then lo = mid Else hi = mid
+            If PexCurveFading(dn, s1, mid, ga, kv, cc, dd, cu, mix, hr, fade) < leftH Then
+                lo = mid
+            Else
+                hi = mid
+            End If
         Next k
         PexQcurve = hi - from
     Else
-        PexQcurve = PexCurveTime(d, PexCurveH(d, s1 + fade, a, b) + leftH - total, a, b) - from
+        PexQcurve = PexCurveTime(dn, PexCurveH(dn, s1 + fade, ga, kv, cc, dd, cu, mix) + leftH - _
+            total, ga, kv, cc, dd, cu, mix) - from
     End If
 End Function
 
 Private Function PexHcurve(ByVal from As Variant, ByVal toTime As Variant, ByVal dist As Variant, _
         ByVal a As Variant, ByVal b As Variant, ByVal hr As Variant, ByVal keep As Variant, _
-        ByVal fade As Variant) As Variant
-    Dim s1 As Double, s2 As Double, total As Double, d As String
-    PexCurveCheck "hcurve", dist, a, b, from, hr, keep, fade
-    d = dist
+        ByVal fade As Variant, ByVal c As Variant, ByVal d As Variant, ByVal cure As Variant, _
+        ByVal mixture As Variant) As Variant
+    Dim s1 As Double, s2 As Double, total As Double, dn As String
+    Dim ga As Variant, kv As Variant, cc As Double, dd As Double, cu As Double, mix As Boolean
+    PexCurveCheck "hcurve", dist, a, b, c, d, cure, mixture, from, hr, keep, fade, ga, kv
+    dn = dist
+    cc = c
+    dd = d
+    cu = cure
+    mix = (mixture <> 0)
     If PexCurveBad(toTime, False, False) Then PexStop "hcurve(): 'to' must be a finite number."
     If toTime < from Then PexStop "hcurve(): 'to' must be at or after 'from'."
     s1 = toTime
     If keep < PEX_INF Then
         If from + keep < s1 Then s1 = from + keep
     End If
-    total = hr * (PexCurveH(d, s1, a, b) - PexCurveH(d, from, a, b))
+    total = hr * (PexCurveH(dn, s1, ga, kv, cc, dd, cu, mix) - _
+        PexCurveH(dn, from, ga, kv, cc, dd, cu, mix))
     If hr = 0 Then total = 0
     If keep < PEX_INF Then
         If toTime > from + keep And fade > 0 Then
             s2 = s1 + fade
             If toTime < s2 Then s2 = toTime
-            total = total + PexCurveFading(d, s1, s2, a, b, hr, fade)
+            total = total + PexCurveFading(dn, s1, s2, ga, kv, cc, dd, cu, mix, hr, fade)
         End If
         If toTime > from + keep + fade Then
-            total = total + PexCurveH(d, toTime, a, b) - PexCurveH(d, from + keep + fade, a, b)
+            total = total + PexCurveH(dn, toTime, ga, kv, cc, dd, cu, mix) - _
+                PexCurveH(dn, from + keep + fade, ga, kv, cc, dd, cu, mix)
         End If
     End If
     PexHcurve = total

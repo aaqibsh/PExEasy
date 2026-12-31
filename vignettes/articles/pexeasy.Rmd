@@ -126,11 +126,14 @@ eight steps:
    operation; and how many times a year, on average, each event happens
    to a person in each living state. In a simulation, a move can follow a
    fitted curve in place of its yearly number, in a section that opens on a
-   click: its distribution (exponential, Weibull, Weibull in its
-   proportional hazards form, Gompertz, log-logistic or lognormal), its
-   parameters in years since the person arrived in the state, and the
-   coefficients of the age when the curve starts and of each characteristic
-   on its location parameter, as the fit reports them (Fill from the Fit
+   click: its distribution (any the Fit page fits: exponential, Weibull,
+   Weibull in its proportional hazards form, Gompertz, log-logistic,
+   lognormal, gamma, generalised gamma, generalised F, poly-Weibull, or a
+   spline on the hazard, odds or normal scale), its parameters in years
+   since the person arrived in the state, a share cured for a cure model,
+   and the coefficients of the age when the curve starts and of each
+   characteristic on its location parameter, as the fit reports them (Fill
+   from the Fit
    page fills them from the curve chosen there, converted to years); each
    person's curve is then their own, not the curve at the average person.
    A simulation may
@@ -1576,9 +1579,9 @@ the simulation engine, so they can use `if` and `else`, `strategy` (the
 strategy's name, `strategy == "int"`), `time` (the time of the event), random
 numbers from R's distributions and the engine's helpers such as `draw_tte()`
 and `get_event()`.
-`qcurve()` draws the time to an event of a fitted curve (exponential, Weibull,
-Gompertz, log-logistic or lognormal), each patient's own where its parameters
-hold the patient's covariates, with a hazard ratio that lasts some years and
+`qcurve()` draws the time to an event of a fitted curve (any the Fit page
+fits, splines and cure models included), each patient's own where its
+parameters hold the patient's covariates, with a hazard ratio that lasts some years and
 then fades away, exactly; `hcurve()` gives that cumulative hazard between two
 times, by which a time is drawn again when a ratio or a covariate changes,
 each patient keeping their luck.

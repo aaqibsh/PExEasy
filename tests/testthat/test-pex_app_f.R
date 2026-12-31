@@ -479,9 +479,10 @@ test_that("help lists the draws from fitted curves (L42)", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   ui <- as.character(.pex_ui())
-  expect_match(ui, "qcurve(u, dist, a, b, from = 0, hr = 1, keep = Inf, fade = 0, hazard)",
+  expect_match(ui, paste("qcurve(u, dist, a, b, from = 0, hr = 1, keep = Inf, fade = 0, hazard,",
+                         "c, d, cure, mixture = TRUE)"), fixed = TRUE)
+  expect_match(ui, "hcurve(from, to, dist, a, b, hr = 1, keep = Inf, fade = 0, c, d, cure,",
                fixed = TRUE)
-  expect_match(ui, "hcurve(from, to, dist, a, b, hr = 1, keep = Inf, fade = 0)", fixed = TRUE)
 })
 
 test_that("help lists the helpers of two or more ways out of a state", {

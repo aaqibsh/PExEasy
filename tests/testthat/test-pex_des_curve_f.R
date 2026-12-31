@@ -68,14 +68,61 @@ test_that("qcurve() with a ratio that lasts and fades away is exact, and hcurve(
                       hazard = -log1p(-u)))
 })
 
+test_that("qcurve() takes every other fitted curve and cure fractions (L48)", {
+  u <- c(0, 0.001, 0.2, 0.5, 0.9, 0.999999)
+  g <- c(-1.8, 1.3, 0.05, -0.02)
+  k <- c(-2.4, 0.8, 1.4, 2.1)
+  curves <- list(
+    gamma = list(\(t) surv_gamma(t, 1.6, 0.3), list(a = 1.6, b = 0.3)),
+    gengamma = list(\(t) surv_gengamma(t, 1.5, 0.8, 0.6), list(a = 1.5, b = 0.8, c = 0.6)),
+    gengamma = list(\(t) surv_gengamma(t, 1.5, 0.8, -0.6), list(a = 1.5, b = 0.8, c = -0.6)),
+    gengamma = list(\(t) surv_gengamma(t, 1.5, 0.8, 0), list(a = 1.5, b = 0.8, c = 0)),
+    genf = list(\(t) surv_genf(t, 1.5, 0.8, 0.4, 1.2), list(a = 1.5, b = 0.8, c = 0.4, d = 1.2)),
+    polyweibull = list(\(t) surv_polyweibull(t, 0.7, 8, 2.5, 12),
+                       list(a = 0.7, b = 8, c = 2.5, d = 12)),
+    spline = list(\(t) surv_spline(t, g, k), list(a = g, b = k)),
+    spline_odds = list(\(t) surv_spline_odds(t, g, k), list(a = g, b = k)),
+    spline_normal = list(\(t) surv_spline_normal(t, g, k), list(a = g, b = k)))
+  for (i in seq_along(curves)) {
+    dist <- names(curves)[i]
+    s_of <- curves[[i]][[1L]]
+    args <- curves[[i]][[2L]]
+    t <- do.call(qcurve, c(list(u, dist), args))
+    expect_equal(s_of(t), 1 - u, tolerance = 1e-12, label = dist)
+    for (cure in c(0, 0.2)) {
+      h <- do.call(qcurve, c(list(dist = dist, from = 1.5, hr = 0.6, keep = 2, fade = 3,
+                                  hazard = 0.4, cure = cure), args))
+      expect_equal(do.call(hcurve, c(list(1.5, 1.5 + h, dist, hr = 0.6, keep = 2, fade = 3,
+                                          cure = cure), args)), 0.4, tolerance = 1e-12,
+                   label = paste(dist, cure))
+    }
+  }
+  # A cure fraction: a mixture's survival is cure + (1 - cure) S0, a
+  # non-mixture's cure^(1 - S0), and the cured never have the event.
+  t <- qcurve(c(0.2, 0.5, 0.8), "weibull", 1.3, 6, cure = 0.25)
+  expect_equal(0.25 + 0.75 * surv_weibull(t[1:2], 1.3, 6), c(0.8, 0.5), tolerance = 1e-12)
+  expect_identical(t[3L], Inf)
+  t <- qcurve(c(0.2, 0.5, 0.9), "lognormal", 1, 0.8, cure = 0.25, mixture = FALSE)
+  expect_equal(0.25^(1 - surv_lognormal(t[1:2], 1, 0.8)), c(0.8, 0.5), tolerance = 1e-12)
+  expect_identical(t[3L], Inf)
+  # Each person's own spline: a row of gammas each.
+  rows <- rbind(g, g + c(0.5, 0, 0, 0))
+  expect_equal(qcurve(c(0.3, 0.3), "spline", rows, k),
+               c(qcurve(0.3, "spline", rows[1L, ], k), qcurve(0.3, "spline", rows[2L, ], k)))
+})
+
 test_that("qcurve() and hcurve() refuse what is not a curve", {
-  expect_error(qcurve(0.5, "gamma", 1, 2), "'dist' must be one of")
+  expect_error(qcurve(0.5, "beta", 1, 2), "'dist' must be one of")
   expect_error(qcurve(0.5, "weibull", -1, 2), "shape 'a' must be a finite number above 0")
   expect_error(qcurve(0.5, "lognormal", 1, 0), "sdlog 'b' must be a finite number above 0")
   expect_error(qcurve(0.5, "weibull", 1, 2, keep = -1), "'keep' must be a number of 0 or more")
   expect_error(qcurve(0.5, "weibull", 1, 2, hazard = 1), "give 'u' or 'hazard', not both")
   expect_error(qcurve(1.5, "weibull", 1, 2), "'u' must be a number from 0 to 1")
   expect_error(hcurve(2, 1, "weibull", 1, 2), "'to' must be at or after 'from'")
+  expect_error(qcurve(0.5, "genf", 1, 1, c = 0.5, d = 0), "generalised F curve's P 'd'")
+  expect_error(qcurve(0.5, "spline", c(-1, 1), c(2, 1)), "knots 'b' must increase")
+  expect_error(qcurve(0.5, "spline", c(-1, -1), c(1, 2)), "gamma1, the second of 'a'")
+  expect_error(qcurve(0.5, "weibull", 1, 2, cure = 1), "'cure' must be a cure fraction")
 })
 
 test_that("a simulation draws each person's time from their own curve with qcurve()", {

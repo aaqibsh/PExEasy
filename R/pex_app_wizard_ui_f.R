@@ -555,12 +555,30 @@
     }, "")
     pairs <- pairs[nzchar(dist), , drop = FALSE]
     dist <- dist[nzchar(dist)]
+    spline <- dist %in% .pex_curve_splines
+    raw <- function(prefix, i) get(.pex_wizard_id(prefix, pairs$from[i], pairs$to[i]))
     cell <- function(prefix) {
-      vapply(seq_len(nrow(pairs)), function(i) box(.pex_wizard_id(prefix, pairs$from[i],
-                                                                  pairs$to[i])), 0)
+      vapply(seq_len(nrow(pairs)), function(i) {
+        if (spline[i]) NA_real_ else box(.pex_wizard_id(prefix, pairs$from[i], pairs$to[i]))
+      }, 0)
     }
+    # The third and fourth parameters, written one after the other.
+    more <- lapply(seq_len(nrow(pairs)), \(i) .pex_wizard_numbers(raw("wz_c34", i)))
+    nth <- \(j) vapply(more, \(x) if (length(x) >= j) x[[j]] else NA_real_, 0)
+    numbers <- \(prefix) vapply(seq_len(nrow(pairs)), function(i) {
+      if (!spline[i]) return("")
+      x <- .pex_wizard_numbers(raw(prefix, i))
+      paste(vapply(x, \(v) format(v, digits = 15), ""), collapse = ", ")
+    }, "")
+    cure <- vapply(seq_len(nrow(pairs)), \(i) box(.pex_wizard_id("wz_cf", pairs$from[i],
+                                                               pairs$to[i])), 0)
+    cure[is.na(cure) & !is.nan(cure)] <- 0
     data.frame(from = pairs$from, to = pairs$to, dist = dist, a = cell("wz_ca"),
-               b = cell("wz_cb"))
+               b = cell("wz_cb"), c = nth(1L), d = nth(2L), cure = cure,
+               mixture = vapply(seq_len(nrow(pairs)), \(i) {
+                 !identical(text(raw("wz_ck", i)), "non_mixture")
+               }, TRUE),
+               gamma = numbers("wz_ca"), knots = numbers("wz_cb"))
   }
   up <- .pex_wizard_up(list(states = states, moves = moves, first_year = first_year,
                             move_curves = move_curves))
@@ -707,6 +725,14 @@
                     value = value, step = "any", "aria-label" = label)
 }
 
+# A text box for numbers written one after another, such as a spline's
+# gammas (L48), with the text it held, or the number sent to it.
+.pex_wizard_text_box <- function(id, value, label) {
+  v <- if (is.null(value) || length(value) != 1L || is.na(value)) "" else as.character(value)
+  shiny::tags$input(id = id, type = "text", class = "form-control pex-wz-number", value = v,
+                    "aria-label" = label)
+}
+
 # A number box with its question above it.
 .pex_wizard_field <- function(id, value, label, width = "14rem") {
   shiny::div(class = "form-group shiny-input-container", style = paste0("width: ", width, ";"),
@@ -789,13 +815,15 @@
 }
 
 # The boxes of step 4 that a curve fitted on the Fit page fills for the move
-# from `from` to `to` (L42, round 8): its distribution, its parameters in
-# years (a fit in months, weeks or days converted: a scale divided by the
-# number of units in a year, a rate times it, a Gompertz shape times it, a
-# Weibull PH scale times it to the power of the shape, a meanlog less its
-# log), the coefficients of the covariates that are the age or a
-# characteristic of step 3 (by name, in any case), blank for the others of
-# step 3, and the move's yearly numbers blank; or `error`.
+# from `from` to `to` (L42, round 8; L48, round 8d): its distribution; its
+# parameters in years (a fit in months, weeks or days converted by f, the
+# units in a year: a scale divided by f, a rate and a Gompertz shape times
+# it, a Weibull PH scale times f to the power of the shape, a meanlog or mu
+# less log f, a spline's knots less log f with gamma0 plus gamma1 log f); a
+# cure model's share cured, from its link; the coefficients of the
+# covariates that are the age or a characteristic of step 3 (by name, in any
+# case), blank for the others of step 3; and the move's yearly numbers
+# blank. Or `error`.
 .pex_wizard_fit_boxes <- function(x, from, to, age, traits) {
   if (!inherits(x, "pex_survival_fit")) {
     return(list(error = "Fit a curve on the Fit page, and choose it under Add to the model, first."))
@@ -803,21 +831,39 @@
   cv <- x$curve
   fam <- .pex_wizard_curve_families
   dist <- cv$distribution
-  if (!(dist %in% names(fam)) || !is.null(cv$cure) || isTRUE(cv$relative) ||
-      !is.null(cv$standardized)) {
+  if (!(dist %in% names(fam)) || isTRUE(cv$relative) || !is.null(cv$standardized)) {
     return(list(error = paste0(
-      "The Fit page's curve is ", cv$label, ", which the builder does not take: choose an ",
-      "exponential, Weibull, Gompertz, log-logistic or lognormal curve, without a cure fraction, ",
-      "background hazards or standardisation.")))
+      "The Fit page's curve is ", cv$label, ", which the builder does not take: choose a ",
+      "curve without background hazards or standardisation, of a distribution of the list.")))
   }
-  pars <- fam[[dist]]$pars
   values <- stats::setNames(x$parameters$value, x$parameters$name)
-  own <- paste(cv$name, pars, sep = "_")
-  covs <- setdiff(names(values), own)
+  spline <- dist %in% .pex_curve_splines
+  pars <- if (spline) {
+    grep(paste0("^", cv$name, "_gamma[0-9]+$"), names(values), value = TRUE)
+  } else {
+    paste(cv$name, fam[[dist]]$pars, sep = "_")
+  }
+  # A cure model's cure fraction, on the scale of its link.
+  link <- if (!is.null(cv$cure)) {
+    c(logistic = "logit", probit = "probit", loglog = "loglog")[[cv$link %||% "logistic"]]
+  }
+  theta <- if (!is.null(link)) paste0(cv$name, "_", link, "_theta")
+  covs <- setdiff(names(values), c(pars, theta))
+  if (!is.null(theta) && any(startsWith(covs, paste0(theta, "_")))) {
+    return(list(error = paste("The Fit page's cure model has covariates on its cure fraction,",
+                              "which the builder does not take.")))
+  }
   cov_names <- substring(covs, nchar(cv$name) + 2L)
-  if (any(startsWith(cov_names, paste0(pars, "_")))) {
-    return(list(error = paste("The Fit page's curve has covariates on its",
-                              pars[length(pars)], "as well, which the builder does not take.")))
+  # A cure model's covariates of its curve are named after its location
+  # parameter (y_scale_age).
+  loc <- if (!spline && !is.na(fam[[dist]]$location)) fam[[dist]]$pars[fam[[dist]]$location]
+  if (!is.null(cv$cure) && !is.null(loc)) {
+    on_loc <- startsWith(cov_names, paste0(loc, "_"))
+    cov_names[on_loc] <- substring(cov_names[on_loc], nchar(loc) + 2L)
+  }
+  if (!spline && any(startsWith(cov_names, paste0(fam[[dist]]$pars, "_")))) {
+    return(list(error = paste("The Fit page's curve has covariates on its shape as well, which",
+                              "the builder does not take.")))
   }
   covariates <- c(if (!.pex_wizard_none(age)) "age", traits)
   key <- tolower(c(if (!.pex_wizard_none(age)) "age", .pex_wizard_key(traits, "characteristic")))
@@ -830,22 +876,31 @@
       "has it), or fit the curve without it.")))
   }
   f <- c(years = 1, months = 12, weeks = 365.25 / 7, days = 365.25)[[cv$unit]]
-  a <- values[[own[1L]]]
-  b <- if (length(pars) == 2L) values[[own[2L]]] else NA_real_
-  switch(dist,
-         exponential = a <- a * f,
-         weibull = , loglogistic = b <- b / f,
-         weibull_ph = b <- b * f^a,
-         gompertz = {
-           a <- a * f
-           b <- b * f
-         },
-         lognormal = a <- a - log(f))
+  v <- unname(values[pars])
+  if (spline) {
+    knots <- cv$knots - log(f)
+    v[1L] <- v[1L] + v[2L] * log(f)
+  } else {
+    switch(dist,
+           exponential = , gamma = v[length(v)] <- v[length(v)] * f,
+           weibull = , loglogistic = v[2L] <- v[2L] / f,
+           weibull_ph = v[2L] <- v[2L] * f^v[1L],
+           gompertz = v <- v * f,
+           lognormal = , gengamma = , genf = v[1L] <- v[1L] - log(f),
+           polyweibull = v[c(2L, 4L)] <- v[c(2L, 4L)] / f)
+  }
+  write <- \(x) paste(vapply(x, \(v) format(v, digits = 15), ""), collapse = ", ")
   id <- .pex_wizard_id
   out <- list()
   out[[id("wz_cd", from, to)]] <- dist
-  out[[id("wz_ca", from, to)]] <- a
-  out[[id("wz_cb", from, to)]] <- if (is.na(b)) "" else b
+  out[[id("wz_ca", from, to)]] <- if (spline) write(v) else v[1L]
+  out[[id("wz_cb", from, to)]] <- if (spline) write(knots) else if (length(v) >= 2L) v[2L] else ""
+  out[[id("wz_c34", from, to)]] <- if (!spline && length(v) > 2L) write(v[-(1:2)]) else ""
+  out[[id("wz_cf", from, to)]] <- if (is.null(theta)) "" else {
+    th <- values[[theta]]
+    switch(link, logit = stats::plogis(th), probit = stats::pnorm(th), loglog = exp(-exp(th)))
+  }
+  out[[id("wz_ck", from, to)]] <- if (identical(cv$cure, "non_mixture")) "non_mixture" else "mixture"
   coef <- stats::setNames(as.list(rep("", length(covariates))), covariates)
   coef[covariates[hit]] <- as.list(unname(values[covs]))
   for (k in seq_along(covariates)) out[[id("wz_cc", from, to, covariates[k])]] <- coef[[k]]
@@ -853,8 +908,9 @@
   out[[id("wz_fy", from, to)]] <- ""
   list(values = out, note = paste0(
     "The move from ", from, " to ", to, " now follows the Fit page's ", cv$label, " curve",
+    if (!is.null(cv$cure)) paste0(" (a ", sub("_", "-", cv$cure), " cure model)"),
     if (f != 1) paste0(", converted from ", cv$unit, " to years"), ".",
-    if (f == 1) {
+    if (f == 1 && is.null(cv$cure)) {
       paste0(" After Create, name the fit ", .pex_wizard_key(from, "state"), "_",
              .pex_wizard_key(to, "state"), " on the Fit page and add its parameters to the ",
              "model to bring their joint uncertainty in.")
@@ -874,10 +930,13 @@
   fam <- .pex_wizard_curve_families
   choices <- c("Yearly number" = "",
                stats::setNames(names(fam), vapply(fam, function(f) {
-                 paste0(f$label, " (", paste(f$pars, collapse = ", "), ")")
+                 if (f$pars[1L] == "gammas") return(paste0(f$label, " (gammas; knots on log time)"))
+                 p <- f$pars
+                 paste0(f$label, " (", paste(p[seq_len(min(2L, length(p)))], collapse = ", "),
+                        if (length(p) > 2L) paste0("; ", paste(p[-(1:2)], collapse = ", ")), ")")
                }, "")))
-  cols <- c("Curve", "First parameter", "Second parameter",
-            ifelse(covariates == "age", "Age (per year)", covariates))
+  cols <- c("Curve", "First parameter", "Second parameter", "Third and fourth", "Cured share",
+            "Cure", ifelse(covariates == "age", "Age (per year)", covariates))
   shiny::tags$details(
     open = if (nrow(a$move_curves)) NA,
     shiny::tags$summary("Moves given by fitted curves, with each person's covariates (optional)"),
@@ -891,10 +950,13 @@
     .pex_wizard_table(
       paste("A move can follow a fitted curve in place of its yearly number: its distribution",
             "and parameters in years from when the person arrives in the state (or the start),",
-            "and the coefficients of the covariates on its location parameter (the scale, rate",
-            "or meanlog) as the fit reports them, such as flexsurv's estimates: each person's",
-            "curve is then their own, at their age when it starts and with the characteristics",
-            "they have. A blank coefficient is 0. Leave the move's yearly number blank."),
+            "in the order the list shows (a spline's gammas and its knots each as numbers",
+            "separated by commas); a share of people cured, who never make the move, if the fit",
+            "is a cure model; and the coefficients of the covariates on its location parameter",
+            "(the scale, rate, meanlog, mu or a spline's gamma0) as the fit reports them, such",
+            "as flexsurv's estimates: each person's curve is then their own, at their age when",
+            "it starts and with the characteristics they have. A blank coefficient is 0. Leave",
+            "the move's yearly number blank."),
       paste(pairs$from, "to", pairs$to), cols,
       function(i, j) {
         from <- pairs$from[i]
@@ -908,13 +970,28 @@
             choices, if (is.character(chosen) && length(chosen) == 1L && chosen %in% names(fam))
               chosen else "", width = "100%"))
         }
-        if (j <= 3L) {
-          id <- .pex_wizard_id(if (j == 2L) "wz_ca" else "wz_cb", from, to)
-          return(.pex_wizard_number(id, .pex_wizard_value(get(id)), paste(
-            if (j == 2L) "The first" else "The second", "parameter of the fitted curve of the",
-            "move from", from, "to", to)))
+        if (j <= 4L) {
+          id <- .pex_wizard_id(c("wz_ca", "wz_cb", "wz_c34")[j - 1L], from, to)
+          return(.pex_wizard_text_box(id, get(id), paste(
+            c("The first", "The second", "The third and fourth")[j - 1L],
+            "parameters of the fitted curve of the move from", from, "to", to)))
         }
-        cov <- covariates[j - 3L]
+        if (j == 5L) {
+          id <- .pex_wizard_id("wz_cf", from, to)
+          return(.pex_wizard_number(id, .pex_wizard_value(get(id)), paste(
+            "The share of people cured, who never move from", from, "to", to)))
+        }
+        if (j == 6L) {
+          id <- .pex_wizard_id("wz_ck", from, to)
+          chosen <- get(id)
+          return(shiny::selectInput(
+            id, shiny::span(class = "visually-hidden",
+                            paste("The kind of cure model of the move from", from, "to", to)),
+            c("Mixture" = "mixture", "Non-mixture" = "non_mixture"),
+            if (identical(chosen, "non_mixture")) "non_mixture" else "mixture",
+            width = "100%"))
+        }
+        cov <- covariates[j - 6L]
         id <- .pex_wizard_id("wz_cc", from, to, cov)
         .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
           "The coefficient of ", if (cov == "age") "the age, per year," else

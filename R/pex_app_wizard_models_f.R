@@ -129,25 +129,74 @@
   queue <- sim && length(q$state) == 1L && isTRUE(q$state %in% living) &&
     nzchar(q$name %||% "")
   qkey <- if (queue) .pex_wizard_key(q$name, "place")
-  # Moves given by fitted curves (L42, round 8), in a simulation: each with
-  # its distribution and two parameters (`fc`), and the coefficients of its
-  # covariates other than 0 (`fcc`), named as pex_survival_fit() names a
-  # fit's: <move>_shape, <move>_scale, <move>_age and so on.
+  # Moves given by fitted curves (L42, round 8; L48, round 8d), in a
+  # simulation: each with its distribution, parameters and cure fraction
+  # (`fc`), and the coefficients of its covariates other than 0 (`fcc`). Their
+  # parameters, as rows: each named as pex_survival_fit() names a fit's
+  # (<move>_shape, <move>_mu, <move>_gamma0 and so on; a spline's knots are
+  # written in its formula), its cure fraction (<move>_cure), and the
+  # coefficients (<move>_age, <move>_smoker).
   fam <- .pex_wizard_curve_families
   fc <- a$move_curves
   fc <- fc[order(match(id(fc$from, fc$to), id(mv$from, mv$to))), , drop = FALSE]
-  fc_two <- fc$dist != "exponential"
   fcc <- a$curve_coefs
   fcc <- fcc[id(fcc$from, fcc$to) %in% id(fc$from, fc$to) & fcc$coefficient != 0, ,
              drop = FALSE]
   fcc <- fcc[order(match(id(fcc$from, fcc$to), id(fc$from, fc$to)),
                    match(fcc$covariate, c("age", traits))), , drop = FALSE]
-  fc_par <- \(k, j) vapply(fc$dist[k], \(d) fam[[d]]$pars[j], "", USE.NAMES = FALSE)
-  fc_label <- vapply(fc$dist, \(d) fam[[d]]$label, "", USE.NAMES = FALSE)
-  fc_since <- paste0(", in years since the person arrived in ", fc$from,
-                     ifelse(fc$from == a$start, " (or the start)", ""))
-  fcc_dist <- fc$dist[match(id(fcc$from, fcc$to), id(fc$from, fc$to))]
-  fcc_location <- vapply(fcc_dist, \(d) fam[[d]]$pars[fam[[d]]$location], "", USE.NAMES = FALSE)
+  fc_rows <- list(id = character(0), name = character(0), description = character(0),
+                  value = numeric(0))
+  fc_add <- function(i, n, d, v) {
+    fc_rows$id <<- c(fc_rows$id, i)
+    fc_rows$name <<- c(fc_rows$name, n)
+    fc_rows$description <<- c(fc_rows$description, d)
+    fc_rows$value <<- c(fc_rows$value, v)
+  }
+  for (k in seq_len(nrow(fc))) {
+    from <- fc$from[k]
+    to <- fc$to[k]
+    f <- fam[[fc$dist[k]]]
+    move <- paste(key[[from]], key[[to]], sep = "_")
+    since <- paste0(", in years since the person arrived in ", from,
+                    if (from == a$start) " (or the start)")
+    curve <- paste0("the ", f$label, " curve of the move from ", from, " to ", to)
+    if (fc$dist[k] %in% .pex_curve_splines) {
+      g <- .pex_wizard_numbers(fc$gamma[k])
+      for (j in seq_along(g)) {
+        fc_add(id("cg", from, to, j), paste0(move, "_gamma", j - 1L),
+               paste0("The gamma", j - 1L, " of ", curve, ", on log time", since, " (step 4): ",
+                      num(g[j]), "."), g[j])
+      }
+    } else {
+      vals <- c(fc$a[k], fc$b[k], fc$c[k], fc$d[k])
+      for (j in seq_along(f$pars)) {
+        fc_add(id(c("ca", "cb", "c3", "c4")[j], from, to), paste0(move, "_", f$pars[j]),
+               paste0("The ", f$pars[j], " of ", curve, since, " (step 4): ", num(vals[j]), "."),
+               vals[j])
+      }
+    }
+    if (fc$cure[k] > 0) {
+      fc_add(id("cu", from, to), paste0(move, "_cure"),
+             paste0("The share of people who are cured and never make the move from ", from,
+                    " to ", to, " (", if (fc$mixture[k]) "a mixture" else "a non-mixture",
+                    " cure model; step 4): ", num(fc$cure[k]), "."), fc$cure[k])
+    }
+  }
+  for (k in seq_len(nrow(fcc))) {
+    from <- fcc$from[k]
+    to <- fcc$to[k]
+    cov <- fcc$covariate[k]
+    f <- fam[[fc$dist[fc$from == from & fc$to == to]]]
+    fc_add(id("cc", from, to, cov),
+           paste(key[[from]], key[[to]], if (cov == "age") "age" else tkey[[cov]], sep = "_"),
+           paste0("The coefficient of ",
+                  if (cov == "age") "the age when the curve starts, per year," else
+                    paste0("having the characteristic ", cov, ","), " on the ",
+             if (f$location == 1L && f$pars[1L] == "gammas") "gamma0" else f$pars[f$location],
+             " of the ", f$label, " curve of the move from ", from, " to ", to,
+             ", as the fit reports it (step 4): ", num(fcc$coefficient[k]), "."),
+           fcc$coefficient[k])
+  }
   tg <- if (sim) a$trait_gains[intersect(traits, names(a$trait_gains))] else numeric(0)
   tg <- tg[tg > 0]
   tge <- if (sim) a$trait_gain_events[intersect(traits, names(a$trait_gain_events))] else
@@ -186,8 +235,7 @@
            c(rbind(id("ud0", d0$strategy), id("uw0", d0$strategy))),
            c(rbind(id("uda", da$state), id("uwa", da$state))),
            c(rbind(id("ude", de$event), id("uwe", de$event))), if (queue) id("qn"),
-           id("ca", fc$from, fc$to), id("cb", fc$from[fc_two], fc$to[fc_two]),
-           id("cc", fcc$from, fcc$to, fcc$covariate)),
+           fc_rows$id),
     name = c(if (aged) "age_start", if (spread) "age_sd",
              if (gompertz) c("p_other_death", "other_death_doubling"), if (horizon) "horizon",
              if (psm) "years_1", if (nrow(cv2)) "years_2",
@@ -219,14 +267,7 @@
                      paste("drop_weeks", key[da$state], sep = "_", recycle0 = TRUE))),
              c(rbind(paste("u_drop_event", ekey[de$event], sep = "_", recycle0 = TRUE),
                      paste("drop_weeks_event", ekey[de$event], sep = "_", recycle0 = TRUE))),
-             if (queue) paste0("places_", qkey),
-             paste(key[fc$from], key[fc$to], fc_par(seq_len(nrow(fc)), 1L), sep = "_",
-                   recycle0 = TRUE),
-             paste(key[fc$from[fc_two]], key[fc$to[fc_two]], fc_par(which(fc_two), 2L), sep = "_",
-                   recycle0 = TRUE),
-             paste(key[fcc$from], key[fcc$to],
-                   ifelse(fcc$covariate == "age", "age", tkey[fcc$covariate]), sep = "_",
-                   recycle0 = TRUE)),
+             if (queue) paste0("places_", qkey), fc_rows$name),
     description = c(
       if (aged) {
         paste0(if (spread) "Average age" else "Age", " at the start, in years (step 3): ",
@@ -333,19 +374,7 @@
         paste0("How many ", q$name, " there are, each for one person in ", q$state,
                " (step 4): ", num(q$units), ".")
       },
-      paste0("The ", fc_par(seq_len(nrow(fc)), 1L), " of the ", fc_label, " curve of the move ",
-             "from ", fc$from, " to ", fc$to, fc_since, " (step 4): ", vapply(fc$a, num, ""),
-             ".", recycle0 = TRUE),
-      paste0("The ", fc_par(which(fc_two), 2L), " of the ", fc_label[fc_two], " curve of the ",
-             "move from ", fc$from[fc_two], " to ", fc$to[fc_two], fc_since[fc_two],
-             " (step 4): ", vapply(fc$b[fc_two], num, ""), ".", recycle0 = TRUE),
-      paste0("The coefficient of ", ifelse(fcc$covariate == "age",
-                                            "the age when the curve starts, per year,",
-                                            paste0("having the characteristic ", fcc$covariate,
-                                                   ",")),
-             " on the ", fcc_location, " of the curve of the move from ", fcc$from, " to ",
-             fcc$to, ", as the fit reports it (step 4): ", vapply(fcc$coefficient, num, ""), ".",
-             recycle0 = TRUE)),
+      fc_rows$description),
     value = c(if (aged) a$age, if (spread) a$age_sd,
               if (gompertz) c(a$other_death / 100, .pex_wizard_doubling_years(a)),
               if (horizon) a$horizon, if (psm) a$curve_years[1L],
@@ -356,7 +385,7 @@
               gc$cost, unname(yc), unname(c0), unname(ca),
               unname(ce), a$utilities[living], c(rbind(d0$drop, d0$weeks)),
               c(rbind(da$drop, da$weeks)), c(rbind(de$drop, de$weeks)), if (queue) q$units,
-              fc$a, fc$b[fc_two], fcc$coefficient))
+              fc_rows$value))
   pars$name <- .pex_wizard_unique(pars$name, .pex_max_name_chars, .pex_des_reserved())
   pars <- .pex_wizard_ranges(pars, a)
   name <- stats::setNames(pars$name, pars$id)
@@ -535,7 +564,7 @@
     if (is.finite(limit)) hi <- pull(k, worst, max(limit, worst(v)))
   }
   fixed <- c("age", "age_sd", "other", "doubling", "horizon", "t1", "t2", "ye", "yf", "yc",
-             "uw0", "uwa", "uwe", "qn", "ca", "cb", "cc")
+             "uw0", "uwa", "uwe", "qn", "ca", "cb", "c3", "c4", "cg", "cu", "cc")
   ranged <- !(kind %in% fixed) & hi > lo
   pars$dist[ranged] <- "pert"
   pars$min[ranged] <- pars$dsa_low[ranged] <- lo[ranged]
@@ -1519,16 +1548,23 @@
     row(event, "", "schedule", "other_death", expr,
         "has_event(\"other_death\", exclude_inf = TRUE)")
   }
-  # A move given by a fitted curve (L42, round 8) is drawn by qcurve() from
-  # the person's own curve: its location parameter times exp() of the
-  # coefficients times the person's values (plus them, for a lognormal
-  # curve's meanlog), the age when the curve starts and whether they have
-  # each characteristic now, or as `values` sets them. Its arguments:
+  # A move given by a fitted curve (L42, round 8; L48) is drawn by qcurve()
+  # from the person's own curve: its location parameter times exp() of the
+  # coefficients times the person's values (plus them, for a meanlog, a mu or
+  # a spline's gamma0), the age when the curve starts and whether they have
+  # each characteristic now, or as `values` sets them; a spline's knots
+  # written as numbers, and its cure fraction. Its arguments:
   curve_call <- function(from, to_state, values = character(0)) {
     k <- which(fc$from == from & fc$to == to_state)
     dist <- fc$dist[k]
-    pars <- c(name[[id("ca", from, to_state)]],
-              if (dist == "exponential") "1" else name[[id("cb", from, to_state)]])
+    f <- .pex_wizard_curve_families[[dist]]
+    spline <- dist %in% .pex_curve_splines
+    pars <- if (spline) {
+      vapply(seq_along(.pex_wizard_numbers(fc$gamma[k])),
+             \(j) name[[id("cg", from, to_state, j)]], "")
+    } else {
+      vapply(seq_along(f$pars), \(j) name[[id(c("ca", "cb", "c3", "c4")[j], from, to_state)]], "")
+    }
     r <- which(fcc$from == from & fcc$to == to_state)
     if (length(r)) {
       x <- vapply(fcc$covariate[r], function(cov) {
@@ -1538,11 +1574,24 @@
       }, "", USE.NAMES = FALSE)
       lp <- paste(paste(name[id("cc", from, to_state, fcc$covariate[r])], "*", x),
                   collapse = " + ")
-      j <- .pex_wizard_curve_families[[dist]]$location
-      pars[j] <- if (dist == "lognormal") paste0(pars[j], " + ", lp) else
-        paste0(pars[j], " * exp(", lp, ")")
+      j <- f$location
+      pars[j] <- if (f$additive) paste0(pars[j], " + ", lp) else paste0(pars[j], " * exp(", lp, ")")
     }
-    paste0("dist = ", .pex_wizard_text(dist), ", a = ", pars[1L], ", b = ", pars[2L])
+    out <- if (spline) {
+      paste0("dist = ", .pex_wizard_text(dist), ", a = c(", paste(pars, collapse = ", "),
+             "), b = c(", paste(sprintf("%.15g", .pex_wizard_numbers(fc$knots[k])),
+                                collapse = ", "), ")")
+    } else {
+      paste0("dist = ", .pex_wizard_text(dist), ", a = ", pars[1L], ", b = ",
+             if (length(pars) >= 2L) pars[2L] else "1",
+             if (length(pars) >= 3L) paste0(", c = ", pars[3L]),
+             if (length(pars) >= 4L) paste0(", d = ", pars[4L]))
+    }
+    if (fc$cure[k] > 0) {
+      out <- paste0(out, ", cure = ", name[[id("cu", from, to_state)]],
+                    if (!fc$mixture[k]) ", mixture = FALSE")
+    }
+    out
   }
   # Strategy s's hazard ratio hr of a curve's move from the time now, as
   # qcurve()'s hr, keep and fade: for its years left and then fading away

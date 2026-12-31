@@ -44,14 +44,16 @@
                      "surv_gamma", "surv_gengamma", "surv_genf", "surv_spline",
                      "surv_spline_odds", "surv_spline_normal", "surv_pwexp", "surv_fp",
                      "surv_polyweibull", "surv_weibull_prob")
-# Spline curves take their coefficients and knots as c(...), and piecewise
-# exponential curves their times and rates (D269), the only places where
-# formulas allow c() (see .pex_check_ast()).
+# Spline curves take their coefficients and knots as c(...), piecewise
+# exponential curves their times and rates (D269), and qcurve() and hcurve()
+# a spline's gammas and knots (L48), the only places where formulas allow c()
+# (see .pex_check_ast()).
 .pex_spline_funs <- c("tp_spline", "tp_spline_odds", "tp_spline_normal",
                       "surv_spline", "surv_spline_odds", "surv_spline_normal")
 .pex_vector_args <- c(
   stats::setNames(rep(list(c("gamma", "knots")), length(.pex_spline_funs)), .pex_spline_funs),
-  list(tp_pwexp = c("cuts", "rates"), surv_pwexp = c("cuts", "rates")))
+  list(tp_pwexp = c("cuts", "rates"), surv_pwexp = c("cuts", "rates"),
+       qcurve = c("a", "b"), hcurve = c("a", "b")))
 
 # Arguments of the formulas' functions that can be negative (see
 # .pex_signed_parameters()): the survival helpers', the times of waning_hr(),
@@ -86,7 +88,7 @@
   qcond_gompertz = "shape", pcond_gompertz = "shape", rcond_gompertz = "shape",
   rcond_gompertz_lu = "shape", pgengamma = c("mu", "Q"), qgengamma = c("mu", "Q"),
   rgengamma = c("mu", "Q"), pgenf = c("mu", "Q"), qgenf = c("mu", "Q"), rgenf = c("mu", "Q"),
-  mvrnorm = "mu", qcurve = "a", hcurve = "a"
+  mvrnorm = "mu", qcurve = c("a", "c"), hcurve = c("a", "c")
 )
 # draw_tte()'s distributions, as WARDEN draws them (R/calculator_f.R): what
 # each coefficient a distribution uses is and the numbers it takes, "any",
