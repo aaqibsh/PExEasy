@@ -349,44 +349,23 @@ test_that("the EQ-5D tool values states with the chosen value set (D287, D394)",
   })
 })
 
-test_that("the app starts with uploads of up to 50 MB, as the DSU's 5L table needs (D401)", {
+test_that("the EQ-5D tool maps states and means by the DSU's tables (D401)", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   skip_if_not_installed("jsonlite")
-  expect_identical(pexeasy_app()$onStart, .pex_app_start)
-  old <- options(shiny.maxRequestSize = NULL)
-  on.exit(options(old))
-  .pex_app_start()
-  expect_equal(getOption("shiny.maxRequestSize"), 50 * 1024^2)
-  options(shiny.maxRequestSize = 99 * 1024^2)
-  .pex_app_start()
-  expect_equal(getOption("shiny.maxRequestSize"), 99 * 1024^2)
-})
-
-test_that("the EQ-5D tool maps states and means by the DSU's table that the user gives (D401)", {
-  skip_if_not_installed("shiny")
-  skip_if_not_installed("bslib")
-  skip_if_not_installed("jsonlite")
-  bands <- c("18-34", "35-44", "45-54", "55-64", "65+")
-  g <- expand.grid(state = c("11111", "21111"), band = bands, male = 0:1, stringsAsFactors = FALSE)
-  dsu <- data.frame(`_Y3_1` = as.integer(substr(g$state, 1, 1)), `_Y3_2` = 1L, `_Y3_3` = 1L,
-                    `_Y3_4` = 1L, `_Y3_5` = 1L, `_age5grp` = g$band, `_male` = g$male,
-                    `_U3UK` = ifelse(g$state == "11111", 1, 0.883),
-                    `_EUUKcopula` = ifelse(g$state == "11111", 0.98, 0.9), check.names = FALSE)
-  path <- tempfile(fileext = ".csv")
-  utils::write.csv(dsu, path, row.names = FALSE)
-  expect_match(as.character(.pex_ui()), "EQ5Dmap_table3.csv", fixed = TRUE)
+  expect_match(as.character(.pex_ui()), "Or map by the NICE DSU", fixed = TRUE)
   shiny::testServer(.pex_server(pex_example("hiv")), {
-    session$setInputs(eq_states = "21111", eq_map_from = "3L", eq_map_age = 60,
+    session$setInputs(eq_states = "12213 33333", eq_map_from = "3L", eq_map_age = 65,
                       eq_map_sex = "female", eq_map_mean = NA)
-    expect_match(output$eq_result$html, "Give the DSU's table EQ5Dmap_table3.csv", fixed = TRUE)
-    session$setInputs(eq_map_table = data.frame(name = "EQ5Dmap_table3.csv", size = 1,
-                                                type = "text/csv", datapath = path))
-    expect_match(output$eq_result$html, "On the UK EQ-5D-5L value set: 21111: 0.900", fixed = TRUE)
-    session$setInputs(eq_states = "", eq_map_mean = 0.883)
-    expect_match(output$eq_result$html, "The mean 0.883 maps to 0.900", fixed = TRUE)
-    session$setInputs(eq_map_from = "5L")
-    expect_match(output$eq_result$html, "not the DSU's table EQ5Dmap_table5.csv", fixed = TRUE)
+    expect_match(output$eq_result$html, "On the UK EQ-5D-5L value set: 12213: 0.459; 33333:",
+                 fixed = TRUE)
+    session$setInputs(eq_states = "", eq_map_mean = 0.95, eq_map_age = 70, eq_map_sex = "male")
+    expect_match(output$eq_result$html, "The mean 0.95 maps to 0.965 on the UK EQ-5D-5L",
+                 fixed = TRUE)
+    session$setInputs(eq_states = "12213", eq_map_from = "5L")
+    expect_match(output$eq_result$html, "On the UK EQ-5D-3L value set: 12213:", fixed = TRUE)
+    session$setInputs(eq_map_age = 15)
+    expect_match(output$eq_result$html, "from 16 to 100", fixed = TRUE)
   })
 })
 

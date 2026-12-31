@@ -266,6 +266,24 @@ by others, so that the app also runs in a web browser:
   509-518 (<https://doi.org/10.1111/j.1524-4733.2010.00700.x>). Changes:
   ages 16 to 100 only.
 
+- inst/pexeasy/eq5d_map_uk.rds, read by pex_eq5d_map(): the United
+  Kingdom's columns of the two lookup tables (EQ5Dmap_table3.csv and
+  EQ5Dmap_table5.csv) of the NICE Decision Support Unit's R commands for
+  mapping between EQ-5D-5L and EQ-5D-3L, release of April 2026, with the
+  UK EQ-5D-5L value set of Rowen et al. (2026)
+  (<https://www.sheffield.ac.uk/nice-dsu/methods-development/mapping-eq-5d-5l-3l>;
+  no licence stated, the DSU asking for a citation). The mapping:
+  Hernandez Alava M, Pudney S, Wailoo A (2023). Estimating the relationship
+  between EQ-5D-5L and EQ-5D-3L: results from a UK population study.
+  PharmacoEconomics 41, 199-207
+  (<https://doi.org/10.1007/s40273-022-01218-7>); Hernandez-Alava M,
+  Pudney S (2017). Econometric modelling of multiple self-reports of health
+  states: the switch from EQ-5D-3L to EQ-5D-5L in evaluating drug therapies
+  for rheumatoid arthritis. Journal of Health Economics 55, 139-152
+  (<https://doi.org/10.1016/j.jhealeco.2017.06.013>). Changes: only the
+  United Kingdom's columns; the values unchanged. Built by
+  tools/build_eq5d_map.R.
+
 - inst/pexeasy/price_indices.rds, read by pex_inflate() and
   pex_convert_currency(): The World Bank. World Development Indicators,
   last updated 16 December 2026 (<https://data.worldbank.org/>): consumer

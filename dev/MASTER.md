@@ -5,8 +5,7 @@ and release, what waits until after the release, the known gaps of the code, wha
 cancelled, and what is done. Claude keeps it. Item numbers never change, so items can be
 picked by number; done and cancelled items keep theirs, as decisions and notes cite them.
 
-**Waiting on you:** two choices (section 1): the form of the value dossiers (256) and whether
-PExEasy may ship the NICE DSU's EQ-5D mapping table (L49); the authors' names and the description (T18); your checks, trial and pilot (T11 to T14 and
+**Waiting on you:** the authors' names and the description (T18); your checks, trial and pilot (T11 to T14 and
 T16); your call to start the testing pass, once the work in section 1 is done.
 
 **The release waits on:** the testing pass (T1 to T7), the checks by hand (T8 to T10), your
@@ -22,8 +21,9 @@ testing pass starts only on your call, once the work before it is done (31 Decem
 Last change, 31 December 2026: what is done moved out of section 1, which now lists only what
 is open (the choices you answered and the features built before the testing pass are in
 section 6, the gaps they closed under "Gaps closed"); round 9, the EQ-5D-3L to 5L mapping
-(L39), done (D401), with one choice for you (L49); the interactive value dossiers (256) moved to
-now, as you asked, their form your choice first. Earlier that day: rounds 1 to 8d built from
+(L39), done (D401), the UK's columns of the DSU's tables shipped (your choice L49 (a)); the
+interactive value dossiers (256) moved to now, as you asked, as one web page file without
+scripts (your choice (a)). Earlier that day: rounds 1 to 8d built from
 your answers to every open choice (D389 to D400); your rule that the testing pass starts on
 your call; the survey's recount renumbered T30, as T20 was taken. Before, on 30 December
 2026: the live Excel model done where feasible (72); the engine profiled, with no change (86);
@@ -38,15 +38,9 @@ or more.
 
 ### Waiting on your choice
 
-Two choices: the form of the value dossiers that you asked for now (256), and one found while
-building round 9 (L49). Your answers of 31 December 2026 to the
-choices found while building that day are built: L47 (b), L42 (a) and L48 (c), in section 6
-("Built before the testing pass").
-
-| # | Choice | The options, and Claude's view | Status |
-|---|---|---|---|
-| 256 | The form of the interactive value dossiers | A value dossier written from the model: the disease and its burden, the technology, the clinical evidence, the model, its results and uncertainty, the budget impact and the references, on one page that payers can browse. (a) One web page file without scripts, as the report: sections that open and close, the model's parts written in from the model each time, and the results for other inputs switched by buttons made of HTML alone (the precomputed results, item 203); it opens anywhere, offline, even where scripts are blocked, and is safe to send. (b) The same page with scripts: sliders and charts that respond, but many payers' mail and networks block pages with scripts. (c) A dossier page of the website, opened by a link that carries the model, where payers re-run it: live, but slower to open, the model travels in the link, and the Present page does this already. In all three, the dossier shows the evidence the modeller writes (PExEasy does not search or synthesise evidence, a separate project). Claude's view: (a), with the Present page's link for those who should re-run the model. | Waiting on you |
-| L49 | Whether PExEasy ships the NICE DSU's EQ-5D mapping table | The DSU states no licence for its mapping between the EQ-5D-3L and 5L (its page asks only for a citation, and its April 2026 files hold no terms); eq5dsuite (GPL, by authors close to EuroQol) and eq5d (MIT) ship its tables unchanged with that citation. (a) Ship the UK columns of its two tables, with the citations, as those packages do: works at once in R and on the website, but without the DSU's written permission. (b) Ship nothing: PExEasy reads the table each user downloads from the DSU (one free zip); no question of rights, but an extra step, and on the website an upload at each visit. (c) (b) now, and ask the DSU for permission (Claude drafts the email, you send it), shipping the table once it agrees. Claude's view: (c). | Waiting on you |
+Nothing waits on your choice. Your answers of 31 December 2026: L47 (b), L42 (a), L48 (c) and
+L49 (a), built (section 6, "Built before the testing pass"); 256 (a), the value dossiers as one
+web page file without scripts, the reason for that given up front, to build now.
 
 Taken as Claude advised, unless you say otherwise: item 86 closed with no change (a compiled
 engine for the desktop only would break one source for two builds); the limits of
@@ -60,7 +54,7 @@ pass, on your call. What is built is in section 6 ("Built before the testing pas
 
 | # | Feature | Your choice | Size | Status |
 |---|---|---|---|---|
-| 256 | Interactive value dossiers | Your choice, 31 December 2026: now, after round 9, before the testing pass. | L | Its form waits on your choice ("Waiting on your choice") |
+| 256 | Interactive value dossiers | Your choice, 31 December 2026: now, after round 9, before the testing pass; option (a), one web page file without scripts, as the report, the reason for that given up front ("1a with reason upfront for so"): sections that open and close, the model's parts written in from the model, and the results for other inputs switched by buttons of HTML alone; the Present page's link for re-running the model. | L | Round 10, next |
 | T30, T22 | The survey's recount and the drafts of the reports | Once the last feature is in; you send the reports at the release. | S | T22's drafts done (round 6, dev/reports/); T30 to do, after round 8 |
 
 ### To build after the testing pass
@@ -176,7 +170,7 @@ and 3; closed gaps are under Done.
 
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
-| L39 | EQ-5D: three built-in value sets | `pex_eq5d()` has the UK 3L, the UK 5L of 2026 (D394) and England 5L built in and takes other additive sets as lists; `pex_eq5d_map()` maps between the 3L and 5L by the NICE DSU's table, which users download (D401), as NICE asks for topics started after 27 August 2026. | Partly built | The mapping built (round 9, D401; shipping its table, L49); other countries' sets after the release, as users ask |
+| L39 | EQ-5D: three built-in value sets | `pex_eq5d()` has the UK 3L, the UK 5L of 2026 (D394) and England 5L built in and takes other additive sets as lists; `pex_eq5d_map()` maps between the 3L and 5L by the NICE DSU's tables, the UK's columns built in (D401), as NICE asks for topics started after 27 August 2026. | Partly built | The mapping built (round 9, D401); other countries' sets after the release, as users ask |
 | L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Keep: no national lists shipped, as their licences and yearly updates would put stale or unlicensed figures into models (D317; your choice, 31 December 2026) |
 
 ### The simulation engine (WARDEN's code)
@@ -239,7 +233,8 @@ Your answers of 31 December 2026 to every open choice, a pull request each.
 | 72 | The live Excel model's open points | (1) A general population's table by sex for a cohort model's risk of death or utilities, taken with the cohort's share of men and mixed by the share of each sex still alive, in the engine and the workbook (option B; "2b is fine because we are both detailed strong and also ethics or right"). (2) Resources in a simulation that is not constrained refused in plain words, as the workbook does. (3) R's four rejection draws (gamma, beta, Poisson, binomial) ported to the macro, and streams for patients who share resources; kept as the sheets say: the two-way PSA's probabilities as PExEasy's numbers, a simulation's threshold to 1e-6 and the refusal of circular calculations. | Done: (1) and (2) in round 4 (D393, D392); (3) in round 4c (D396): R's draws by rejection in the macro, from R's state before each changed draw, seeded draws from their seed's stream, shared patients' own streams; Poisson-gamma event times stay replay-only |
 | L39 | The UK's EQ-5D-5L value set of 2026 in `pex_eq5d()` | If its licence and form allow (NICE adopted it in August 2026, and the utility norms use it); the 5L to 3L mapping and other countries' sets after the release, as users ask. No national unit costs shipped (L46). | Done (round 5, D394): `"uk_5l"`, Rowen et al. (2026), all 3125 states as EuroQol's table; EuroQol: "free to use by anyone" |
 | T8, T9, L37 | The data checks | Before the testing pass, as they change data the tests then check. | Done (round 6, D395): the reference cases and thresholds checked (T8, L37), the price data rebuilt, unchanged (T9) |
-| L39 | The EQ-5D-3L to 5L mapping | NICE's interim methods statement of 27 August 2026 asks for EQ-5D-3L answers mapped to the UK 5L value set (the NICE DSU's mapping, Hernández Alava et al. 2023, its April 2026 release with the value set of Rowen et al. 2026). Your choice, 31 December 2026 ("Build"): before the testing pass, if its licence allows. | Done (round 9, D401): `pex_eq5d_map()` and the app's EQ-5D tool, from the DSU's own table, which users download from its page; the DSU's results exactly, on its table. Whether PExEasy ships the table: L49 |
+| L39 | The EQ-5D-3L to 5L mapping | NICE's interim methods statement of 27 August 2026 asks for EQ-5D-3L answers mapped to the UK 5L value set (the NICE DSU's mapping, Hernández Alava et al. 2023, its April 2026 release with the value set of Rowen et al. 2026). Your choice, 31 December 2026 ("Build"): before the testing pass, if its licence allows. | Done (round 9, D401): `pex_eq5d_map()` and the app's EQ-5D tool, the UK's columns of the DSU's tables built in, other countries' from the DSU's table given; the DSU's own R function gives the same results exactly |
+| L49 | The NICE DSU's EQ-5D mapping tables shipped | Option (a): the UK's columns, the values unchanged, with the citation, as eq5dsuite and eq5d ship them (the DSU states no licence). | Done (round 9, D401): inst/pexeasy/eq5d_map_uk.rds, listed in inst/COPYRIGHTS |
 
 ### Trees and cohort models
 

@@ -531,13 +531,7 @@
       if (nzchar(lab[2L])) shiny::updateNumericInput(session, "cv_b", label = lab[2L])
     })
     # Utilities from EQ-5D answers (D287), or mapped between the EQ-5D-3L and
-    # 5L by the NICE DSU's table that the user gives (D401).
-    eq_map_table <- shiny::reactive({
-      f <- input$eq_map_table
-      if (is.null(f)) return(NULL)
-      tryCatch(utils::read.csv(f$datapath, check.names = FALSE, stringsAsFactors = FALSE),
-               error = function(e) "the file is not a table that R reads as CSV.")
-    })
+    # 5L by the NICE DSU's tables (D401).
     output$eq_result <- shiny::renderUI({
       st <- strsplit(trimws(input$eq_states %||% ""), "[ ,;]+")[[1L]]
       st <- st[nzchar(st)]
@@ -546,19 +540,11 @@
         mean_value <- input$eq_map_mean
         has_mean <- length(mean_value) == 1L && is.finite(mean_value)
         if (length(st) == 0L && !has_mean) return(NULL)
-        tab <- eq_map_table()
-        if (is.null(tab)) {
-          return(shiny::p(class = "text-danger", paste0(
-            "Give the DSU's table EQ5Dmap_table", substr(from, 1L, 1L), ".csv, from its R ",
-            "commands on its page on mapping between the EQ-5D-5L and the EQ-5D-3L.")))
-        }
-        if (is.character(tab)) return(shiny::p(class = "text-danger", tab))
         u <- tryCatch(
           if (length(st)) {
-            pex_eq5d_map(st, input$eq_map_age, input$eq_map_sex, from, tab)
+            pex_eq5d_map(st, input$eq_map_age, input$eq_map_sex, from)
           } else {
-            pex_eq5d_map(mean_value, input$eq_map_age, input$eq_map_sex, from, tab,
-                         bwidth = "default")
+            pex_eq5d_map(mean_value, input$eq_map_age, input$eq_map_sex, from, bwidth = "default")
           },
           error = function(e) sub("^pex_eq5d_map\\(\\): ", "", conditionMessage(e)))
         if (is.character(u)) return(shiny::p(class = "text-danger", u))

@@ -50,11 +50,12 @@ writeLines(unlist(lapply(calc[is_helper], deparse, control = "useSource")),
 
 www <- list.files(file.path("inst", "pexeasy", "www"), full.names = TRUE)
 stopifnot(all(file.copy(www, file.path(appdir, "www", "pexeasy"))))
-# The life tables of pex_life_table() and the price indices of
-# pex_inflate(), read from the folder that the option pexeasy.data names (not
-# "pexeasy", whose files are all sourced).
+# The life tables of pex_life_table(), the price indices of pex_inflate()
+# and the EQ-5D mapping tables of pex_eq5d_map(), read from the folder that
+# the option pexeasy.data names (not "pexeasy", whose files are all sourced).
 dir.create(file.path(appdir, "data"))
-stopifnot(file.copy(file.path("inst", "pexeasy", c("life_tables.rds", "price_indices.rds")),
+stopifnot(file.copy(file.path("inst", "pexeasy", c("life_tables.rds", "price_indices.rds",
+                                                   "eq5d_map_uk.rds")),
                     file.path(appdir, "data")))
 
 version <- read.dcf("DESCRIPTION", fields = "Version")[1L, 1L]
@@ -65,7 +66,7 @@ writeLines(c(
   paste0("options(pexeasy.web = TRUE, pexeasy.version = \"", version, "\", ",
          "pexeasy.data = file.path(getwd(), \"data\"))"),
   "for (f in list.files(\"pexeasy\", full.names = TRUE)) source(f)",
-  "shiny::shinyApp(.pex_ui(), .pex_server(NULL), onStart = .pex_app_start)"
+  "shiny::shinyApp(.pex_ui(), .pex_server(NULL))"
 ), file.path(appdir, "app.R"))
 # Shinylive bundles the packages that renv finds in the app's code. The web
 # app must not need PExEasy (or WARDEN) itself (neither is available for

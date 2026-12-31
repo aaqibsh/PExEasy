@@ -382,7 +382,7 @@ pex_eq5d <- function(states, value_set = "uk_3l") {
 #' The NICE Decision Support Unit's mapping between the EQ-5D-3L and the
 #' EQ-5D-5L (Hernández Alava, Pudney and Wailoo 2023; L39): the expected value
 #' of a health state's answers, for a person of an age band and sex, on the
-#' value set of the other version, from the DSU's own lookup table. NICE's
+#' value set of the other version, from the DSU's own lookup tables. NICE's
 #' interim methods statement of 27 August 2026 asks for it where only
 #' EQ-5D-3L data are available: EQ-5D-3L answers mapped to the UK EQ-5D-5L
 #' value set of Rowen et al. (2026), which the DSU's release of April 2026
@@ -394,11 +394,15 @@ pex_eq5d <- function(states, value_set = "uk_3l") {
 #' the age band and sex, each state weighted by Epanechnikov's kernel in the
 #' distance of its value from the mean, within the bandwidth `bwidth`.
 #'
-#' PExEasy does not ship the DSU's table. Download the DSU's R commands (free)
-#' from [its page on the mapping between the EQ-5D-5L and the EQ-5D-3L](
+#' PExEasy ships the United Kingdom's columns of the DSU's two tables of
+#' April 2026, the values unchanged (D401). For another country's value sets,
+#' or another release, download the DSU's R commands (free) from [its page on
+#' the mapping between the EQ-5D-5L and the EQ-5D-3L](
 #' https://www.sheffield.ac.uk/nice-dsu/methods-development/mapping-eq-5d-5l-3l)
-#' and give the path of `EQ5Dmap_table3.csv` (`from = "3L"`) or
-#' `EQ5Dmap_table5.csv` (`from = "5L"`). Cite the mapping as the DSU asks.
+#' and give its table `EQ5Dmap_table3.csv` (`from = "3L"`) or
+#' `EQ5Dmap_table5.csv` (`from = "5L"`). Cite the mapping as the DSU asks:
+#' Hernández Alava, Pudney and Wailoo (2023) and Hernández-Alava and Pudney
+#' (2017), with Rowen et al. (2026) for the value set.
 #'
 #' @param x The health states: five-digit text such as `"11223"`, or a matrix
 #'   or data frame of five columns (mobility, self-care, usual activities, pain
@@ -411,8 +415,9 @@ pex_eq5d <- function(states, value_set = "uk_3l") {
 #'   each state or one for all.
 #' @param from The version of the answers: `"3L"`, mapped to the EQ-5D-5L
 #'   value set, or `"5L"`, mapped to the EQ-5D-3L one.
-#' @param table The DSU's table: the path of its CSV file, or a data frame
-#'   read from it.
+#' @param table `NULL` for the UK's columns of the DSU's tables, built in; or
+#'   the DSU's table of another release or country: the path of its CSV file,
+#'   or a data frame read from it.
 #' @param country The table's code of the country of the value sets: `"UK"`,
 #'   or another country of the table, such as `"NL"`.
 #' @param bwidth `NULL` for health states; for mean values, `"default"` (0.1
@@ -434,7 +439,11 @@ pex_eq5d <- function(states, value_set = "uk_3l") {
 #' @export
 #'
 #' @examples
-#' # A table in the DSU's form, two states only (use the DSU's own file)
+#' pex_eq5d_map(c("11111", "21232", "33333"), age = 60, sex = "female")
+#' pex_eq5d_map(c("11111", "21232"), age = 70, sex = "male", from = "5L")
+#' pex_eq5d_map(0.692, age = 40, sex = "male", bwidth = "default")
+#'
+#' # The DSU's table of another country, here a made-up one in its form
 #' bands <- c("18-34", "35-44", "45-54", "55-64", "65+")
 #' tab <- expand.grid(state = c("11111", "21111"), band = bands, male = 0:1,
 #'                    stringsAsFactors = FALSE)
@@ -445,20 +454,25 @@ pex_eq5d <- function(states, value_set = "uk_3l") {
 #'   `_EUUKcopula` = ifelse(tab$state == "11111", 0.98, 0.9) - 0.001 * tab$male,
 #'   check.names = FALSE)
 #' pex_eq5d_map(c("11111", "21111"), age = 60, sex = "female", table = dsu)
-#' pex_eq5d_map(0.95, age = 70, sex = "male", table = dsu, bwidth = "default")
-pex_eq5d_map <- function(x, age, sex, from = "3L", table, country = "UK", bwidth = NULL) {
+pex_eq5d_map <- function(x, age, sex, from = "3L", table = NULL, country = "UK", bwidth = NULL) {
   fn <- "pex_eq5d_map"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (!(is.character(from) && length(from) == 1L && from %in% c("3L", "5L"))) {
     refuse("'from' must be \"3L\" or \"5L\".")
   }
   L <- if (from == "3L") 3L else 5L
-  if (missing(table) || is.null(table)) {
-    refuse("give the NICE DSU's mapping table: the path of EQ5Dmap_table", L, ".csv from its ",
-           "R commands, free from https://www.sheffield.ac.uk/nice-dsu/methods-development/",
-           "mapping-eq-5d-5l-3l, or a data frame read from it.")
+  tab <- if (is.null(table)) {
+    if (!identical(country, "UK")) {
+      refuse("PExEasy has the UK's columns of the DSU's tables only: for the country '", country,
+             "', give the DSU's table EQ5Dmap_table", L, ".csv from its R commands, free from ",
+             "https://www.sheffield.ac.uk/nice-dsu/methods-development/mapping-eq-5d-5l-3l.")
+    }
+    key <- paste0("eq5d_map_", L)
+    .pex_data_cache[[key]] <- .pex_data_cache[[key]] %||% .pex_eq5d_map_table(
+      .pex_data("eq5d_map_uk.rds", "EQ-5D mapping tables")[[paste0("table", L)]], L, "UK", refuse)
+  } else {
+    .pex_eq5d_map_table(table, L, country, refuse)
   }
-  tab <- .pex_eq5d_map_table(table, L, country, refuse)
   means <- !is.null(bwidth)
   if (means) {
     if (!is.numeric(x) || length(x) == 0L || anyNA(x) || any(!is.finite(x))) {
@@ -492,8 +506,8 @@ pex_eq5d_map <- function(x, age, sex, from = "3L", table, country = "UK", bwidth
   male <- as.integer(recycle(s, "sex") %in% c("male", "m"))
   band <- findInterval(age, c(16, 35, 45, 55, 65))
   if (!means) {
-    key <- paste(apply(m, 1L, paste, collapse = ""), band, male, sep = "|")
-    out <- tab$target[match(key, paste(tab$state, tab$band, tab$male, sep = "|"))]
+    storage.mode(m) <- "integer"
+    out <- tab$target[tab$pos[.pex_eq5d_map_index(m, band, male, L)]]
     if (anyNA(out)) {
       warning(fn, "(): the table gives no value for ", sum(is.na(out)), " of the states.",
               call. = FALSE)
@@ -509,8 +523,9 @@ pex_eq5d_map <- function(x, age, sex, from = "3L", table, country = "UK", bwidth
     recycle(bwidth, "bwidth")
   }
   bw[bw == 0] <- 1e-6
+  group <- paste(band, male)
   out <- vapply(seq_len(n), function(i) {
-    r <- tab$band == band[i] & tab$male == male[i]
+    r <- tab$groups[[group[i]]]
     d <- tab$u[r] - x[i]
     w <- ifelse(abs(d) >= bw[i], 0, 1 - (d / bw[i])^2)
     stats::weighted.mean(tab$target[r], w)
@@ -524,12 +539,20 @@ pex_eq5d_map <- function(x, age, sex, from = "3L", table, country = "UK", bwidth
   out
 }
 
+# The position of each state (a matrix of five levels from 1 to L), age band
+# (1 to 5) and sex (male 1 or 0) among the 10 L^5 of a mapping table.
+.pex_eq5d_map_index <- function(m, band, male, L) {
+  (drop((m - 1L) %*% L^(4:0)) * 5 + band - 1) * 2 + male + 1
+}
+
 # The NICE DSU's mapping table for answers of L levels and the value sets of
-# `country`: each row's state (five digits), age band (1 to 5, the order of
-# its labels, as the DSU's commands number them), male (1 or 0), value on its
-# own version's set `u` (rounded to 10 places, as the DSU's commands round it)
-# and expected value on the other's `target`. Its columns are named as in the
-# DSU's file (_Y3_1) or as read.csv() renames them (X_Y3_1).
+# `country`: each row's value on its own version's set `u` (rounded to 10
+# places, as the DSU's commands round it) and expected value on the other's
+# `target`; the row of each state, age band and sex (`pos`, by
+# .pex_eq5d_map_index()); and the rows of each age band (1 to 5, the order
+# of its labels, as the DSU's commands number them) and sex (`groups`, named
+# "band male"). Its columns are named as in the DSU's file (_Y3_1) or as
+# read.csv() renames them (X_Y3_1).
 .pex_eq5d_map_table <- function(table, L, country, refuse) {
   if (is.character(table) && length(table) == 1L) {
     if (!file.exists(table)) refuse("there is no file '", table, "'.")
@@ -552,8 +575,13 @@ pex_eq5d_map <- function(x, age, sex, from = "3L", table, country = "UK", bwidth
     refuse("the table has no columns ", own, " and ", other, " for the country '", country, "'.")
   }
   band <- as.integer(factor(table[["_age5grp"]]))
-  if (max(band) != 5L) refuse("the table must have the DSU's five age bands.")
-  list(state = do.call(paste0, unname(as.list(table[dims]))), band = band,
-       male = as.integer(table[["_male"]]), u = round(as.numeric(table[[own]]), 10),
-       target = as.numeric(table[[other]]))
+  male <- as.integer(table[["_male"]])
+  levels <- as.matrix(table[dims])
+  if (max(band) != 5L || !all(male %in% 0:1) || !all(levels %in% seq_len(L))) {
+    refuse("the table must have the DSU's five age bands, sexes 0 and 1 and levels 1 to ", L, ".")
+  }
+  pos <- rep(NA_integer_, 10L * L^5)
+  pos[.pex_eq5d_map_index(levels, band, male, L)] <- seq_along(band)
+  list(pos = pos, u = round(as.numeric(table[[own]]), 10), target = as.numeric(table[[other]]),
+       groups = split(seq_along(band), paste(band, male)))
 }

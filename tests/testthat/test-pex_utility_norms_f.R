@@ -119,7 +119,8 @@ test_that("pex_eq5d_map() maps by the NICE DSU's table, states and mean values (
                  "no state's value comes within the bandwidth")
   expect_true(is.na(out))
   # Refusals in plain words.
-  expect_error(pex_eq5d_map("11111", 40, "female"), "EQ5Dmap_table3.csv from its R commands")
+  expect_error(pex_eq5d_map("11111", 40, "female", country = "NL"),
+               "UK's columns of the DSU's tables only")
   expect_error(pex_eq5d_map("11111", 15, "female", table = dsu), "from 16 to 100")
   expect_error(pex_eq5d_map("11411", 40, "female", table = dsu), "five levels from 1 to 3")
   expect_error(pex_eq5d_map("11111", 40, "woman", table = dsu), "\"male\" or \"female\"")
@@ -127,4 +128,26 @@ test_that("pex_eq5d_map() maps by the NICE DSU's table, states and mean values (
                "no columns _U3JP and _EUJPcopula")
   expect_error(pex_eq5d_map("11111", 40, "male", table = dsu, from = "5L"),
                "not the DSU's table EQ5Dmap_table5.csv")
+})
+
+test_that("pex_eq5d_map() has the UK's columns of the DSU's tables built in (D401)", {
+  maps <- .pex_data("eq5d_map_uk.rds", "EQ-5D mapping tables")
+  expect_equal(c(nrow(maps$table3), nrow(maps$table5)), c(2430L, 31250L))
+  st3 <- do.call(paste0, unname(as.list(maps$table3[paste0("_Y3_", 1:5)])))
+  st5 <- do.call(paste0, unname(as.list(maps$table5[paste0("_Y5_", 1:5)])))
+  expect_equal(maps$table3[["_U3UK"]], pex_eq5d(st3, "uk_3l"), tolerance = 1e-12)
+  expect_equal(maps$table5[["_U5UK"]], pex_eq5d(st5, "uk_5l"), tolerance = 1e-12)
+  # The DSU's own results: its table's first row and its test file's cases,
+  # as its R function of April 2026 gives them.
+  expect_equal(pex_eq5d_map(c("11111", "12213"), c(50, 65), c("male", "female")),
+               c(0.9875785367147856, 0.459363676138), tolerance = 1e-11)
+  expect_equal(pex_eq5d_map(c(0.95, 0.54), c(70, 35), c("male", "female"), bwidth = "default"),
+               c(0.964843638541, 0.700535380827), tolerance = 1e-11)
+  expect_equal(pex_eq5d_map(0.54, 35, "female", bwidth = 0.1), 0.746695034395, tolerance = 1e-11)
+  expect_equal(pex_eq5d_map(0.692, 40, "male", bwidth = 0), 0.866196384548, tolerance = 1e-11)
+  # Each state of the 5L table maps to its expected value on the UK 3L set.
+  i <- c(1L, 777L, 31250L)
+  ages <- c(20, 40, 50, 60, 70)[as.integer(factor(maps$table5[["_age5grp"]]))[i]]
+  expect_equal(pex_eq5d_map(st5[i], ages, ifelse(maps$table5[["_male"]][i] == 1, "m", "f"),
+                            from = "5L"), maps$table5[["_EUUKcopula"]][i])
 })

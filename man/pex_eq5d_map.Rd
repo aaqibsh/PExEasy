@@ -4,7 +4,15 @@
 \alias{pex_eq5d_map}
 \title{Map EQ-5D-3L answers to EQ-5D-5L values, or back, by the NICE DSU's mapping}
 \usage{
-pex_eq5d_map(x, age, sex, from = "3L", table, country = "UK", bwidth = NULL)
+pex_eq5d_map(
+  x,
+  age,
+  sex,
+  from = "3L",
+  table = NULL,
+  country = "UK",
+  bwidth = NULL
+)
 }
 \arguments{
 \item{x}{The health states: five-digit text such as \code{"11223"}, or a matrix
@@ -22,8 +30,9 @@ each state or one for all.}
 \item{from}{The version of the answers: \code{"3L"}, mapped to the EQ-5D-5L
 value set, or \code{"5L"}, mapped to the EQ-5D-3L one.}
 
-\item{table}{The DSU's table: the path of its CSV file, or a data frame
-read from it.}
+\item{table}{\code{NULL} for the UK's columns of the DSU's tables, built in; or
+the DSU's table of another release or country: the path of its CSV file,
+or a data frame read from it.}
 
 \item{country}{The table's code of the country of the value sets: \code{"UK"},
 or another country of the table, such as \code{"NL"}.}
@@ -40,7 +49,7 @@ warning, for a mean that no state's value comes within the bandwidth of.
 The NICE Decision Support Unit's mapping between the EQ-5D-3L and the
 EQ-5D-5L (Hernández Alava, Pudney and Wailoo 2023; L39): the expected value
 of a health state's answers, for a person of an age band and sex, on the
-value set of the other version, from the DSU's own lookup table. NICE's
+value set of the other version, from the DSU's own lookup tables. NICE's
 interim methods statement of 27 August 2026 asks for it where only
 EQ-5D-3L data are available: EQ-5D-3L answers mapped to the UK EQ-5D-5L
 value set of Rowen et al. (2026), which the DSU's release of April 2026
@@ -53,13 +62,20 @@ the age band and sex, each state weighted by Epanechnikov's kernel in the
 distance of its value from the mean, within the bandwidth \code{bwidth}.
 }
 \details{
-PExEasy does not ship the DSU's table. Download the DSU's R commands (free)
-from \href{https://www.sheffield.ac.uk/nice-dsu/methods-development/mapping-eq-5d-5l-3l}{its page on the mapping between the EQ-5D-5L and the EQ-5D-3L}
-and give the path of \code{EQ5Dmap_table3.csv} (\code{from = "3L"}) or
-\code{EQ5Dmap_table5.csv} (\code{from = "5L"}). Cite the mapping as the DSU asks.
+PExEasy ships the United Kingdom's columns of the DSU's two tables of
+April 2026, the values unchanged (D401). For another country's value sets,
+or another release, download the DSU's R commands (free) from \href{https://www.sheffield.ac.uk/nice-dsu/methods-development/mapping-eq-5d-5l-3l}{its page on the mapping between the EQ-5D-5L and the EQ-5D-3L}
+and give its table \code{EQ5Dmap_table3.csv} (\code{from = "3L"}) or
+\code{EQ5Dmap_table5.csv} (\code{from = "5L"}). Cite the mapping as the DSU asks:
+Hernández Alava, Pudney and Wailoo (2023) and Hernández-Alava and Pudney
+(2017), with Rowen et al. (2026) for the value set.
 }
 \examples{
-# A table in the DSU's form, two states only (use the DSU's own file)
+pex_eq5d_map(c("11111", "21232", "33333"), age = 60, sex = "female")
+pex_eq5d_map(c("11111", "21232"), age = 70, sex = "male", from = "5L")
+pex_eq5d_map(0.692, age = 40, sex = "male", bwidth = "default")
+
+# The DSU's table of another country, here a made-up one in its form
 bands <- c("18-34", "35-44", "45-54", "55-64", "65+")
 tab <- expand.grid(state = c("11111", "21111"), band = bands, male = 0:1,
                    stringsAsFactors = FALSE)
@@ -70,7 +86,6 @@ dsu <- data.frame(
   `_EUUKcopula` = ifelse(tab$state == "11111", 0.98, 0.9) - 0.001 * tab$male,
   check.names = FALSE)
 pex_eq5d_map(c("11111", "21111"), age = 60, sex = "female", table = dsu)
-pex_eq5d_map(0.95, age = 70, sex = "male", table = dsu, bwidth = "default")
 }
 \references{
 Hernández Alava M, Pudney S, Wailoo A (2023). Estimating the

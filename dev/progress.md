@@ -826,6 +826,13 @@ pass, if its licence allows.
   and 1510 means of every band and sex). Tests: test-pex_utility_norms_f.R
   (the mapping) and test-pex_app_f.R (the tool), run once. Changed tests:
   none.
+- The owner's choice L49 (a), "2a" (31 December 2026), before the merge:
+  the UK's columns of the DSU's two tables shipped, unchanged
+  (inst/pexeasy/eq5d_map_uk.rds, tools/build_eq5d_map.R, inst/COPYRIGHTS),
+  the default of `table`; the app maps from them, so its upload and the
+  larger upload limit went again. The DSU's own R function, run on its test
+  file and 240 random cases, gives PExEasy's results exactly. This round's
+  own new tests, not yet on main, were rewritten for the built-in tables.
 
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
