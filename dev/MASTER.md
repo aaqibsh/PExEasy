@@ -5,7 +5,8 @@ and release, what waits until after the release, the known gaps of the code, wha
 cancelled, and what is done. Claude keeps it. Item numbers never change, so items can be
 picked by number; done and cancelled items keep theirs, as decisions and notes cite them.
 
-**Waiting on you:** the authors' names and the description (T18); your checks, trial and pilot (T11 to T14 and
+**Waiting on you:** which of the survey's missing features to build before the testing pass
+(L50, section 1); the authors' names and the description (T18); your checks, trial and pilot (T11 to T14 and
 T16); your call to start the testing pass, once the work in section 1 is done.
 
 **The release waits on:** the testing pass (T1 to T7), the checks by hand (T8 to T10), your
@@ -39,9 +40,14 @@ or more.
 
 ### Waiting on your choice
 
-Nothing waits on your choice. Your answers of 31 December 2026: L47 (b), L42 (a), L48 (c), L49
-(a) and 256 (a), the value dossiers as one web page file without scripts, the reason for that
-given up front, all built (section 6, "Built before the testing pass").
+One choice: which of the survey's 42 features PExEasy lacks to build before the testing pass
+(L50). Your answers of 31 December 2026: L47 (b), L42 (a), L48 (c), L49 (a) and 256 (a), the
+value dossiers as one web page file without scripts, the reason for that given up front, all
+built (section 6, "Built before the testing pass").
+
+| # | Choice | The options, and Claude's view | Status |
+|---|---|---|---|
+| L50 | The survey's features PExEasy lacks, before the testing pass | Of the 42 (T30): six worth building now, D19 (parameters linked to cells of the user's own workbook, M), M14 (stop a step-by-step run when a formula is true, S-M), M29 (merge two edited copies of a model against their original, M), K14 (the live workbook's PSA with 95% intervals and the probability of a positive net benefit, S), L52 (memory in pex_profile(), S) and H37 (R functions run before or after each PSA sample or run, S); six not worth it before the release (C31, C38, C41, L13, A18, F08); four that would break the safe formulas or self-contained files (C26, L39, L40, D18); eight that do not fit an R package and private browser app (L35, L43, M30, M31, M33, L05, M27, L33); twelve by your standing choices or not for a free tool (L04, L15, L51, C43, C37, N02 to N07, N10); six for people, not code (N08, N11, N19, N20, N21, N22). (a) Build the six, value first. (b) Only D19, M14 and M29. (c) None: the testing pass sooner. Claude's view: (a). | Waiting on you |
 
 Taken as Claude advised, unless you say otherwise: item 86 closed with no change (a compiled
 engine for the desktop only would break one source for two builds); the limits of
