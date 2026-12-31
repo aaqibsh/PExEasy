@@ -8,8 +8,7 @@ pex_outcomes(x, comparator = NULL)
 }
 \arguments{
 \item{x}{A \code{pex_results} object from \code{\link[=pex_run]{pex_run()}} or a \code{pex_psa} object from
-\code{\link[=pex_run_psa]{pex_run_psa()}} of a Markov model, partitioned survival model or decision
-tree, or a \code{pex_results} object of a simulation.}
+\code{\link[=pex_run_psa]{pex_run_psa()}}.}
 
 \item{comparator}{Name of the strategy the differences are from; by default
 the model's comparator.}
@@ -46,9 +45,10 @@ as it counts costs: in each state per cycle or per year (\code{unit}), on
 entering a state and at the start, discounted at the effects' rate when
 its \code{discount} is \code{TRUE}. A simulation compares its outcomes of kind
 \code{"other"} whose column \code{better} (of the \code{outcomes} section) is \code{"fewer"}
-or \code{"more"}, as the simulation counts them (L34). \code{\link[=pex_tornado]{pex_tornado()}} and
-\code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} give the one-way and scenario analyses of an
-outcome's difference and of the cost of each one avoided or gained.
+or \code{"more"}, as the simulation counts them, in its base case and in each
+PSA sample (L34). \code{\link[=pex_tornado]{pex_tornado()}} and \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} give the
+one-way and scenario analyses of an outcome's difference and of the cost of
+each one avoided or gained, for every model type.
 }
 \examples{
 res <- pex_run(pex_example("tegaderm_tree"))

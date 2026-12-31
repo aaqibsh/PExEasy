@@ -189,3 +189,41 @@ test_that("a simulation compares its outcomes of kind other in their own units (
   m$outcomes$better <- ""
   expect_error(pex_outcomes(res <- pex_run(pex_example("exacerbations"))), "set 'better'")
 })
+test_that("a simulation's PSA, DSA and scenarios keep its outcomes in their own units (L34)", {
+  m <- pex_example("exacerbations")
+  item <- m$items[m$items$name == "c_event", ]
+  item$name <- "exac"
+  item$expression <- "0"
+  m$items <- rbind(m$items, item)
+  r <- m$reactions[m$reactions$target == "c_event", ]
+  r$target <- "exac"
+  r$expression <- "1"
+  m$reactions <- rbind(m$reactions, r)
+  oc <- m$outcomes[m$outcomes$variable == "c_event", ]
+  oc$variable <- "exac"
+  oc$kind <- "other"
+  oc$better <- "fewer"
+  m$outcomes <- rbind(m$outcomes, oc)
+  m$settings$patients <- 100L
+  psa <- pex_run_psa(m, n_sim = 6, seed = 7)
+  expect_equal(dim(psa$natural_outcomes), c(6L, 1L, 2L))
+  o <- pex_outcomes(psa)
+  expect_equal(o$mean, colMeans(psa$natural_outcomes[, 1L, ]), ignore_attr = TRUE)
+  st <- .pex_psa_start(m, .pex_psa_begin(m), 6, 7)
+  jobs <- lapply(list(4:6, 1:3), \(rows) {
+    .pex_des_worker_job(list(prep = st$prep, pm = st$pm, rows = rows))
+  })
+  merged <- .pex_psa_end(st, list(.pex_des_merge_jobs(jobs, 6, st$prep$strategies)))
+  expect_identical(merged$natural_outcomes, psa$natural_outcomes)
+  base <- pex_run(m)
+  v <- base$outcomes$value[base$outcomes$variable == "exac"]
+  dsa <- pex_run_dsa(m)
+  expect_equal(unname(dsa$base_outcomes[, "exac"]), v)
+  tor <- pex_tornado(dsa, "new_treatment", outcome = "cost_per_outcome", natural = "exac")
+  expect_equal(tor$base_result[1L], diff(base$summary$cost) / (v[1L] - v[2L]))
+  m$scenarios <- data.frame(scenario = "Cheaper", input = "c_exac", value = "500")
+  sc <- pex_compare_scenarios(pex_run_scenarios(m), natural = "exac")
+  expect_equal(sc$cost_per_outcome[sc$scenario == "Base case"], tor$base_result[1L])
+  expect_false(isTRUE(all.equal(sc$cost_per_outcome[1L], sc$cost_per_outcome[2L])))
+})
+

@@ -5,8 +5,9 @@ and release, what waits until after the release, the known gaps of the code, wha
 cancelled, and what is done. Claude keeps it. Item numbers never change, so items can be
 picked by number; done and cancelled items keep theirs, as decisions and notes cite them.
 
-**Waiting on you:** the authors' names and the description (T18); your checks, trial and pilot
-(T11 to T14 and T16); your call to start the testing pass, once the work in section 1 is done.
+**Waiting on you:** two choices found while building (section 1: the builder's queues and L42);
+the authors' names and the description (T18); your checks, trial and pilot (T11 to T14 and
+T16); your call to start the testing pass, once the work in section 1 is done.
 
 **The release waits on:** the testing pass (T1 to T7), the checks by hand (T8 to T10), your
 checks, trial and pilot (T11 to T16), the names and the description (T18), and the tutorial
@@ -20,7 +21,8 @@ testing pass starts only on your call, once the work before it is done (31 Decem
 
 Last change, 31 December 2026: your answers to every open choice (section 1, "To build now");
 next_event_time() on the patient's own clock with arrivals (D389, round 1); characteristics
-gained during the builder's simulations (D390, round 2a); your rule that the
+gained during the builder's simulations (D390, round 2a); a simulation's PSA, DSA and
+scenarios with its outcomes in their own units (D391, round 3, L34 closed); your rule that the
 testing pass starts on your call; T29 marked done (main is protected); the survey's recount
 renumbered T30, as T20 was taken. Before, on 30 December
 2026: the live Excel model done where feasible (72); the engine profiled, with no change (86);
@@ -35,7 +37,13 @@ or more.
 
 ### Waiting on your choice
 
-Nothing now: you answered every open choice on 31 December 2026 (below).
+Two choices found while building on 31 December 2026, each showing a limit; Claude's view is in
+each row. You answered every earlier choice on 31 December 2026 (below).
+
+| # | Choice | The options, and Claude's view | Status |
+|---|---|---|---|
+| L47 | The builder's queues and the order of random numbers | A queue needs the patients on one clock (constrained), where PExEasy warns of each random draw in a reaction: a person's wait can change the order of their events, so after a wait the strategies can give the same person different random numbers. Results stay unbiased; differences between strategies get noisier. (a) Build the queues and accept: the builder's queue models carry those warnings, explained in their description. (b) Add random numbers kept per kind of event for each person, a new formula function that constrained models can use (an engine and macro change, about a batch or two; existing models unchanged), so that a wait changes no other event's numbers and the warning does not apply. (c) Leave queues on the simulation pages, where they are complete. Claude's view: (b), if queues are wanted in the builder for 1.0; otherwise (c). | Waiting on you |
+| L42 | Each person's covariates in the builder | The builder's simulations take no fitted curves: each move is a yearly number. Each person's covariates need curves first: a move from a fitted curve (the fit page's or R's), read at each person's age and characteristics, with option (a)'s new draws through the curve. (a) Build it now, before the testing pass (size L, several batches). (b) After the release. (c) Never in the builder: fits with covariates already work on the simulation pages, whose formulas use each patient's values. Claude's view: (b); the builder is for simpler models, and the simulation pages already do it. | Waiting on you |
 
 Taken as Claude advised, unless you say otherwise: item 86 closed with no change (a compiled
 engine for the desktop only would break one source for two builds); the limits of
@@ -51,9 +59,9 @@ pass, on your call.
 |---|---|---|---|---|
 | D330 | next_event_time() with arrivals | The patient's own clock, as every other time in formulas (D389). | S | Done (round 1) |
 | L47 | The builder's characteristics that change | Option (a): when a person's risk factor changes partway through a health state, the times of the events they are waiting for are drawn again from the new risk, each person keeping their luck (exact, as the simulation pages work), through first-year rates, effect durations and fading. The others were (b) a check and new draw once a year and (c) characteristics that change costs and quality of life only. Characteristics gained by year or at an event (D390). | M | Done (round 2a) |
-| L47 | Queues in the builder | Simple queues: a number of places, first come first served. | M | To do (round 2b) |
-| L42 | Each patient's covariates in the builder | Fits with covariates evaluated at each person's age and characteristics. Larger than first thought: the builder's simulations take no fitted curves yet, so this adds curves to them (round 2c). | L | To do (round 2c) |
-| L34 | The rest of L34 | A simulation's PSA, DSA and scenarios with outcomes in their own units, now. | S-M | To do |
+| L47 | Queues in the builder | Simple queues: a number of places, first come first served. Waits on your choice above (the order of random numbers). | M | Waiting on you |
+| L42 | Each patient's covariates in the builder | Fits with covariates evaluated at each person's age and characteristics. Larger than first thought: the builder's simulations take no fitted curves yet, so this adds curves to them. Waits on your choice above. | L | Waiting on you |
+| L34 | The rest of L34 | A simulation's PSA, DSA and scenarios with outcomes in their own units (D391). | S-M | Done (round 3) |
 | 72 | The live Excel model's open points | (1) A general population's table by sex for a cohort model's risk of death or utilities, taken with the cohort's share of men and mixed by the share of each sex still alive, in the engine and the workbook (option B; "2b is fine because we are both detailed strong and also ethics or right"). (2) Resources in a simulation that is not constrained refused in plain words, as the workbook does. (3) R's four rejection draws (gamma, beta, Poisson, binomial) ported to the macro, and streams for patients who share resources; kept as the sheets say: the two-way PSA's probabilities as PExEasy's numbers, a simulation's threshold to 1e-6 and the refusal of circular calculations. | M | To do |
 | L39 | The UK's EQ-5D-5L value set of 2026 in `pex_eq5d()` | If its licence and form allow (NICE adopted it in August 2026, and the utility norms use it); the 5L to 3L mapping and other countries' sets after the release, as users ask. No national unit costs shipped (L46). | S | To do |
 | T8, T9, L37 | The data checks | Before the testing pass, as they change data the tests then check. | S | To do |
@@ -173,7 +181,6 @@ and 3; closed gaps are under Done.
 
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
-| L34 | A simulation's outcomes in their own units in its PSA, DSA and scenarios | `pex_outcomes()` compares a simulation's outcomes of kind "other" given a direction (column `better`) in its base case, and the one-way and scenario analyses give a cohort model's or tree's outcomes in their own units, with the cost of each one avoided (D387); a simulation's PSA, DSA and scenarios do not yet. | Partial | With the simulation analyses' outputs |
 | L39 | EQ-5D: two built-in value sets and no 5L-3L mapping | `pex_eq5d()` has the UK 3L and England 5L built in and takes other additive sets as lists; the 5L to 3L mapping (NICE DSU) is not included. | Not built yet | The UK's 2026 value set before the testing pass if its licence allows; the mapping and other countries' sets after the release, as users ask (your choice, 31 December 2026) |
 | L42 | Covariate fits give curves at the average patient | `pex_fit_survival(standardize = TRUE)` gives standardised curves over the data's people, as `pex_survival_fit(standardize =)` (11.208); the simulation builder's use of each patient's covariates waits with L47. | Partial | Builder part with L47, before the testing pass |
 | L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Keep: no national lists shipped, as their licences and yearly updates would put stale or unlicensed figures into models (D317; your choice, 31 December 2026) |
@@ -538,5 +545,6 @@ items* is ticked.
 | L38 | Simulations count every cost category | A simulation's cost outcomes have a perspective: the payer's leaves society's out of the totals, the patients and the years (11.205, D278). | Done |
 | L40 | Cycles of different lengths in one run | Closed: cycles that change length within a run (item 137, D353). | Done |
 | L43 | Relative survival curves are combined by hand | `pex_combine_relative()` rewrites a relative curve's formulas with the model's life table: survival times the population's, probabilities combined with its cycle's risk of death (11.207). | Done |
+| L34 | A simulation's outcomes in their own units in its PSA, DSA and scenarios | Closed: the engine keeps each run's totals, so a simulation's PSA, one-way and scenario analyses give its outcomes of kind "other" with a direction, as the other model types do (round 3, D391). | Done |
 | L44 | Treatment switching by RPSFTM only | `pex_ipcw()` adds inverse probability of censoring weights (switching at the ends of periods by logistic regression, apart at the moment of becoming eligible; stabilised by the share not yet switched; a weighted Cox model in base R), `pex_switching_bootstrap()` the bootstrap of RPSFTM, the two-stage method or IPCW, and the first two give the hazard ratio of their adjusted data; the fit page offers all three (D386). | Done |
 | L45 | Plots restyled by colour only | `pex_plot_frame()` and the setting *Downloaded plots* give plots a title and axis ranges of one's own (11.206); plots without axes keep theirs. | Done |

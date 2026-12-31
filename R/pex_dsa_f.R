@@ -279,7 +279,7 @@ pex_tornado <- function(dsa, intervention, comparator = NULL,
 # that makes more of the effect better; NULL for the outcomes of QALYs.
 .pex_natural_choice <- function(model, outcome, natural, kept, fn) {
   if (!outcome %in% c("inc_outcome", "cost_per_outcome")) return(NULL)
-  no <- model$natural_outcomes
+  no <- .pex_natural_list(model)
   if (is.null(natural) || !is.character(natural) || length(natural) != 1L ||
       !natural %in% no$name) {
     stop(fn, "(): give 'natural', the name of one of the model's outcomes counted in their ",

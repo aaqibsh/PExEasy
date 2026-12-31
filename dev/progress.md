@@ -461,6 +461,24 @@ larger than first thought: the builder's simulations take no curves yet).
   blocks of characteristics (76), the new block of test-pex_des_f.R and of
   test-pex_xlsx_sim_f.R.
 
+### Round 3: a simulation's PSA, DSA and scenarios with outcomes in their own units (L34, D391)
+
+- Plan: the engine keeps each run's totals of the outcomes of kind "other"
+  with a direction (`oc_disc`, `oc_undisc`); `.pex_psa_end()` puts a
+  simulation's into `natural_outcomes`, so the browser workers' jobs and
+  merge carry them; `pex_outcomes()` takes a simulation's PSA;
+  `.pex_counted_outcomes()` and `.pex_natural_choice()` read
+  `.pex_natural_list()`, for every model type; the app's DSA list and
+  scenario table use it. Checks: the exacerbations example with
+  exacerbations counted, the workers' merge, every example before and after.
+- Result (31 December 2026): the PSA keeps the counts (6 samples, 2
+  strategies), pex_outcomes()'s means equal them, the workers' merged PSA is
+  identical to the PSA, the DSA's base counts equal pex_run()'s, and the
+  tornado's and scenarios' base cost per exacerbation avoided equal the base
+  case's; the 35 examples identical. Tests run once: the new block of
+  test-pex_outcomes_f.R and the whole file (12 blocks, 62 expectations,
+  none failing), and the browser workers' block of test-pex_des_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
