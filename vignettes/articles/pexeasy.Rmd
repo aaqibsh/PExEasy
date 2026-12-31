@@ -128,7 +128,8 @@ eight steps:
 5. What changes the risks: a hazard ratio for each move and a rate
    ratio for each event, of each strategy against the first and, in a
    simulation, of each characteristic of step 3, with the number of 100
-   people who have it.
+   people who have it at the start and whether people gain it during the
+   simulation.
 6. The yearly cost of care in each state and what each strategy adds;
    one-off costs: what each strategy costs at the start, such as an
    operation, what arriving in a state costs, such as the acute care of
@@ -264,7 +265,16 @@ the strategies, without interactions. The items `hr_person_<from>_<to>`,
 `hr_person_other_death` and `rr_person_<event>` hold each person's
 products. Characteristics change risks only: give costs or qualities of
 life that differ by characteristic in *7. Reactions and outcomes*, from
-`has_<characteristic>`. The review asks about a characteristic that
+`has_<characteristic>`. People can also gain a characteristic during the
+simulation, in any state: of 100 people without it, how many gain it in a
+year, and an event of step 2 at which they gain it, the first time it
+happens to them. From when a person gains it, its ratios hold for them
+(`with_<characteristic>` is 1), and the times of the moves, the death from
+other causes and the events they are waiting for are drawn again from the
+new risks, each person keeping their luck: what is left of each time's
+cumulative hazard is used up at the new rate, with no new random number,
+through the years of a strategy's effect, its fading and the life table
+(D390). The review asks about a characteristic that
 nobody has, that everybody has or that changes no risk, and it checks
 the limit of 52 events a year for the people whose characteristics raise
 an event the most. A Markov model follows one group, so it has no

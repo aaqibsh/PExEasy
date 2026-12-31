@@ -3748,6 +3748,128 @@ Private Function PexFindInterval(ByVal x As Variant, ByVal vec As Variant, _
     PexFindInterval = CDbl(i)
 End Function
 
+' qpiecewise() and hpiecewise() (D237, D390), as R computes them: yearly
+' rates rates(k) from times(k) until times(k + 1), the last after the last
+' time, each times hr. PexQpiecewise gives the time from `from` that uses up
+' the cumulative hazard -log(1 - u), or `hazard` where u is Empty;
+' PexHpiecewise the cumulative hazard from `from` to toTime. A rate of
+' PEX_INF or more is R's Inf.
+Private Sub PexPiecewiseCheck(ByVal fn As String, ByVal tv As Variant, ByVal rv As Variant, _
+        ByVal from As Variant, ByVal hr As Variant)
+    Dim n As Long, k As Long
+    n = PexLength(tv)
+    If n = 0 Or n <> PexLength(rv) Then
+        PexStop fn & "(): 'times' and 'rates' must be numbers, as many of each, the times finite."
+    End If
+    For k = 1 To n
+        If IsNull(PexNth(tv, k)) Or IsNull(PexNth(rv, k)) Then
+            PexStop fn & "(): 'times' and 'rates' must be numbers, as many of each, the times finite."
+        End If
+        If Abs(PexNth(tv, k)) >= PEX_INF Then
+            PexStop fn & "(): 'times' and 'rates' must be numbers, as many of each, the times finite."
+        End If
+        If k > 1 Then
+            If PexNth(tv, k) <= PexNth(tv, k - 1) Then PexStop fn & "(): 'times' must increase."
+        End If
+        If PexNth(rv, k) < 0 Then
+            PexStop fn & "(): 'rates' must be 0 or more (Inf for certain death)."
+        End If
+    Next k
+    If IsNull(from) Then PexStop fn & "(): 'from' must be a finite number at or after the first time."
+    If Abs(from) >= PEX_INF Or from < PexNth(tv, 1) Then
+        PexStop fn & "(): 'from' must be a finite number at or after the first time."
+    End If
+    If IsNull(hr) Then PexStop fn & "(): 'hr' must be a finite number of 0 or more."
+    If hr < 0 Or hr >= PEX_INF Then PexStop fn & "(): 'hr' must be a finite number of 0 or more."
+End Sub
+
+Private Function PexQpiecewise(ByVal u As Variant, ByVal times As Variant, _
+        ByVal rates As Variant, ByVal from As Variant, ByVal hr As Variant, _
+        ByVal hazard As Variant) As Variant
+    Dim tv As Variant, rv As Variant, n As Long, k As Long
+    Dim need As Double, at As Double, rate As Double, used As Double, ends As Double
+    tv = PexC(Array(times))
+    rv = PexC(Array(rates))
+    n = PexLength(tv)
+    If n > 0 And IsEmpty(from) Then from = PexNth(tv, 1)
+    PexPiecewiseCheck "qpiecewise", tv, rv, from, hr
+    If IsEmpty(hazard) Then
+        If IsEmpty(u) Then PexStop "qpiecewise(): 'u' must be a number from 0 to 1."
+        If IsNull(u) Then PexStop "qpiecewise(): 'u' must be a number from 0 to 1."
+        If u < 0 Or u > 1 Then PexStop "qpiecewise(): 'u' must be a number from 0 to 1."
+        If u = 1 Then need = PEX_INF Else need = -PexLog1p(-u)
+    Else
+        If Not IsEmpty(u) Then PexStop "qpiecewise(): give 'u' or 'hazard', not both."
+        If IsNull(hazard) Then
+            PexStop "qpiecewise(): 'hazard' must be a cumulative hazard of 0 or more."
+        ElseIf hazard < 0 Then
+            PexStop "qpiecewise(): 'hazard' must be a cumulative hazard of 0 or more."
+        End If
+        need = hazard
+    End If
+    If need = 0 Then
+        PexQpiecewise = 0#
+        Exit Function
+    End If
+    PexQpiecewise = PEX_INF
+    If hr = 0 Then Exit Function
+    k = 0
+    For n = 1 To PexLength(tv)
+        If PexNth(tv, n) <= from Then k = n
+    Next n
+    n = PexLength(tv)
+    at = from
+    Do While k <= n
+        If PexNth(rv, k) >= PEX_INF Then
+            PexQpiecewise = at - from
+            Exit Function
+        End If
+        rate = PexNth(rv, k) * hr
+        If k = n Then
+            ' The last rate holds for ever: any rate above 0 uses the hazard up.
+            If rate > 0 And need < PEX_INF Then PexQpiecewise = at - from + need / rate
+            Exit Function
+        End If
+        ends = PexNth(tv, k + 1)
+        If rate = 0 Then used = 0 Else used = rate * (ends - at)
+        If used >= need Then
+            PexQpiecewise = at - from + need / rate
+            Exit Function
+        End If
+        need = need - used
+        at = ends
+        k = k + 1
+    Loop
+End Function
+
+Private Function PexHpiecewise(ByVal from As Variant, ByVal toTime As Variant, _
+        ByVal times As Variant, ByVal rates As Variant, ByVal hr As Variant) As Variant
+    Dim tv As Variant, rv As Variant, n As Long, k As Long
+    Dim total As Double, lo As Double, hi As Double, ends As Double
+    tv = PexC(Array(times))
+    rv = PexC(Array(rates))
+    PexPiecewiseCheck "hpiecewise", tv, rv, from, hr
+    If IsNull(toTime) Then PexStop "hpiecewise(): 'to' must be a number."
+    If toTime < from Then PexStop "hpiecewise(): 'to' must be at or after 'from'."
+    n = PexLength(tv)
+    total = 0
+    For k = 1 To n
+        If k < n Then ends = PexNth(tv, k + 1) Else ends = PEX_INF
+        lo = PexNth(tv, k)
+        If from > lo Then lo = from
+        hi = ends
+        If toTime < hi Then hi = toTime
+        If hi - lo > 0 And PexNth(rv, k) > 0 Then
+            If PexNth(rv, k) >= PEX_INF Or hi >= PEX_INF Then
+                If hr = 0 Then PexHpiecewise = 0# Else PexHpiecewise = PEX_INF
+                Exit Function
+            End If
+            total = total + PexNth(rv, k) * (hi - lo)
+        End If
+    Next k
+    If hr = 0 Then PexHpiecewise = 0# Else PexHpiecewise = hr * total
+End Function
+
 ' A matrix of one row as the vector of its values (R's arithmetic on it gives
 ' the same values in the same order).
 Private Function PexRowVector(ByVal x As Variant) As Variant

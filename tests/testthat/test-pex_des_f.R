@@ -2354,6 +2354,29 @@ test_that("qpiecewise() draws times from rates that change at given times", {
   expect_error(qpiecewise(0.5, 0, -0.1), "'rates' must be 0 or more")
 })
 
+test_that("hpiecewise() and qpiecewise(hazard =) give back each other's times (D390)", {
+  times <- c(0, 2, 5)
+  rates <- c(0.1, 0.5, 0.2)
+  expect_equal(hpiecewise(1, 6, times, rates), 0.1 + 1.5 + 0.2)
+  expect_equal(hpiecewise(1, 6, times, rates, hr = 2), 2 * 1.8)
+  expect_identical(hpiecewise(3, 3, times, rates), 0)
+  expect_identical(hpiecewise(3, Inf, times, rates), Inf)
+  expect_identical(hpiecewise(3, Inf, times, rates, hr = 0), 0)
+  expect_identical(hpiecewise(0, 2, c(0, 1), c(0.1, Inf)), Inf)
+  from <- c(0, 1.5, 4)
+  to <- from + c(0.3, 2.2, 9)
+  h <- hpiecewise(from, to, times, rates, hr = 1.7)
+  expect_equal(qpiecewise(times = times, rates = rates, from = from, hr = 1.7, hazard = h),
+               to - from)
+  u <- c(0.05, 0.3, 0.99)
+  expect_equal(qpiecewise(times = times, rates = rates, from = 1, hazard = -log1p(-u)),
+               qpiecewise(u, times, rates, from = 1))
+  expect_lt(qpiecewise(times = times, rates = rates, hazard = 44), Inf)
+  expect_error(hpiecewise(3, 2, times, rates), "'to' must be at or after 'from'")
+  expect_error(qpiecewise(0.5, times, rates, hazard = 1), "not both")
+  expect_error(qpiecewise(times = times, rates = rates, hazard = -1), "'hazard' must be")
+})
+
 test_that("qtimecov() gives no warning about its steps, and refuses dt or max_time of 0", {
   m <- pex_test_des()
   m$items <- rbind(m$items, data.frame(

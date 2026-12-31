@@ -437,6 +437,36 @@ live_models <- function() {
     m$resources$schedule[1L] <- "1: 30; 3: 80; 6: 50"
     m
   })
+  # Builder simulations whose people gain characteristics, by year and at an
+  # event (L47, D390): each kind of time drawn again keeping the person's
+  # luck (moves with effects that end and fade, death from other causes by a
+  # life table or Gompertz's law, events).
+  wizard_gain <- function(death) {
+    m <- .pex_wizard_model(list(
+      name = "Gains", type = "des", strategies = c("No statin", "Statin"),
+      states = c("Healthy", "Sick", "Dead"), start = "Healthy", age = 60, age_sd = 5,
+      other_death = 1,
+      life_table = if (death == "life") list(country = "GBR", sex = "both", share = 0.5),
+      horizon = 10, cycle = "year", patients = 300,
+      moves = data.frame(from = c("Healthy", "Healthy", "Sick"), to = c("Sick", "Dead", "Dead"),
+                         number = c(10, 2, 20)),
+      effects = data.frame(strategy = "Statin", from = c("Healthy", "Sick"),
+                           to = c("Sick", "Dead"), hr = c(0.5, 0.7)),
+      effect_years = c(Statin = 3), effect_fade = c(Statin = 2),
+      state_costs = c(Healthy = 100, Sick = 2000), utilities = c(Healthy = 0.9, Sick = 0.6),
+      events = "Fall", event_rates = data.frame(event = "Fall", state = c("Healthy", "Sick"),
+                                                rate = c(0.5, 1)),
+      event_effects = data.frame(strategy = "Statin", event = "Fall", rr = 0.5),
+      currency = "EUR", discount = 3, wtp = 30000, traits = c("Woman", "Smoker"),
+      trait_shares = c(Woman = 50, Smoker = 20),
+      trait_effects = data.frame(trait = c("Woman", "Smoker", "Smoker"),
+                                 from = c("Healthy", "Healthy", "Sick"),
+                                 to = c("Sick", "Sick", "Dead"), hr = c(0.8, 2, 1.5)),
+      trait_other = c(Smoker = 2),
+      trait_event_effects = data.frame(trait = "Smoker", event = "Fall", rr = 1.5),
+      trait_gains = c(Smoker = 10), trait_gain_events = c(Woman = "Fall")))
+    m
+  }
   # Stage 6d: patients who arrive over time (D330), at random and in turn
   # (with outcomes counted per cycle, whose cycles start at the arrival).
   arriving <- function(ex, arrival) {
@@ -502,6 +532,8 @@ live_models <- function() {
     cycles_sim_arrival = arriving("cycles_sim", "(patient %% 3) * 1.5"),
     # next_event_time() on the patient's clock with arrivals (D389).
     scotcvd_sim_arrival = arriving("scotcvd_sim", "(patient %% 4) * 0.75"),
+    wizard_gain_life = wizard_gain("life"),
+    wizard_gain_gompertz = wizard_gain("gompertz"),
     ssd_sim_changes = ssd_sim_changes,
     ssd_sim_changes_backward = ssd_sim_changes_backward,
     ssd_sim_shared = shared(pex_example("ssd_sim")),

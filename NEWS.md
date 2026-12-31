@@ -1,5 +1,8 @@
 # PExEasy 1.0.0
 
+* Simulation formulas take `hpiecewise()`, the cumulative hazard between two times of the rates that `qpiecewise()` takes, and `qpiecewise(hazard =)`, the time that uses up a cumulative hazard, to draw a time again when a hazard ratio changes (D390).
+* Live workbooks of the builder's simulations that use a life table can now be written: the macro computes `qpiecewise()`, and the new `hpiecewise()`, as R does (D390).
+* The step-by-step builder's simulations take characteristics that people gain during the simulation: of 100 people without one, how many gain it in a year, or an event at which they gain it; from then its ratios hold for them, and the times of the moves, deaths and events they wait for are drawn again from the new risks, each person keeping their luck (L47, D390).
 * Simulations whose patients arrive over time: `next_event_time()` now gives the time of the patient's next event since the patient arrived, as `time` and `get_event()` do, in PExEasy and in the live workbook; it gave the time on the analysis's clock, so `next_event_time() - time` was too large by the arrival time (D389).
 * The builders' step 8 writes average costs as the results do, with the currency before the amount (₹163,787 or EUR 163,787) where it came after.
 * The acceptability curves reach past the model's threshold: a threshold set in the app or by a builder above the curves' highest threshold raises it to a round number at least twice the threshold, where it stayed at 100,000 and hid a threshold of 200,000; a model opened keeps its own.

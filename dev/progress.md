@@ -394,6 +394,73 @@ set; T8, T9 and L37; T30 and T22.
   of test-pex_xlsx_sim_f.R (9). Found: no_cycles_sim cannot take arrivals
   as it stands (its cycles start at the run level, which D330 refuses).
 
+### Round 2a: characteristics gained during a builder simulation (L47, option (a))
+
+Round 2 is split in three, a pull request each: 2a the characteristics people
+gain, 2b simple queues, 2c L42 (fitted curves with each person's covariates,
+larger than first thought: the builder's simulations take no curves yet).
+
+- Spec (the owner's option (a)): when a person gains a characteristic partway
+  through a health state, the times of the moves, the death from other
+  causes and the events they are waiting for are drawn again from the new
+  risks, each person keeping their luck (their random numbers).
+- Answers: step 5's characteristics get `trait_gains` (of 100 people without
+  it, how many gain it in a year, in any living state) and
+  `trait_gain_events` (an event of step 2 at which people gain it, the first
+  time it happens to them); both may be given. Checks: a number from 0 to
+  below 100; an event that happens somewhere. Simulations only (the
+  builder's Markov models take no characteristics, L12).
+- The model: a parameter `p_gain_<key>` and a calculation `r_gain_<key>`;
+  a patient-level item of the time of gaining it, `qexp(runif(1), rate)`,
+  the same in every strategy; an item `with_<key>` (patient_strategy, at
+  first `has_<key>`); the person's ratios of moves and events that the
+  characteristic changes become patient_strategy items (the ratio of death
+  from other causes stays patient level: it serves the first draw alone);
+  an event `gain_<key>`, scheduled at the start for people without it, and
+  at the trigger event (after its count is set, for those who have it then).
+- The event `gain_<key>`: `with_<key>` set to 1, the ratios set again; then
+  each pending move of the person's state that the characteristic changes,
+  each strategy's formula by its hazard shape g(s) (the strategy's hazard
+  ratio while its effect lasts, fading, 1 after): what is left of the
+  cumulative hazard, J = integral of g from now to the pending time, divided
+  by the characteristic's hazard ratio, then the time at which the new
+  hazard uses it up (draw_move's inverse with a rate of 1); a constant g
+  gives time + (T - time) / hr. Death from other causes: Gompertz,
+  log(1 + (exp(s (T - time)) - 1) / hr) / s; a life table, qpiecewise() of
+  1 - exp(-J / hr) from the age now, J from a new `hpiecewise()`, the
+  cumulative hazard between two times. Events of step 2: their rate times
+  the rate ratio, the pending time time + (T - time) / rr. Rows only where a
+  ratio is not 1; conditions on the state and `has_event(, exclude_inf =
+  TRUE)` (an event pending at Inf stays there, and the macro's 1E+300 does
+  not overflow).
+- The workbook: the macro translates qpiecewise() and hpiecewise() (builder
+  simulations with a life table could not be written live before).
+- Checks: the redraw formulas evaluated against numerical integration and
+  root finding; the share who move by a time against the closed form for a
+  constant hazard that changes at an exponential time; the structure of the
+  model; a builder model with every kind in LibreOffice, patient by patient.
+- Plan review against the spec: luck kept (no new random number at a gain;
+  the gain's own draw at the patient level); every hazard the builder makes
+  covered (constant, piecewise, fading, Gompertz, life table, events); rows
+  only where a ratio changes, so models without gains are unchanged.
+- Found while testing: R's `$` read `trait_gain` as `trait_gain_event` when
+  only the event was given (partial matching), so the answers are named
+  `trait_gains` and `trait_gain_events`, neither the start of the other.
+  The macro had no qpiecewise(), so builder simulations with a life table
+  could not be written live before this round.
+- Result (31 December 2026): the redraw formulas match numerical
+  integration and root finding in 112 cases (to 1e-9); the share alive at 5
+  years matches the closed form (4,000 people, within 4 standard errors,
+  and 10 or more from the share without gains); nine builder models without
+  gains identical before and after; the 35 examples identical; qpiecewise()
+  identical to before for u, and hpiecewise() equal to a sum by hand to
+  2e-16. LibreOffice: wizard_gain_life and wizard_gain_gompertz (300
+  people each, about 10,000 random numbers) match PExEasy patient by patient
+  (1.0e-14, 1.2e-14). Tests run once: the new blocks of
+  test-pex_app_wizard_f.R (8 blocks, 157 expectations) with the seven older
+  blocks of characteristics (76), the new block of test-pex_des_f.R and of
+  test-pex_xlsx_sim_f.R.
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
