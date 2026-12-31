@@ -500,6 +500,8 @@ live_models <- function() {
     ssd_sim_tables = ssd_sim_tables,
     ssd_sim_arrival = arriving("ssd_sim", "runif(1, 0, 4)"),
     cycles_sim_arrival = arriving("cycles_sim", "(patient %% 3) * 1.5"),
+    # next_event_time() on the patient's clock with arrivals (D389).
+    scotcvd_sim_arrival = arriving("scotcvd_sim", "(patient %% 4) * 0.75"),
     ssd_sim_changes = ssd_sim_changes,
     ssd_sim_changes_backward = ssd_sim_changes_backward,
     ssd_sim_shared = shared(pex_example("ssd_sim")),
@@ -601,7 +603,7 @@ sim_patients <- 1000L
 # through each month (LibreOffice takes about 1.4 seconds a patient), and on
 # one clock each patient's random streams are kept between its events; the
 # variants of stage 7 run fewer patients to keep the check short.
-sim_patients_at_most <- list(scotcvd_sim = 150L, streams_sim_shared = 200L, beds_sim_plan = 200L,
+sim_patients_at_most <- list(scotcvd_sim = 150L, scotcvd_sim_arrival = 100L, streams_sim_shared = 200L, beds_sim_plan = 200L,
                              carers_sim_groups = 300L)
 sim_changes <- list(ssd_sim_changed = list(base = "ssd_sim", parameter = "HR_int", value = 0.6),
                     sick_sicker_microsim_changed = list(base = "sick_sicker_microsim",

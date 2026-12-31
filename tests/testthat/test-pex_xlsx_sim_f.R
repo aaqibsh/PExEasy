@@ -231,6 +231,11 @@ test_that("clocks, arrival times, tables and Walker's draws reach the macro", {
   code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
   expect_true(any(grepl("gArrival = PexArrival(", code, fixed = TRUE)))
   expect_true(any(grepl("= gArrival + gEvTime(", code, fixed = TRUE)))
+  m <- pex_example("scotcvd_sim")
+  m$settings$patients <- 3L
+  m$settings$arrival <- "1"
+  code <- .pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba$PExEasySim
+  expect_true(any(grepl("(PexNextEventTime() - gArrival)", code, fixed = TRUE)))
   m <- unclass(pex_example("ssd_sim"))
   m$tables <- data.frame(name = "tb", x = c(0, 1), y = c(500, 900), by = NA)
   m$calculations <- data.frame(name = "c_tb", description = "",

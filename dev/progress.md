@@ -357,6 +357,43 @@ be done already.
   the help files change only in the file they name. The app's eleven test
   files ran before and after.
 
+## The owner's answers of 31 December 2026: the work before the testing pass
+
+The owner chose, on Claude's views (MASTER.md): L47 option (a), the events
+a person is waiting for drawn again from the new risk, each keeping their
+luck, with L42 and simple queues in the builder; the rest of L34 now; item
+72's three points (a general population's table by sex taken with the
+cohort's share of men and mixed by the share of each sex still alive, "2b
+is fine because we are both detailed strong and also ethics or right";
+resources in a model that is not constrained refused; R's four rejection
+draws in the macro and streams for patients who share resources);
+next_event_time() on the patient's own clock (D330); the UK's 2026
+EQ-5D-5L value set before the release if its licence allows, no national
+unit costs shipped (L39, L46); the data checks T8, T9 and L37, the survey's
+recount T30 and the drafts of T22 before the testing pass, which starts
+only on the owner's call. Claude's order, a pull request each: D330's
+clock; L47 with L42 and queues; L34; item 72's three points; the UK value
+set; T8, T9 and L37; T30 and T22.
+
+### Round 1: next_event_time() on the patient's own clock (D389)
+
+- Plan: `.pex_des_since_arrival()` subtracts the arrival from
+  `next_event()$time`, as from get_event(); adj_val()'s check keeps its words
+  for a patient's last event on the new form; the macro writes
+  `(PexNextEventTime() - gArrival)` with arrivals; the help of `arrival`
+  names next_event_time(). Checks: a test model whose reaction records
+  next_event_time() - time, with and without an arrival, and on one clock;
+  every example before and after; the Scottish CVD model with arrivals in
+  LibreOffice (a new case of the check tool).
+- Result (31 December 2026): the test model's gap is 1 year with an arrival
+  at 2, on its own and constrained (3 before the change); every one of the
+  35 examples' base cases identical before and after; scotcvd_sim_arrival
+  (100 patients), ssd_sim_arrival and cycles_sim_arrival passed in
+  LibreOffice (to 6.9e-15, 5.0e-15 and 2.8e-13). Tests run once: the two
+  arrival blocks of test-pex_des_f.R (12 expectations) and the arrival block
+  of test-pex_xlsx_sim_f.R (9). Found: no_cycles_sim cannot take arrivals
+  as it stands (its cycles start at the run level, which D330 refuses).
+
 ## Changed tests (for the user's later review)
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;

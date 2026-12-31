@@ -199,13 +199,14 @@ formula of each patient's arrival time in years, such as
 once for each patient, before the items of the level \code{"patient"}
 (which, like formulas, can read it as \code{arrival}), and is the same in
 every strategy. Formulas keep each patient's own clock: \code{time},
-\code{previous_time}, \code{get_event()} and the times that formulas schedule or
-set as the start of an outcome's cycles are times since the patient
-arrived. On the analysis's clock the patient's events happen that much
-later: results are discounted from the start of the analysis and given
-by its years, and patients who share resources meet on it. Survival and
-the share of patients in each state are given by the time since
-arrival. Values must accumulate forward from each event (\code{accumulate}).}
+\code{previous_time}, \code{get_event()}, \code{next_event_time()} and the times that
+formulas schedule or set as the start of an outcome's cycles are times
+since the patient arrived. On the analysis's clock the patient's events
+happen that much later: results are discounted from the start of the
+analysis and given by its years, and patients who share resources meet
+on it. Survival and the share of patients in each state are given by
+the time since arrival. Values must accumulate forward from each event
+(\code{accumulate}).}
 
 \item{mortality_table}{\code{NA} (none) or, in a Markov or partitioned survival
 model, the name of a lookup table of the yearly probability of death by

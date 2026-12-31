@@ -50,12 +50,14 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   done; gap L34 in part, the one-way and scenario analyses of outcomes in
   their own units and simulations' outcomes compared (D387); item 88, the
   app's server and page functions split inside into parts that run in their
-  environment, the parse trees identical before and after (D388). Next: gap
-  L42/L47, as the owner chose on 31 December (option (a): the events a
-  person is waiting for drawn again from the new risk, each person keeping
-  their luck); then what the owner chooses of the rest of L34, the live
-  Excel model's open points, the clock with arrivals (D330) and the
-  licences (L39, L46).
+  environment, the parse trees identical before and after (D388). On 31
+  December the owner answered every open choice (MASTER.md, "To build now",
+  in Claude's order, a pull request each): round 1, next_event_time() on the
+  patient's own clock with arrivals (D389), done; next, L47 option (a) with
+  L42 and simple queues in the builder; then the rest of L34, the live
+  Excel model's three open points, the UK's 2026 EQ-5D-5L value set if its
+  licence allows (L39; no national unit costs, L46), the data checks T8, T9
+  and L37, and the survey's recount T30 with the drafts of T22.
   Stages 1 to 6d (29 December): every
   model type formulas can express, DSA and PSA by Excel's data tables,
   simulations by a macro that replays PExEasy's random numbers, checked in
@@ -133,12 +135,9 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
 - [MASTER.md](MASTER.md), the master list, is the plan (items numbered for
   good): Open, Check test and release, After the release, Gaps and limits,
   Cancelled, Done. Its private page comes from `Rscript dev/master/build.R`.
-- Waiting on the owner's choice (MASTER.md, "Waiting on your choice", with
-  Claude's view in each row): when to finish L34 (Claude's view, 31
-  December: now), the live Excel model's three open points, the clock that
-  `next_event_time()` reads with arrivals (D330) and the licences of L39
-  and L46. Before the testing pass: L42 and L47 (chosen, option (a)), then
-  what the owner chooses of those.
+- Before the testing pass: the owner's answers of 31 December (MASTER.md,
+  "To build now"); nothing waits on the owner's choice. The testing pass
+  starts on the owner's call.
   After the release: 143, 150 to 153, 253, 257, 261. GitHub Issues collect
   others' bugs and ideas; an item gets an issue only if others could help
   (D379 9C).

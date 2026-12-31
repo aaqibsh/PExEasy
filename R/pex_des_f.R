@@ -297,8 +297,9 @@
 
 # A translated formula reading the time since the patient arrived (D330): the
 # engine's clock (curtime), the time of the previous event (prevtime, 0 before
-# a patient's first event, so at most the arrival then) and an event's time
-# (get_event()), less the arrival.
+# a patient's first event, so at most the arrival then), an event's time
+# (get_event()) and the time of the patient's next event (next_event_time(),
+# D389), less the arrival.
 .pex_des_since_arrival <- function(e) {
   arrival <- as.name("arrival")
   if (is.name(e)) {
@@ -309,7 +310,9 @@
     return(e)
   }
   if (!is.call(e)) return(e)
-  if (identical(e[[1L]], as.name("get_event"))) return(call("(", call("-", e, arrival)))
+  if (identical(e[[1L]], as.name("get_event")) || identical(e, quote(next_event()$time))) {
+    return(call("(", call("-", e, arrival)))
+  }
   # A group session is booked on the analysis's clock, which its patients
   # share, and its time given on the patient's (item 222).
   if (identical(e[[1L]], as.name(".pex_book_session"))) {

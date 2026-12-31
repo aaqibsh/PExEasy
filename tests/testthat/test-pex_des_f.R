@@ -3210,6 +3210,29 @@ test_that("patients who arrive over time move a simulation's clock, not its form
   expect_error(pex_settings(arrival = 2), "'arrival'")
 })
 
+test_that("next_event_time() reads the patient's own clock when patients arrive (D389)", {
+  m0 <- unclass(pex_test_des())
+  m0$items <- rbind(m0$items, transform(m0$items[1L, ], name = "gap", expression = "0"))
+  rx <- m0$reactions
+  gap <- function(ev, expr) {
+    transform(rx[1L, ], event = ev, action = "set", target = "gap", expression = expr)
+  }
+  end <- which(rx$action == "end")
+  m0$reactions <- rbind(rx[seq_len(end - 1L), ], gap("check2", "next_event_time() - time"),
+                        gap("death", "0"), rx[end, ])
+  m0$outcomes <- rbind(m0$outcomes, transform(m0$outcomes[1L, ], variable = "gap",
+                                              kind = "other", accrual = "instant"))
+  m0 <- .pex_as_model(m0)
+  m2 <- m0
+  m2$settings$arrival <- "2"
+  m3 <- m2
+  m3$settings$constrained <- TRUE
+  gap_of <- function(m) with(pex_run(m)$outcomes, value[variable == "gap"])
+  expect_equal(gap_of(m0), c(0, 1))
+  expect_equal(gap_of(m2), c(0, 1))
+  expect_equal(gap_of(m3), c(0, 1))
+})
+
 test_that("a simulation's payer perspective leaves out society's cost outcomes (L38)", {
   m <- pex_example("chronic_sim")
   m$settings$patients <- 30L
