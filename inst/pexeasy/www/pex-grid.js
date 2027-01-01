@@ -22,10 +22,13 @@
   // The model's decimal mark (item 135), sent with every grid.
   var DECIMAL = ".";
   // Text with a decimal comma read with a point, as R reads it: a comma in
-  // text without a point; text with both is no number.
+  // text without a point; text with both is no number, and so is a point
+  // between groups of three digits, as in 1.500, which may be a thousands
+  // separator (D417).
   function asDot(t) {
     if (DECIMAL !== ",") return t;
     if (t.indexOf(",") >= 0 && t.indexOf(".") >= 0) return "x";
+    if (/^[-+]?[1-9][0-9]{0,2}([.][0-9]{3})+$/.test(t.trim())) return "x";
     return t.replace(",", ".");
   }
   var DELETE_WARNING = {

@@ -318,6 +318,26 @@ test_that("pex_km_tail fits the tail again to the data after the time, in the ti
                "of the group 'A' have no events after 'at' (2.6)", fixed = TRUE)
 })
 
+test_that("pex_km_tail and the survival report take the fit's weights and entry times (D417)", {
+  skip_if_not_installed("survival")
+  set.seed(3)
+  x <- rbinom(400, 1, 0.5)
+  t <- rweibull(400, 1.2, ifelse(x == 1, 2, 8))
+  d <- data.frame(years = pmin(t, 5), died = as.integer(t <= 5), w = ifelse(x == 1, 4, 0.25),
+                  start = ifelse(x == 1, 0, pmin(0.5, t / 2)))
+  f <- pex_fit_survival(d, "years", "died", "os", distributions = "weibull", weights = "w",
+                        entry = "start")
+  km <- summary(survival::survfit(survival::Surv(start, years, died) ~ 1, data = d, weights = w),
+                times = c(1, 2, 3))$surv
+  expect_equal(tail(pex_km_tail(f, 3, "weibull")$tables$y, 1), km[3])
+  later <- transform(d[d$years > 3, ], years = years - 3, start = pmax(start - 3, 0))
+  refit <- pex_fit_survival(later, "years", "died", "os_tail", distributions = "weibull",
+                            weights = "w", entry = "start")$weibull
+  expect_identical(pex_km_tail(f, 3, "weibull", fit = "after")$parameters, refit$parameters)
+  report <- attr(pex_survival_report(f, times = 1:2), "table")
+  expect_equal(unlist(report[1L, c("survival_1", "survival_2")], use.names = FALSE), km[1:2])
+})
+
 test_that("pex_add_survival_fit adds the Kaplan-Meier tables of pex_km_tail()", {
   set.seed(4)
   t <- rweibull(200, shape = 1.2, scale = 8)

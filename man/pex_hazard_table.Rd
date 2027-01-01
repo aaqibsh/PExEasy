@@ -25,7 +25,8 @@ a published life table, into the hazard of each interval between its
 times (item 164): the constant hazard that takes the survival from one
 time to the next, \code{-log(S(t[i + 1]) / S(t[i])) / (t[i + 1] - t[i])}, or
 those hazards smoothed with a moving average of \code{smooth} intervals,
-weighted by their lengths.
+weighted by their lengths; an interval in which the survival reaches 0
+keeps its infinite hazard.
 }
 \examples{
 pex_hazard_table(c(0, 1, 2, 3, 5), c(1, 0.8, 0.65, 0.55, 0.4))

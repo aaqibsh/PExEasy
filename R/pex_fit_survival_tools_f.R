@@ -15,7 +15,8 @@ print.pex_survival_fits <- function(x, ...) {
   cure <- if (is.null(dat$cure)) "none" else dat$cure
   kind <- c(none = "Survival curves", mixture = "Mixture cure curves",
             non_mixture = "Non-mixture cure curves")[[cure]]
-  cat(kind, " fitted to ", .pex_fit_data_text(length(dat$time), sum(dat$event)),
+  cat(kind, " fitted to ", .pex_fit_data_text(length(dat$time), sum(dat$event),
+                                               !is.null(dat$entry)),
       ", times in ", dat$unit, "\n", sep = "")
   if (!is.null(dat$levels)) {
     cat("Groups (", dat$group_name, "): ", paste(dat$levels, collapse = ", "),
@@ -931,7 +932,8 @@ pex_survival_report <- function(fits, file = NULL, format = NULL, times = c(5, 1
   # The Kaplan-Meier estimate at the years the data reach.
   km <- do.call(rbind, lapply(seq_along(groups), function(g) {
     k <- if (is.null(dat$group)) rep(TRUE, length(dat$time)) else dat$group == g
-    est <- .pex_kaplan_meier(dat$time[k], dat$event[k])
+    # With the fit's case weights and entry times, as its plots (D417).
+    est <- .pex_kaplan_meier(dat$time[k], dat$event[k], dat$weights[k], dat$entry[k])
     last <- max(dat$time[k]) / per_year
     v <- vapply(times, function(t) {
       if (t > last) return(NA_real_)
@@ -950,7 +952,8 @@ pex_survival_report <- function(fits, file = NULL, format = NULL, times = c(5, 1
   name <- fits[[1L]]$curve$name
   body <- c(
     paste0("<h1>Choosing a survival curve: ", .pex_xml(name), "</h1>"),
-    paste0("<p>", .pex_xml(.pex_fit_data_text(length(dat$time), sum(dat$event))), ", times in ",
+    paste0("<p>", .pex_xml(.pex_fit_data_text(length(dat$time), sum(dat$event),
+                                              !is.null(dat$entry))), ", times in ",
            dat$unit, if (!is.null(dat$levels)) {
              paste0(", groups ", .pex_xml(paste(dat$levels, collapse = ", ")))
            }, ". As NICE DSU technical support document 14 asks, the curves are compared by ",

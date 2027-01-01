@@ -1373,9 +1373,14 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
 }
 
 # "686 people, 299 events", for the print methods.
-.pex_fit_data_text <- function(n, events) {
-  paste0(format(n, big.mark = ","), if (n == 1) " person, " else " people, ",
-         format(events, big.mark = ","), if (events == 1) " event" else " events")
+.pex_fit_data_text <- function(n, events, entry = FALSE) {
+  # With entry times, a row may be a part of a person's follow-up, such as
+  # the intervals of pex_ipcw()'s data, so rows are counted, not people.
+  who <- if (entry) {
+    paste0(if (n == 1) " row" else " rows", " (each followed from its entry time), ")
+  } else if (n == 1) " person, " else " people, "
+  paste0(format(n, big.mark = ","), who, format(events, big.mark = ","),
+         if (events == 1) " event" else " events")
 }
 
 #' @export
@@ -1568,6 +1573,10 @@ pex_km_tail <- function(x, at, distribution = NULL, data = NULL, fit = "all",
     x <- if (average) pex_average_curves(x, weights = weights) else x[[distribution]]
     t <- dat$time
     d <- dat$event
+    # The fit's case weights and entry times (item 122), which its
+    # Kaplan-Meier curve and the fit after `at` take too (D417).
+    w <- dat$weights
+    e <- dat$entry
     group_name <- dat$group_name
     g <- if (is.null(group_name)) NULL else dat$levels[dat$group]
   } else if (inherits(x, "pex_survival_fit")) {
@@ -1581,6 +1590,7 @@ pex_km_tail <- function(x, at, distribution = NULL, data = NULL, fit = "all",
     }
     t <- data$time
     d <- data$event
+    w <- e <- NULL
     if (is.logical(d)) d <- as.numeric(d)
     if (!is.numeric(t) || anyNA(t) || any(!is.finite(t) | t <= 0)) {
       refuse("the column 'time' of 'data' must hold times above 0.")
@@ -1647,7 +1657,7 @@ pex_km_tail <- function(x, at, distribution = NULL, data = NULL, fit = "all",
       refuse("'at' (", format(at), ") is beyond the follow-up", of_group, ", which ends at ",
              format(last), ": the Kaplan-Meier curve says nothing after it.")
     }
-    km <- .pex_kaplan_meier(t[rows], d[rows])
+    km <- .pex_kaplan_meier(t[rows], d[rows], if (!is.null(w)) w[rows], if (!is.null(e)) e[rows])
     km <- km[km$time <= at, , drop = FALSE]
     if (nrow(km) > 0L && km$survival[nrow(km)] <= 0) {
       refuse("the Kaplan-Meier curve", of_group, " reaches 0 at ",
@@ -1664,15 +1674,21 @@ pex_km_tail <- function(x, at, distribution = NULL, data = NULL, fit = "all",
   if (after) {
     # The same distribution fitted again to the people still at risk at `at`,
     # in the time since `at`, with the groups in their order (D236).
+    # With entry times, a person who enters after `at` enters the later
+    # fit at their entry time less `at`; their weights stay theirs.
     later <- t > at
-    cols <- make.unique(c(group_name, "time", "event"))
+    cols <- make.unique(c(group_name, "time", "event", "weight", "entry"))
     n_cols <- length(cols)
-    tail_data <- stats::setNames(data.frame(t[later] - at, d[later]), cols[n_cols - 1:0])
+    tail_data <- stats::setNames(data.frame(t[later] - at, d[later]), cols[n_cols - 3:2])
+    if (!is.null(w)) tail_data[[cols[n_cols - 1L]]] <- w[later]
+    if (!is.null(e)) tail_data[[cols[n_cols]]] <- pmax(e[later] - at, 0)
     if (!is.null(group_name)) tail_data[[group_name]] <- factor(g[later], levels = dat$levels)
-    refit <- pex_fit_survival(tail_data, cols[n_cols - 1L], cols[n_cols],
+    refit <- pex_fit_survival(tail_data, cols[n_cols - 3L], cols[n_cols - 2L],
                               paste0(cv$name, "_tail"), group = group_name,
                               distributions = if (average) fitted else distribution,
-                              unit = cv$unit, clock = clock, cure = dat$cure)
+                              unit = cv$unit, clock = clock, cure = dat$cure,
+                              weights = if (!is.null(w)) cols[n_cols - 1L],
+                              entry = if (!is.null(e)) cols[n_cols])
     if (average) {
       # Each distribution fitted again, and the refitted curves averaged.
       if (length(refit) < 2L) {

@@ -44,8 +44,9 @@ for a parent whose states are all numbers a range: \code{"Age >= 65"}, \code{">"
 \code{"<="}, \code{"<"}, or \code{"Age = 40..64"} (both ends included), so that each
 probability is written once, as in an algebraic decision diagram (survey
 A18). Of the rows that hold for the parents' states, those naming the
-most parents win, and of those the row covering the fewest of their
-states, so that a row can make an exception to a wider one. The
+most parents win, and of those the row whose states lie within the
+others', so that a row can make an exception to a wider one; rows that
+overlap otherwise, such as rows of different parents, are refused. The
 probabilities of a node add up to 1 for each combination of its
 parents' states. For a \code{"noisy_or"} node, whose states are absent and
 present (in that order), a row gives the chance of the second state from
