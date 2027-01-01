@@ -60,6 +60,10 @@ Private gArrival As Double
 ' The number of changes at set times made so far in the strategy (item 258).
 Private gChangeN As Long
 Private gDrq As Double
+Private gDrN As Long
+Private gDrB() As Double
+Private gDrcA() As Double
+Private gDrqA() As Double
 Private gTot(1 To 6) As Double
 Private gD As Variant
 Private gFirst() As Long
@@ -865,7 +869,22 @@ Private Sub PexTotals(ByVal off As Long, ByVal n As Long)
                 rate = gDrq
                 lr = lq
             End If
-            If gOutAccrual(k) = 1 Then
+            If gDrN > 0 And rate <> 0 Then
+                ' Rates that change after some years (D413).
+                If gOutAccrual(k) = 1 Then
+                    If PEX_BACKWARD Then d = v * Exp(-PexDiscLog(t1, gOutKind(k))) _
+                        Else d = v * Exp(-PexDiscLog(t0, gOutKind(k)))
+                    u = v
+                ElseIf gOutAccrual(k) = 2 Then
+                    u = PexCycles(0, t0, t1, v, gRowCl(k, j), gRowCs(k, j), gRowCm(k, j))
+                    d = v * PexDiscCycles(t0, gRowCl(k, j), _
+                        PexCycles(0, t0, t1, 1, gRowCl(k, j), gRowCs(k, j), gRowCm(k, j)), _
+                        gOutKind(k))
+                Else
+                    d = v * (PexDiscArea(t1, gOutKind(k)) - PexDiscArea(t0, gOutKind(k)))
+                    u = v * (t1 - t0)
+                End If
+            ElseIf gOutAccrual(k) = 1 Then
                 If PEX_BACKWARD Then d = v * (1 + rate) ^ (-t1) Else d = v * (1 + rate) ^ (-t0)
                 u = v
             ElseIf gOutAccrual(k) = 2 Then
@@ -887,12 +906,104 @@ Private Sub PexTotals(ByVal off As Long, ByVal n As Long)
                 gTot(5) = gTot(5) + u
             End If
         Next k
-        gTot(3) = gTot(3) + PexOngoing(gDrq, lq, t0, t1, 1)
+        If gDrN > 0 And gDrq <> 0 Then
+            gTot(3) = gTot(3) + PexDiscArea(t1, 2) - PexDiscArea(t0, 2)
+        Else
+            gTot(3) = gTot(3) + PexOngoing(gDrq, lq, t0, t1, 1)
+        End If
         gTot(6) = gTot(6) + (t1 - t0)
     Next jj
     gTot(3) = gTot(3) / gClock
     gTot(6) = gTot(6) / gClock
 End Sub
+
+' Rates that change after some years (D413), as PExEasy's .pex_disc_*():
+' the rate of costs (kind 1) or effects of period k, 0 before the first
+' change.
+Private Function PexDiscRate(ByVal k As Long, ByVal kind As Long) As Double
+    If k = 0 Then
+        If kind = 1 Then PexDiscRate = gDrc Else PexDiscRate = gDrq
+    ElseIf kind = 1 Then
+        PexDiscRate = gDrcA(k)
+    Else
+        PexDiscRate = gDrqA(k)
+    End If
+End Function
+
+' The logarithm of the discount factor at t: the first rate before the first
+' change (and before 0), then each rate for the time spent in its period.
+Private Function PexDiscLog(ByVal t As Double, ByVal kind As Long) As Double
+    Dim k As Long, out As Double, e As Double, x As Double
+    If t < gDrB(1) Then x = t Else x = gDrB(1)
+    out = PexLog1p(PexDiscRate(0, kind)) * x
+    For k = 1 To gDrN
+        If k < gDrN Then e = gDrB(k + 1) Else e = PEX_INF
+        If t < e Then x = t Else x = e
+        x = x - gDrB(k)
+        If x > 0 Then out = out + PexLog1p(PexDiscRate(k, kind)) * x
+    Next k
+    PexDiscLog = out
+End Function
+
+' The discounted time of a period's piece of length x at rate r per unit.
+Private Function PexDiscPiece(ByVal r As Double, ByVal x As Double) As Double
+    Dim rho As Double
+    rho = PexLog1p(r)
+    If rho = 0 Then PexDiscPiece = x Else PexDiscPiece = -PexExpm1(-rho * x) / rho
+End Function
+
+' The discounted time from 0 to t (negative for t below 0).
+Private Function PexDiscArea(ByVal t As Double, ByVal kind As Long) As Double
+    Dim k As Long, out As Double, e As Double, x As Double
+    If t < gDrB(1) Then x = t Else x = gDrB(1)
+    out = PexDiscPiece(PexDiscRate(0, kind), x)
+    For k = 1 To gDrN
+        If k < gDrN Then e = gDrB(k + 1) Else e = PEX_INF
+        If t < e Then x = t Else x = e
+        x = x - gDrB(k)
+        If x > 0 Then
+            out = out + Exp(-PexDiscLog(gDrB(k), kind)) * PexDiscPiece(PexDiscRate(k, kind), x)
+        End If
+    Next k
+    PexDiscArea = out
+End Function
+
+' The sum of the discount factors of n cycles of length clen, the j-th at
+' t0 plus j - 1 cycles, as WARDEN discounts them: period by period, each a
+' geometric series.
+Private Function PexDiscCycles(ByVal t0 As Double, ByVal clen As Double, ByVal n As Double, _
+        ByVal kind As Long) As Double
+    Dim k As Long, first As Double, last As Double, m As Double, rho As Double, out As Double
+    Dim lo As Double, hi As Double, geo As Double
+    out = 0
+    For k = 0 To gDrN
+        If k = 0 Then
+            first = 0
+        Else
+            lo = gDrB(k)
+            first = -Int(-((lo - t0) / clen))
+            If first < 0 Then first = 0
+        End If
+        If k = gDrN Then
+            last = n - 1
+        Else
+            hi = gDrB(k + 1)
+            last = -Int(-((hi - t0) / clen)) - 1
+            If last > n - 1 Then last = n - 1
+        End If
+        m = last - first + 1
+        If m > 0 Then
+            rho = PexLog1p(PexDiscRate(k, kind))
+            If rho = 0 Then
+                geo = m
+            Else
+                geo = PexExpm1(-rho * clen * m) / PexExpm1(-rho * clen)
+            End If
+            out = out + Exp(-PexDiscLog(t0 + first * clen, kind)) * geo
+        End If
+    Next k
+    PexDiscCycles = out
+End Function
 
 ' WARDEN's continuous discounting of a value counted from t0 to t1.
 Private Function PexOngoing(ByVal rate As Double, ByVal lr As Double, ByVal t0 As Double, _

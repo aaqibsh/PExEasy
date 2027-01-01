@@ -1049,11 +1049,35 @@ tools/check_xlsx_live.R passing in LibreOffice. Tests: test-pex_rl_sim_f.R
 (17 expectations), test-pex_app_f.R (2), the builder in helper-pex.R, run
 once. Changed tests: none.
 
+Round 21, L8, plan and done (D413): the owner, 1 January 2027, everything
+that can be done before the testing pass. Simulations take discount_after
+and the later rates: PExEasy's .pex_disc_*() in R/pex_des_discount_f.R
+(the factor's logarithm, its integral, the cycles' sums by periods), called
+by the engine's outputs (engine_helper_f.R, in inst/COPYRIGHTS) when the
+model has steps; the results by year split by the same factors; the checks
+no longer refuse them; the presets give them; the app shows them; the live
+workbook has the later rates as cells and the macro follows R. Checked:
+the hand model (ongoing, instant, cycles with the engine's payment at
+death, QALYs), one rate's results with equal later rates (1e-12), the
+yearly sums; ssd_sim_steps, ssd_sim_steps_months, ssd_sim_cycles_steps,
+thr_sim_backward_steps and ssd_sim_scen_steps pass in LibreOffice, with
+seven earlier cases. Tests: test-pex_des_discount_f.R (18 expectations),
+run once. Changed tests: test-pex_engine_f.R's "discount rates that change
+after some years" (a simulation is now accepted, D413).
+
 ## Changed tests (for the user's later review)
+
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+Rates that change after some years in simulations (1 January 2027, D413;
+the owner's ask of that day changes the expected result):
+tests/testthat/test-pex_engine_f.R, "rates that change after some years",
+expected a simulation with discount_after to be refused ("A simulation
+discounts at one rate"); it now expects the simulation accepted and
+pex_apply_preset("has") to give it the later rates.
 
 The help of qcurve() and hcurve() (31 December 2026, L48 answered (c), D400; the owner's
 choice changes the expected result): tests/testthat/test-pex_app_f.R, "help lists the draws

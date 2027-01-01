@@ -40,9 +40,9 @@ set; Ireland names no threshold but asks for results at 20,000 and 45,000
 EUR per QALY (the lower is set), and Poland's threshold, 3 times GDP per
 capita by law, changes each autumn. France's rate, which falls after 30
 years, the UK Green Book's, which falls after 30 and 75 years, and Norway's,
-which falls after 40 and 75 years, give a Markov or partitioned survival
-model \code{discount_after} and the later rates (D249, D261); a simulation keeps
-the first rate. The Green Book (2026) no longer
+which falls after 40 and 75 years, give the model \code{discount_after} and the
+later rates (D249, D261; a simulation too, D413). The Green Book (2026) no
+longer
 has a discount rate of its own for health: the value of health effects
 rises 2\% a year, which is the same as discounting them at
 \eqn{(1 + r) / 1.02 - 1} for each rate \eqn{r} of costs. The scenarios'

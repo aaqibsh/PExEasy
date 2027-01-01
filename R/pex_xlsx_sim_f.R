@@ -1631,7 +1631,19 @@
     "' The discount rates per year, as the engine takes them per unit of its clock.",
     paste0("gClock = ", clock),
     paste0("gDrc = (1 + ", setting_cell(layout$rate_c), ") ^ (1 / gClock) - 1"),
-    paste0("gDrq = (1 + ", setting_cell(layout$rate_e), ") ^ (1 / gClock) - 1"))
+    paste0("gDrq = (1 + ", setting_cell(layout$rate_e), ") ^ (1 / gClock) - 1"),
+    # Rates that change after some years (D413), read from their cells.
+    paste0("gDrN = ", length(layout$disc_after)),
+    if (length(layout$disc_after)) c(
+      paste0("ReDim gDrB(1 To ", length(layout$disc_after), ")"),
+      paste0("ReDim gDrcA(1 To ", length(layout$disc_after), ")"),
+      paste0("ReDim gDrqA(1 To ", length(layout$disc_after), ")"),
+      unlist(lapply(seq_along(layout$disc_after), function(k) {
+        d <- layout$disc_after[[k]]
+        c(paste0("gDrB(", k, ") = ", setting_cell(d$at), " * gClock"),
+          paste0("gDrcA(", k, ") = (1 + ", setting_cell(d$costs), ") ^ (1 / gClock) - 1"),
+          paste0("gDrqA(", k, ") = (1 + ", setting_cell(d$effects), ") ^ (1 / gClock) - 1"))
+      }))))
   n_out <- nrow(oc)
   info <- c(paste0("ReDim gOutKind(1 To ", n_out + 1L, ")"),
             paste0("ReDim gOutAccrual(1 To ", n_out + 1L, ")"),
@@ -2138,6 +2150,11 @@
     calc_cells = lapply(stats::setNames(model$calculations$name, model$calculations$name),
                         \(nm) cell(base$calc_sheet$name, base$calc_rows[[nm]], 3L)),
     rate_c = name_cell("pex_disc_costs"), rate_e = name_cell("pex_disc_effects"),
+    disc_after = lapply(seq_along(prep$disc_steps$years$costs$breaks), function(k) {
+      list(at = name_cell(paste0("pex_disc_after_", k)),
+           costs = name_cell(paste0("pex_disc_costs_after_", k)),
+           effects = name_cell(paste0("pex_disc_effects_after_", k)))
+    }),
     n_draws = n_draws, n_streams = n_streams, n_before = n_before, draw_sheet = sh$name,
     draw_row = draw_row,
     n_parts = 3L + if (isTRUE(model$settings$event_streams)) nrow(model$events) else 0L,

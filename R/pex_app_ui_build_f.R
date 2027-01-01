@@ -239,9 +239,11 @@
             shiny::selectInput(
               "set_discount_steps", "Discount by",
               c("Each cycle's own time" = "cycle",
-                "Whole years: every cycle as the year it starts in" = "year")),
-            # Rates that change after some years, as France's (D249), in one
-            # or more steps separated by commas, as the Green Book's (D261).
+                "Whole years: every cycle as the year it starts in" = "year"))),
+          # Rates that change after some years, as France's (D249), in one or
+          # more steps separated by commas, as the Green Book's (D261); in
+          # simulations too (D413).
+          not_tree_only(
             shiny::div(class = "pex-inline",
                        shiny::textInput("set_disc_after",
                                         "Rates change after (years, such as 30, 75; empty: never)",

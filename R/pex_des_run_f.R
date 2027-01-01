@@ -289,6 +289,9 @@
     r_c_clock = (1 + s$discount_costs)^(1 / .pex_unit_per_year[[s$time_unit %||% "years"]]) - 1,
     r_e_clock = (1 + s$discount_effects)^(1 / .pex_unit_per_year[[s$time_unit %||% "years"]]) -
       1,
+    # Rates that change after some years (D413), per year and per unit of
+    # the clock.
+    disc_steps = .pex_des_disc_steps(s),
     patient_rows = s$patient_rows, patient_weight = s$patient_weight,
     state_item = if (is.null(s$state_item)) NA_character_ else s$state_item,
     group_item = if (is.null(s$group_item)) NA_character_ else s$group_item,
@@ -362,6 +365,12 @@
   })
   rates <- list(call("<-", as.name("drc"), prep$r_c_clock %||% prep$r_c),
                 call("<-", as.name("drq"), prep$r_e_clock %||% prep$r_e))
+  # Rates that change after some years (D413), which the engine's
+  # discounting reads.
+  if (!is.null(prep$disc_steps)) {
+    rates <- c(rates, list(call("<-", as.name("dr_steps_c"), prep$disc_steps$clock$costs),
+                           call("<-", as.name("dr_steps_q"), prep$disc_steps$clock$effects)))
+  }
   # The resources, made after the parameters, calculations and discount
   # rates, and before the run items, which can read them; WARDEN copies them
   # for each strategy.
@@ -1118,7 +1127,15 @@ hpiecewise <- function(from, to, times, rates, hr = 1) {
   ends <- t1 >= to[rows]
   time_share <- (t1 - t0) / (to - from)[rows]
   time_share[point] <- 1
-  discounted_share <- function(rate) {
+  discounted_share <- function(rate, steps = NULL) {
+    # With rates that change after some years (D413): the discounted time
+    # of the piece over that of its row.
+    if (!is.null(steps)) {
+      share <- (.pex_disc_area(t1, steps) - .pex_disc_area(t0, steps)) /
+        (.pex_disc_area(to, steps) - .pex_disc_area(from, steps))[rows]
+      share[point] <- 1
+      return(share)
+    }
     if (rate == 0) return(time_share)
     # The discounted time of the piece over that of its row, both measured
     # from the row's start.
@@ -1128,14 +1145,17 @@ hpiecewise <- function(from, to, times, rates, hr = 1) {
     share[point] <- 1
     share
   }
-  share_costs <- discounted_share(prep$r_c)
-  share_effects <- if (prep$r_e == prep$r_c) share_costs else discounted_share(prep$r_e)
+  steps <- prep$disc_steps$years
+  share_costs <- discounted_share(prep$r_c, steps$costs)
+  share_effects <- if (is.null(steps) && prep$r_e == prep$r_c) share_costs else {
+    discounted_share(prep$r_e, steps$effects)
+  }
   # WARDEN counts the cycles of a time between events that start from its
   # beginning up to its end, at most the cycles left, and discounts the j-th
   # as at its beginning plus j - 1 cycles. A cycle that starts at a year's
   # end goes to the next year, despite rounding; the piece that ends a time
   # between events holds the rest of its cycles.
-  cycle_share <- function(v, rate) {
+  cycle_share <- function(v, rate, steps = NULL) {
     column <- function(ending, default) {
       x <- md[[paste0(v, ending)]]
       rep_len(if (is.null(x)) default else x, length(from))
@@ -1155,7 +1175,13 @@ hpiecewise <- function(from, to, times, rates, hr = 1) {
     m1[ends] <- n[rows][ends]
     none <- n[rows] == 0
     undisc <- (m1 - m0) / n[rows]
-    disc <- if (rate == 0) undisc else {
+    disc <- if (!is.null(steps)) {
+      # Rates that change after some years (D413): the piece's cycles'
+      # discount factors over the row's.
+      from_r <- from[rows]
+      .pex_disc_cycle_sum(from_r, len[rows], m0, m1, steps) /
+        .pex_disc_cycle_sum(from_r, len[rows], numeric(length(rows)), n[rows], steps)
+    } else if (rate == 0) undisc else {
       q <- (1 + rate)^-len[rows]
       (q^m0 - q^m1) / (1 - q^n[rows])
     }
@@ -1192,7 +1218,7 @@ hpiecewise <- function(from, to, times, rates, hr = 1) {
       u <- per_patient(undisc, event_cell)
     } else {
       share <- if (oc$accrual[k] == "cycle") {
-        cycle_share(v, if (cost) prep$r_c else prep$r_e)
+        cycle_share(v, if (cost) prep$r_c else prep$r_e, if (cost) steps$costs else steps$effects)
       } else {
         list(undisc = time_share, disc = if (cost) share_costs else share_effects)
       }

@@ -309,7 +309,7 @@
   "evtname", "evttime", "pat_id", "nexttime", "sensitivity", "number_events", "lys",
   "qalys", "costs", "lys_undisc", "qalys_undisc", "costs_undisc", "total_lys",
   "total_qalys", "total_costs", "total_lys_undisc", "total_qalys_undisc",
-  "total_costs_undisc"
+  "total_costs_undisc", "dr_steps_c", "dr_steps_q"
 )
 # The items that hold the cycles of an outcome counted per cycle, WARDEN's
 # names for them, and their values when there is no such item: a year, from
