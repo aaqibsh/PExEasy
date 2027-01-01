@@ -51,7 +51,7 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   their own units and simulations' outcomes compared (D387); item 88, the
   app's server and page functions split inside into parts that run in their
   environment, the parse trees identical before and after (D388). On 31
-  December the owner answered every open choice (MASTER.md, "To build now",
+  December the owner answered every open choice (MASTER.md, section 6,
   in Claude's order, a pull request each): round 1, next_event_time() on the
   patient's own clock with arrivals (D389), done (pull request 37); round 2a,
   characteristics gained during the builder's simulations, each person
@@ -87,7 +87,7 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   features Yes, 18 Partial, 23 No (K30 and K33 Yes, K14 Partial); the
   pages keep the count of 26 December until the testing pass. The owner's
   answer on L50 (31 December): twelve of the survey's missing features
-  before the testing pass, rounds 11 to 20 (MASTER.md, "To build now"):
+  before the testing pass, rounds 11 to 20 (MASTER.md, section 6):
   round 11, D19, parameters linked to cells of a workbook, done (D403);
   round 12, M14, breakpoints in step-by-step simulations, done (D404);
   round 13, M29, two edited copies of a model merged, done (D405); round
@@ -190,9 +190,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
 - [MASTER.md](MASTER.md), the master list, is the plan (items numbered for
   good): Open, Check test and release, After the release, Gaps and limits,
   Cancelled, Done. Its private page comes from `Rscript dev/master/build.R`.
-- Before the testing pass: the owner's answers of 31 December (MASTER.md,
-  "To build now"), all built; nothing waits on the owner's choice. The
-  testing pass starts on the owner's call.
+- Before the testing pass: the owner's answers of 31 December and on L50
+  (MASTER.md, section 6), all built; the parts left out of rounds 14 and 16
+  to 20 are listed as L54, kept out as Claude advises unless the owner says
+  otherwise. The testing pass starts on the owner's call.
   After the release: 143, 150 to 153, 253, 257, 261. GitHub Issues collect
   others' bugs and ideas; an item gets an issue only if others could help
   (D379 9C).

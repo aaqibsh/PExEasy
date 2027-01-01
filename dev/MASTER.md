@@ -24,7 +24,8 @@ simulations' discount rates that change after some years (L8, D413), the EQ-5D-5
 India's among them (L39, D414), three small limits (L15, L17, L18, D415), and the release's readiness (T24 and T25
 found done, T26 drafted with the mails, T21's steps, the paper's draft, the survey's twelve new features); then,
 found when you asked which calls need you, round 25: every other EQ-5D value set of the published tables (D416),
-the EVPPI across thresholds in the app, report and methods (D246), and stale records corrected. Before,
+the EVPPI across thresholds in the app, report and methods (D246), and stale records corrected; then the
+ten rows of rounds 11 to 20 moved to section 6, all built, and their parts left out listed as L54. Before,
 31 December 2026: what is done moved out of section 1, which now lists only what
 is open (the choices you answered and the features built before the testing pass are in
 section 6, the gaps they closed under "Gaps closed"); round 9, the EQ-5D-3L to 5L mapping
@@ -50,31 +51,22 @@ Nothing waits on your choice. Your answers of 31 December 2026: L47 (b), L42 (a)
 (a) and 256 (a), all built (section 6, "Built before the testing pass"); L50, the survey's
 missing features: the six Claude advised building now and the six it would have left until
 users ask, all before the testing pass ("'Build now: worth it, feasible, fits PExEasy', 'Feasible,
-but I'd wait until users ask', work on these"), rounds 11 to 20 below.
+but I'd wait until users ask', work on these"), rounds 11 to 20, all built (section 6).
 
 Taken as Claude advised, unless you say otherwise: item 86 closed with no change (a compiled
 engine for the desktop only would break one source for two builds); the limits of
 `pex_ipcw()` kept as documented (periods short enough for one weight each; switching in the
-experimental arm not adjusted).
+experimental arm not adjusted); the parts left out of the survey features of rounds 14 and 16
+to 20 (L54), which should have come to you before they were left out (D385).
 
 ### To build now, before the testing pass
 
-Your answers of 31 December 2026, in Claude's order, a pull request each. Built: section 6
-("Built before the testing pass"). Then your answer on L50: twelve of the survey's missing
-features (T30), the most valuable first. The testing pass waits on your call.
+Nothing. Your answers of 31 December 2026 and your answer on L50 (twelve of the survey's
+missing features, rounds 11 to 20) are all built: section 6, "Built before the testing pass".
+The testing pass waits on your call.
 
 | # | Feature | Your choice | Size | Status |
 |---|---|---|---|---|
-| D19 | Parameters linked to cells of a workbook | The user's own workbook's cells (or names) give parameters their values, standard errors and DSA ranges, read again on demand, the values its formulas last computed included; in R and the app. | M | Done (round 11, D403): `pex_update_from_xlsx()` and the model's `cell_links` rows; the app's panel Cells of a workbook |
-| M14 | Breakpoints | A step-by-step simulation stops when a formula becomes true; with the formula debugger, pause, step and inspect. | S-M | Done (round 12, D404): `pex_simulation_step(at =, when =)` and the card Run step by step |
-| M29 | Two edited copies of a model merged | Against their common original, row by row, conflicts listed; files only, no server. | M | Done (round 13, D405): `pex_merge()` and Save and export's card Merge two edited copies |
-| K14, L52, H37 | Three small ones | The live workbook's PSA with 95% intervals and the probability of a positive net benefit; memory in pex_profile(); R functions run before or after each PSA sample or simulation run. | S each | Done (round 14, D406): the live PSA's 95% intervals by PERCENTILE(); memory in `pex_profile()`; `pex_run_psa(draws =)` |
-| C31 | Batches that start when full, and splitting | Patients gathered until a batch is full, served together and separated again; in the live workbook's macro where feasible. | M | Done (round 15, D407): resources of kind batches and the reactions' action join, in the live workbook's macro too |
-| C41 | Continuous flows inside a simulation | Values that change by formulas of their rate between events, with events when they cross a level. | M-L | Done (round 16, D408): resources of kind stock, fed by an inflow and drained by an outflow, exactly, in the live workbook's macro too; a rate that is any formula of the level left out |
-| C38 | Patients who move during a run | Patients who travel between places during a simulation, the time of each trip from the roads of access to care. | M | Done (round 17, D409): a patient's place as an item and the minutes between places by lookup() of a table made by pex_travel_table(), in the app's Access to care and the live workbook's macro too; continuous movement across a map left out |
-| L13 | Submodels drawn inside one another | The app draws a tree's linked subtrees and a tree in front of a Markov model as one picture, opened level by level. | M | Done (round 18, D410): pex_diagram_svg() opens linked subtrees level by level and draws a tree in front with the Markov states; the app's Transitions page puts a saved tree in front; a fix to linked subtrees found on the way |
-| A18 | Number ranges in network tables | A network's probability rows for ranges of a number parent, and rows shared as in a decision diagram. | M | Done (round 19, D411): rows for several states and number ranges, the most specific winning, in the live workbook too |
-| F08 | Reinforcement learning on simulations | Q-learning with a patient-level simulation as its environment, the policy checked against simulated outcomes. | M-L | Done (round 20, D412): decide() in simulations' formulas, pex_rl() learning each strategy's choices and checking them with common random numbers, in the app too |
 
 ### To build after the testing pass
 
@@ -184,6 +176,7 @@ and 3; closed gaps are under Done.
 | L23 | The app is in English only | Other languages were cancelled. | By design | Keep: other languages were cancelled (item 74) |
 | L35 | SVG downloads only where R can write them (cairo) | The website may offer PNG and PDF only. | By design | Keep (D257) |
 | L41 | Person-by-person runs keep time in state but no counts of past events | `pex_microsim()` gives each person's own time in a state; models whose risks depend on past events are patient-level simulations, whose items count events (D292, 11.206). | By design | Keep (D292) |
+| L54 | Parts left out of the survey features built in rounds 14 and 16 to 20 | A stock's flow is first-order, dx/dt = a - b x, exact, not any formula of the level (C41, D408); a patient's place is known at its events, not moving across a map between them (C38, D409); a tree in front of a Markov model is drawn joined to it, not as a Markov node (L13, D410); a network's parents have states, a number grouped into bands first (A18, D411); reinforcement learning keeps each patient's strategy and takes whole-number states (F08, D412); the user's own code on a PSA's samples is in R only, as model files never hold code (H37, D406). | By design | Keep, Claude's advice of 1 January 2027 (each needs a solver, agent-based movement or function approximation, or would let model files run code); yours to overturn |
 
 ### Not built yet, or only in part
 
@@ -239,7 +232,8 @@ items* is ticked.
 
 ### Built before the testing pass
 
-Your answers of 31 December 2026 to every open choice, a pull request each.
+Your answers of 31 December 2026 to every open choice, a pull request each; then your answer on
+L50, twelve of the survey's missing features (rounds 11 to 20, from D19 below).
 
 | # | Feature | Your choice | Status |
 |---|---|---|---|
@@ -256,6 +250,16 @@ Your answers of 31 December 2026 to every open choice, a pull request each.
 | L49 | The NICE DSU's EQ-5D mapping tables shipped | Option (a): the UK's columns, the values unchanged, with the citation, as eq5dsuite and eq5d ship them (the DSU states no licence). | Done (round 9, D401): inst/pexeasy/eq5d_map_uk.rds, listed in inst/COPYRIGHTS |
 | 256 | Interactive value dossiers | Your choice, 31 December 2026: now, after round 9, before the testing pass; option (a), one web page file without scripts, as the report, the reason for that given up front ("1a with reason upfront for so"): sections that open and close, the model's parts written in from the model, and the results for other inputs switched by buttons of HTML alone; the Present page's link for re-running the model. | Done (round 10, D402): `pex_dossier()`, the model's `dossier` rows (page 8 of the app) and Save and export's card; one page without scripts, the reason at its top, the inputs' buttons made of HTML and CSS alone |
 | T30, T22 | The survey's recount and the drafts of the reports | Once the last feature is in; you send the reports at the release. | Done: T22's drafts (round 6, dev/reports/); T30, the recount, on 31 December 2026 (section 2) |
+| D19 | Parameters linked to cells of a workbook | The user's own workbook's cells (or names) give parameters their values, standard errors and DSA ranges, read again on demand, the values its formulas last computed included; in R and the app. | Done (round 11, D403): `pex_update_from_xlsx()` and the model's `cell_links` rows; the app's panel Cells of a workbook |
+| M14 | Breakpoints | A step-by-step simulation stops when a formula becomes true; with the formula debugger, pause, step and inspect. | Done (round 12, D404): `pex_simulation_step(at =, when =)` and the card Run step by step |
+| M29 | Two edited copies of a model merged | Against their common original, row by row, conflicts listed; files only, no server. | Done (round 13, D405): `pex_merge()` and Save and export's card Merge two edited copies |
+| K14, L52, H37 | Three small ones | The live workbook's PSA with 95% intervals and the probability of a positive net benefit; memory in pex_profile(); R functions run before or after each PSA sample or simulation run. | Done (round 14, D406): the live PSA's 95% intervals by PERCENTILE(); memory in `pex_profile()`; `pex_run_psa(draws =)` |
+| C31 | Batches that start when full, and splitting | Patients gathered until a batch is full, served together and separated again; in the live workbook's macro where feasible. | Done (round 15, D407): resources of kind batches and the reactions' action join, in the live workbook's macro too |
+| C41 | Continuous flows inside a simulation | Values that change by formulas of their rate between events, with events when they cross a level. | Done (round 16, D408): resources of kind stock, fed by an inflow and drained by an outflow, exactly, in the live workbook's macro too; a rate that is any formula of the level left out |
+| C38 | Patients who move during a run | Patients who travel between places during a simulation, the time of each trip from the roads of access to care. | Done (round 17, D409): a patient's place as an item and the minutes between places by lookup() of a table made by pex_travel_table(), in the app's Access to care and the live workbook's macro too; continuous movement across a map left out |
+| L13 | Submodels drawn inside one another | The app draws a tree's linked subtrees and a tree in front of a Markov model as one picture, opened level by level. | Done (round 18, D410): pex_diagram_svg() opens linked subtrees level by level and draws a tree in front with the Markov states; the app's Transitions page puts a saved tree in front; a fix to linked subtrees found on the way |
+| A18 | Number ranges in network tables | A network's probability rows for ranges of a number parent, and rows shared as in a decision diagram. | Done (round 19, D411): rows for several states and number ranges, the most specific winning, in the live workbook too |
+| F08 | Reinforcement learning on simulations | Q-learning with a patient-level simulation as its environment, the policy checked against simulated outcomes. | Done (round 20, D412): decide() in simulations' formulas, pex_rl() learning each strategy's choices and checking them with common random numbers, in the app too |
 
 ### Trees and cohort models
 
