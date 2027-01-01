@@ -283,6 +283,15 @@
       }
       args <- as.list(e)[-1L]
       if (any(vapply(args, is_missing, logical(1)))) fail("a function argument is missing.")
+      # outer() and kronecker() take a function as their third argument, even
+      # as text, which R looks up by its name: only their two matrices are
+      # allowed, so that no formula can call a function of its own choosing
+      # (D417).
+      if (fname %in% c("outer", "kronecker") &&
+          (length(args) != 2L || !all(names(args) %in% c("", "X", "Y")))) {
+        fail(fname, "() takes two arguments here, its two matrices (X and Y), such as ",
+             fname, "(a, b): their products.")
+      }
       if (fname == "if" && length(args) != 3L) {
         fail("write if (condition) value else other_value: a formula needs both values.")
       }

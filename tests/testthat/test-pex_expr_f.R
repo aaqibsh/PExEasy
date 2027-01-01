@@ -507,6 +507,28 @@ test_that("sandbox cannot reach functions outside the whitelist", {
   expect_error(eval(quote(library(stats)), env), "could not find function")
 })
 
+test_that("no formula can pass a function of its own choosing (D417)", {
+  # No function of the formulas takes a function but outer() and kronecker(),
+  # whose function simulation formulas cannot give.
+  funs <- unique(c(.pex_operators, .pex_math_funs, .pex_special_funs, .pex_stats_funs,
+                   .pex_he_funs, .pex_des_funs))
+  takes_fun <- vapply(funs, function(f) {
+    g <- get0(f, envir = asNamespace("PExEasy"), mode = "function")
+    !is.null(g) && !is.primitive(g) &&
+      any(names(formals(g)) %in% c("FUN", "f", "fun", "FUNC", "what", "expr", "envir"))
+  }, logical(1))
+  expect_setequal(funs[takes_fun], c("outer", "kronecker"))
+  m <- pex_example("ssd_sim")
+  m$settings$patients <- 3L
+  m$items <- rbind(m$items, .pex_df(data.frame(name = "zz", level = "patient",
+                                               expression = 'outer("a", 1, "paste")'), "items"))
+  expect_error(pex_run(m), "outer() takes two arguments here", fixed = TRUE)
+  m$items$expression[m$items$name == "zz"] <- 'kronecker(1, 2, FUN = "paste")'
+  expect_error(pex_run(m), "kronecker() takes two arguments here", fixed = TRUE)
+  m$items$expression[m$items$name == "zz"] <- "outer(c(1, 2), c(3, 4))[2, 2]"
+  expect_no_error(pex_run(m))
+})
+
 test_that("sandbox ifelse and min/max are vectorised over runs", {
   env <- new.env(parent = .pex_sandbox())
   env$p <- c(0.1, 0.2, 0.3)

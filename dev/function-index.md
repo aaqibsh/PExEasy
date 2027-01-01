@@ -712,35 +712,35 @@
 - `.pex_res_stock()` [L67–77]: A stock's flow (survey C41), "inflow
 
 **`R/pex_des_translate_f.R`** — Simulations: their formulas checked and translated for the simulation engine
-- `.pex_des_translate()` [L858–865]: a formula made ready for the engine (names, group functions, arrival clock)
-- `.pex_des_with_start_changes()` [L872–879]: the parameters' changes at the start inserted after the arrival statements (item 258)
-- `.pex_des_change_expr()` [L537–554]: a change's formula checked through the sandbox
-- `.pex_check_timed_changes()` [L560–593]: the rows of *Changes at set times* (item 258)
-- `.pex_change_react` [L883–888] / `.pex_change_guard` [L892–893]: the hidden event `.pex_change` (applies the changes due, schedules the next) and its removal when it is a patient's only event left
-- `.pex_change_alone()` [L898–902] / `.pex_change_real()` [L906–909]: whether the patient's next event is only it, or a real one
-- `.pex_change_apply()` [L919–970]: applies the changes due (modes parameters, items, event), recomputing calculations from the patient's parameters, and gives the next change's time
-- `.pex_check_des_ast()` [L11–343]: A simulation formula against `.pex_des_funs` and the names it may see (no assignment, function definitions, `$` or loops; `[[` allowed like `[`, D130; `get_event()`/`has_event()` only in reactions, with an event's name; `qtimecov()`'s luck, `a`, `b` and steps written as numbers checked with `.pex_qtimecov_luck_check`, `.pex_qtimecov_check()` and `.pex_qtimecov_checks`; the compiled helpers' arguments: known, those needed given, none written as text, TRUE, FALSE or NA, `condq` written only as TRUE or FALSE; `draw_tte()` matched to WARDEN's arguments and checked by `.pex_draw_tte_refusal()`; `rpoisgamma()` matched, its `return_ind_rate` and `return_df` refused (D130); `...` and `..1` refused as unknown names before a call is matched (`match_args()`); `shared_add()`'s amount and `adj_val()`'s `from`, `to`, `by` and `discount` written in the formula against `.pex_des_value_rules`, a discount written as TRUE or FALSE with the hint to name `vectorized`)
-- `.pex_des_compile()` [L389–532]: parses and checks every formula once, with each level's scope (an event's time written as text, TRUE, FALSE or NA refused, and a random stream's number written outside 0 to 1)
-- `.pex_check_des_structure()` [L801–851]: the checks of a simulation
-- `.pex_check_des_resources()` [L601–736]: resources' kinds, and warnings (not constrained, random draws in a constrained model's reactions, seized but never released, unused)
-- `.pex_des_draws()` [L740–749] / `.pex_des_seized()` [L752–756]: the random draws and the resources seized in a formula
-- `.pex_des_has_call()` [L760–767]: whether a formula has a call of a function that a test of its matched arguments picks
-- `.pex_check_des_calls()` [L777–799]: warnings about items and reactions with a normal draw of `draw_tte()` without `beta_tx` (1 lower than `coef1`, D114) or a `qtimecov()` other than "exp" with `dt` above 0.1 (D115), and a "poisgamma" draw (written in `draw_tte()`) or `rpoisgamma()` without `obs_time` (D130)
-- `.pex_des_strategy_texts()` [L347–369]: the texts a formula compares with `strategy`, which `.pex_des_compile()` checks against the strategies
-- `.pex_des_rename()` [L976–1041]: Built-in names to WARDEN's, `stats::f` and `flexsurv::f` in a checked formula, resource functions to `r$method()` and `shared_add()` to `shared_incr()`
-- `.pex_des_own_queue()` [L1413–1420]: `next_event()` to `next_event_pt()` (the patient's own next event in the constrained engine's shared queue)
-- `.pex_des_rename_timed()` [L1053–1092]: `qtimecov()`/`adj_val()` for WARDEN: formulas of `at` become `function(.time)` (with `$tte`) or expressions of `.time` (`vectorized` as `vectorized_f`, the values checked in `.pex_value`: one per time, none missing; the checks of `qtimecov()`'s values are added by `.pex_qtimecov_checked()`)
-- `.pex_qtimecov_checked()` [L1103–1128]: the translated code with the checks of `qtimecov()`'s luck before each call and its steps where one is a formula other than a number, a luck or steps given by such formulas evaluated once in `local()`; `a` and `b` are checked by `qtimecov()` itself at each step (D238)
-- `.pex_des_not()` [L1137–1140]: `!x` with the brackets that `deparse()` writes around an x joined by && or ||, so the script reads its code back and writes numbers as typed
-- `.pex_des_time_rule()` [L1142–1145]: the rule of an event's time in messages ("the (new) time of event 'x' must be one number, or Inf if it does not happen, not ")
-- `.pex_des_time_checked()` [L1171–1180]: a time checked as it runs (D125): at the start the check of the event's name after its row, in a reaction the value without its name or a stop (`evalq(check, list(.value = ...))` for a formula other than a name, which adds no assignment for WARDEN's reading); numbers and plain times keep their plain code
-- `.pex_des_time_plain()` [L1150–1159]: whether a time is WARDEN's time plus or minus a finite number (one number, not checked)
-- `.pex_compiled_checked()` [L1192–1234]: the translated code with the checks of the compiled helpers' arguments as they run (names checked in a block before the call, other formulas evaluated once by `evalq()` in the order of the arguments)
-- `.pex_draws_checked()` [L1344–1407]: the translated code with each draw of `.pex_des_draw_pars` (R's draws, `draw_tte()`, `rpoisgamma()`) checked for the first patient of a run (`i == 1L`), or every time for the run's items (`always`): a function with the draw's arguments stops at a parameter that is not a number, one or one for each draw (`rpoisgamma()` and "poisgamma" one), then draws (D126, 11.34)
-- `.pex_des_written()` [L1238–1240]: whether a parsed formula is a value written in it (a number, minus a number, text, TRUE, FALSE or NA)
-- `.pex_des_refusal()` [L1246–1252]: the refusal of a value written in a formula that breaks a rule of `.pex_des_value_rules`, or NULL (D126)
-- `.pex_des_value_checked()` [L1260–1267]: a translated formula checked as it runs by a rule (a name as it is, another formula bound by `evalq()`), stopping with the rule's words, the value and an ending
-- `.pex_helpers_checked()` [L1278–1312]: the translated code with the checks as they run of `adj_val()`'s `from`, `to`, `by` and `discount` (each where `adj_val()` evaluates it; WARDEN's time and previous time, the time plus or minus a number and the settings' rates are not checked; a `to` of `next_event_time()` adds that it gives no time at a patient's last event), `shared_incr()`'s amount and each read of a random stream's last number (D126)
+- `.pex_des_translate()` [L867–874]: a formula made ready for the engine (names, group functions, arrival clock)
+- `.pex_des_with_start_changes()` [L881–888]: the parameters' changes at the start inserted after the arrival statements (item 258)
+- `.pex_des_change_expr()` [L546–563]: a change's formula checked through the sandbox
+- `.pex_check_timed_changes()` [L569–602]: the rows of *Changes at set times* (item 258)
+- `.pex_change_react` [L892–897] / `.pex_change_guard` [L901–902]: the hidden event `.pex_change` (applies the changes due, schedules the next) and its removal when it is a patient's only event left
+- `.pex_change_alone()` [L907–911] / `.pex_change_real()` [L915–918]: whether the patient's next event is only it, or a real one
+- `.pex_change_apply()` [L928–979]: applies the changes due (modes parameters, items, event), recomputing calculations from the patient's parameters, and gives the next change's time
+- `.pex_check_des_ast()` [L11–352]: A simulation formula against `.pex_des_funs` and the names it may see (no assignment, function definitions, `$` or loops; `[[` allowed like `[`, D130; `get_event()`/`has_event()` only in reactions, with an event's name; `qtimecov()`'s luck, `a`, `b` and steps written as numbers checked with `.pex_qtimecov_luck_check`, `.pex_qtimecov_check()` and `.pex_qtimecov_checks`; the compiled helpers' arguments: known, those needed given, none written as text, TRUE, FALSE or NA, `condq` written only as TRUE or FALSE; `draw_tte()` matched to WARDEN's arguments and checked by `.pex_draw_tte_refusal()`; `rpoisgamma()` matched, its `return_ind_rate` and `return_df` refused (D130); `...` and `..1` refused as unknown names before a call is matched (`match_args()`); `shared_add()`'s amount and `adj_val()`'s `from`, `to`, `by` and `discount` written in the formula against `.pex_des_value_rules`, a discount written as TRUE or FALSE with the hint to name `vectorized`)
+- `.pex_des_compile()` [L398–541]: parses and checks every formula once, with each level's scope (an event's time written as text, TRUE, FALSE or NA refused, and a random stream's number written outside 0 to 1)
+- `.pex_check_des_structure()` [L810–860]: the checks of a simulation
+- `.pex_check_des_resources()` [L610–745]: resources' kinds, and warnings (not constrained, random draws in a constrained model's reactions, seized but never released, unused)
+- `.pex_des_draws()` [L749–758] / `.pex_des_seized()` [L761–765]: the random draws and the resources seized in a formula
+- `.pex_des_has_call()` [L769–776]: whether a formula has a call of a function that a test of its matched arguments picks
+- `.pex_check_des_calls()` [L786–808]: warnings about items and reactions with a normal draw of `draw_tte()` without `beta_tx` (1 lower than `coef1`, D114) or a `qtimecov()` other than "exp" with `dt` above 0.1 (D115), and a "poisgamma" draw (written in `draw_tte()`) or `rpoisgamma()` without `obs_time` (D130)
+- `.pex_des_strategy_texts()` [L356–378]: the texts a formula compares with `strategy`, which `.pex_des_compile()` checks against the strategies
+- `.pex_des_rename()` [L985–1050]: Built-in names to WARDEN's, `stats::f` and `flexsurv::f` in a checked formula, resource functions to `r$method()` and `shared_add()` to `shared_incr()`
+- `.pex_des_own_queue()` [L1422–1429]: `next_event()` to `next_event_pt()` (the patient's own next event in the constrained engine's shared queue)
+- `.pex_des_rename_timed()` [L1062–1101]: `qtimecov()`/`adj_val()` for WARDEN: formulas of `at` become `function(.time)` (with `$tte`) or expressions of `.time` (`vectorized` as `vectorized_f`, the values checked in `.pex_value`: one per time, none missing; the checks of `qtimecov()`'s values are added by `.pex_qtimecov_checked()`)
+- `.pex_qtimecov_checked()` [L1112–1137]: the translated code with the checks of `qtimecov()`'s luck before each call and its steps where one is a formula other than a number, a luck or steps given by such formulas evaluated once in `local()`; `a` and `b` are checked by `qtimecov()` itself at each step (D238)
+- `.pex_des_not()` [L1146–1149]: `!x` with the brackets that `deparse()` writes around an x joined by && or ||, so the script reads its code back and writes numbers as typed
+- `.pex_des_time_rule()` [L1151–1154]: the rule of an event's time in messages ("the (new) time of event 'x' must be one number, or Inf if it does not happen, not ")
+- `.pex_des_time_checked()` [L1180–1189]: a time checked as it runs (D125): at the start the check of the event's name after its row, in a reaction the value without its name or a stop (`evalq(check, list(.value = ...))` for a formula other than a name, which adds no assignment for WARDEN's reading); numbers and plain times keep their plain code
+- `.pex_des_time_plain()` [L1159–1168]: whether a time is WARDEN's time plus or minus a finite number (one number, not checked)
+- `.pex_compiled_checked()` [L1201–1243]: the translated code with the checks of the compiled helpers' arguments as they run (names checked in a block before the call, other formulas evaluated once by `evalq()` in the order of the arguments)
+- `.pex_draws_checked()` [L1353–1416]: the translated code with each draw of `.pex_des_draw_pars` (R's draws, `draw_tte()`, `rpoisgamma()`) checked for the first patient of a run (`i == 1L`), or every time for the run's items (`always`): a function with the draw's arguments stops at a parameter that is not a number, one or one for each draw (`rpoisgamma()` and "poisgamma" one), then draws (D126, 11.34)
+- `.pex_des_written()` [L1247–1249]: whether a parsed formula is a value written in it (a number, minus a number, text, TRUE, FALSE or NA)
+- `.pex_des_refusal()` [L1255–1261]: the refusal of a value written in a formula that breaks a rule of `.pex_des_value_rules`, or NULL (D126)
+- `.pex_des_value_checked()` [L1269–1276]: a translated formula checked as it runs by a rule (a name as it is, another formula bound by `evalq()`), stopping with the rule's words, the value and an ending
+- `.pex_helpers_checked()` [L1287–1321]: the translated code with the checks as they run of `adj_val()`'s `from`, `to`, `by` and `discount` (each where `adj_val()` evaluates it; WARDEN's time and previous time, the time plus or minus a number and the settings' rates are not checked; a `to` of `next_event_time()` adds that it gives no time at a patient's last event), `shared_incr()`'s amount and each read of a random stream's last number (D126)
 
 **`R/pex_des_run_f.R`** — Simulations: prepared, run and collected; replications and R scripts
 - `.pex_des_engine_current()` [L826–838]: refuses an engine too old for steps or capacity plans
@@ -1711,28 +1711,29 @@
 - `.pex_sim_sample_u()` [L356–373]: The uniforms of a draw of sample.int(n, size, replace): R's draw without replacement takes, for each value, a place among those left (as a partial Fisher-Yates shuffle), and the uniform is the midd..
 - `.pex_sim_rows()` [L406–516]: The sheet of the recorded draws: a row for each value drawn, in the order of the run, with the draw's patient (NA in the run's items), strategy (NA in the items of the run and of patients), number ..
 - `.pex_vb_num()` [L530–539]: A number of a formula in VBA: always with a decimal point or an exponent, so that VBA computes with doubles (R's Inf the macro's PEX_INF, NA its Null)
-- `.pex_vb_str()` [L541–541]: Text as a VBA string literal, its quotes doubled
-- `.pex_vb_dist()` [L545–587]: The functions of formulas with a macro function of their name: their R arguments, the macro function, and the arguments passed as TRUE or FALSE
-- `.pex_vb_expr()` [L613–998]: The translation of a formula `e` into VBA in the context `cx`: a list of the statements that come first (`pre`), the value (`val`) and its shape, "s" for one value or "v" for a vector
-- `.pex_vb_call()` [L1002–1051]: A function of .pex_vb_dist(): its arguments in R's order, with their defaults
-- `.pex_vb_tmp()` [L1200–1203]: A temporary of the Sub being made
-- `.pex_vb_symbol()` [L1205–1228]: A symbol of a simulation formula in VBA: a built-in (time, patient, the discount rates), or the macro's value of a parameter, calculation, item or table
-- `.pex_vb_draw()` [L1232–1386]: A draw: its arguments in the order R evaluates them, then the draw into a temporary, so that draws keep R's order
-- `.pex_vb_model()` [L1391–1926]: The model's part of the macro: its names, constants and procedures, which the fixed engine (.pex_vba_sim_engine) calls
-- `.pex_xl_sim_unsupported()` [L1932–1950]: What the macro does not run yet: a message naming the first such feature of the simulation `model`, or NULL
-- `.pex_xl_sim()` [L1955–2179]: The sheets Random numbers and Simulation of the live workbook of the simulation `model`, after the parameters and calculations (`base`): gives the macro's code, the model's part after the fixed eng..
+- `.pex_vb_str()` [L549–568]: Text as a VBA string literal, its quotes doubled
+- `.pex_vb_dist()` [L572–614]: The functions of formulas with a macro function of their name: their R arguments, the macro function, and the arguments passed as TRUE or FALSE
+- `.pex_vb_expr()` [L640–1025]: The translation of a formula `e` into VBA in the context `cx`: a list of the statements that come first (`pre`), the value (`val`) and its shape, "s" for one value or "v" for a vector
+- `.pex_vb_call()` [L1029–1078]: A function of .pex_vb_dist(): its arguments in R's order, with their defaults
+- `.pex_vb_tmp()` [L1227–1230]: A temporary of the Sub being made
+- `.pex_vb_symbol()` [L1232–1255]: A symbol of a simulation formula in VBA: a built-in (time, patient, the discount rates), or the macro's value of a parameter, calculation, item or table
+- `.pex_vb_draw()` [L1259–1413]: A draw: its arguments in the order R evaluates them, then the draw into a temporary, so that draws keep R's order
+- `.pex_vb_model()` [L1418–1953]: The model's part of the macro: its names, constants and procedures, which the fixed engine (.pex_vba_sim_engine) calls
+- `.pex_xl_sim_unsupported()` [L1959–1977]: What the macro does not run yet: a message naming the first such feature of the simulation `model`, or NULL
+- `.pex_xl_sim()` [L1982–2206]: The sheets Random numbers and Simulation of the live workbook of the simulation `model`, after the parameters and calculations (`base`): gives the macro's code, the model's part after the fixed eng..
 - `.pex_sim_stream()` [L93–105]: WARDEN's random_stream() with its numbers recorded (or replayed) where it is made, and again where draw_n() makes it again once they run out (with the patient and strategy of the formula that calle..
-- `.pex_vb_timed()` [L1055–1101]: qtimecov() and adj_val(): each formula of time (of `at`) becomes a function of the macro, PexTimed<k>(at), which PexTimedValue(k, at) calls
+- `.pex_vb_timed()` [L1082–1128]: qtimecov() and adj_val(): each formula of time (of `at`) becomes a function of the macro, PexTimed<k>(at), which PexTimedValue(k, at) calls
 - `.pex_sim_walker()` [L377–380]: Whether R draws n values with these probabilities by Walker's alias method: with replacement from more than 200 likely values (R's do_sample())
 - `.pex_sim_prob_u()` [L387–400]: The random numbers of m values drawn from 1 to n with probabilities, drawn again from the state before the draw: a uniform for each value, or for Walker's method each value's place k + u, from R_un..
-- `.pex_vb_resource()` [L1131–1176]: A function of a resource: the name of a resource of its kind, then the macro's function of the resource's number (stage 7)
-- `.pex_vb_group()` [L1185–1198]: The functions of linked patients (item 252) as the macro's: of the other patients of the group still in the simulation, as PExEasy's .pex_group_value() reads them, their value kept with their items..
+- `.pex_vb_resource()` [L1158–1203]: A function of a resource: the name of a resource of its kind, then the macro's function of the resource's number (stage 7)
+- `.pex_vb_group()` [L1212–1225]: The functions of linked patients (item 252) as the macro's: of the other patients of the group still in the simulation, as PExEasy's .pex_group_value() reads them, their value kept with their items..
 - `.pex_sim_stream_state()` [L166–179]: Keeps a patient's L'Ecuyer-CMRG state after a draw of its events, for the macro to go on from (stage 9a)
 - `.pex_sim_part()` [L142–153]: The part of a patient's draws a draw belongs to, each drawn by R from a stream of its own (D103): 1 the patient's items, 2 the strategy's items, 3 its events (the start and the reactions)
 - `.pex_sim_unsigned()` [L519–524]: R's L'Ecuyer-CMRG state as unsigned whole numbers, as the macro steps them
 - `.pex_sim_part_starts()` [L219–258]: The state of R's generator where each part of each patient's events starts: patient i's stream is the i-th after set.seed(seed) (L'Ecuyer-CMRG, D103), its events draw from its first substream and, ..
-- `.pex_vb_load_tables()` [L1106–1119]: The lines that read the model's tables from the sheet Live tables (survey C38): each table's rows of keys and values, and for a table with a second key each value's rows and the cell of the value
+- `.pex_vb_load_tables()` [L1133–1146]: The lines that read the model's tables from the sheet Live tables (survey C38): each table's rows of keys and values, and for a table with a second key each value's rows and the cell of the value
 - `.pex_sim_lecuyer()` [L165–165]: Whether a state of R's generator (.Random.seed) is L'Ecuyer-CMRG's with inversion for normal values and rejection for sample(), as the macro draws: its first element 10407, plus 100,000 times the k..
+- `.pex_xl_str()` [L543–543]: Text as a string in a spreadsheet's formula: in quotes, a quote doubled (a formula has no lines to end, and the workbook's XML holds any character)
 
 **`R/pex_xlsx_live_voi_f.R`** — Live EVPPI (binning and linear regression) and Live EVSI (the Gaussian approximation) (D384, stages 8a and 8b)
 - `.pex_xl_evppi()` [L20–264]: The sheet Live EVPPI of a live workbook with a PSA: the EVPPI per person at the threshold of every parameter that varies in the PSA, by binning and by a linear regression, and of each parameter gro..

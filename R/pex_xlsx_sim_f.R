@@ -538,7 +538,34 @@
   if (x < 0) paste0("(", txt, ")") else txt
 }
 
-.pex_vb_str <- function(x) paste0("\"", gsub("\"", "\"\"", x, fixed = TRUE), "\"")
+# Text as a string in a spreadsheet's formula: in quotes, a quote doubled (a
+# formula has no lines to end, and the workbook's XML holds any character).
+.pex_xl_str <- function(x) paste0("\"", gsub("\"", "\"\"", x, fixed = TRUE), "\"")
+
+# Text as a macro's string expression: printable ASCII in quotes, a quote
+# doubled, and every other character as ChrW() of its UTF-16 code units, so
+# that no text of a model can end the literal or the line and add code, and
+# text other than ASCII reaches the macro whole whatever its code page (D417).
+.pex_vb_str <- function(x) {
+  vapply(enc2utf8(as.character(x)), function(s) {
+    cp <- utf8ToInt(s)
+    if (anyNA(cp)) stop("text that is not valid UTF-8 has no macro translation")
+    if (length(cp) == 0L) return("\"\"")
+    runs <- rle(cp >= 32L & cp <= 126L)
+    ends <- cumsum(runs$lengths)
+    parts <- vapply(seq_along(ends), function(k) {
+      u <- cp[(ends[k] - runs$lengths[k] + 1L):ends[k]]
+      if (runs$values[k]) {
+        return(paste0("\"", gsub("\"", "\"\"", intToUtf8(u), fixed = TRUE), "\""))
+      }
+      units <- unlist(lapply(u, \(v) if (v > 65535L) {
+        c(55296L + (v - 65536L) %/% 1024L, 56320L + (v - 65536L) %% 1024L)
+      } else v))
+      paste0("ChrW(", units, ")", collapse = " & ")
+    }, "")
+    paste(parts, collapse = " & ")
+  }, "", USE.NAMES = FALSE)
+}
 
 # The functions of formulas with a macro function of their name: their R
 # arguments, the macro function, and the arguments passed as TRUE or FALSE.
