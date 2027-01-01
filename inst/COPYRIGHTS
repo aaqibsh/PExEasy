@@ -158,6 +158,13 @@ Changes made to these files for PExEasy (December 2026):
   patient's events (and a saved run keeps), so that a wait for a resource
   or an arm that reorders a patient's events changes no other event's
   numbers. Without `event_streams`, the runs are as before.
+- Discount rates that change after some years (1 January 2027, D413;
+  engine_helper_f.R): the outputs discount through PExEasy's
+  .pex_disc_ongoing(), .pex_disc_instant() and .pex_disc_cycle()
+  (R/pex_des_discount_f.R), which take the rates of each period from the
+  inputs `dr_steps_c` and `dr_steps_q` and, without them or at a rate of
+  0, call the engine's own disc_ongoing_v(), disc_instant_v() and
+  disc_cycle_v(), so runs without those inputs are as before.
 - The resources of units can export their state as plain data and import
   it, checking that it fits (resource_constrained.cpp:
   discrete_resource_export_state_cpp() and

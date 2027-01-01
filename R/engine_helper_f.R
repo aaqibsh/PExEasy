@@ -825,15 +825,17 @@ compute_outputs_timseq <- function(freq,
   for (cat in input_list$uc_lists$ongoing_inputs) {
     val_v <- final_filtered[[cat]]
     dr <- if (cat %in% input_list$uc_lists$cost_categories_ongoing) input_list$drc else input_list$drq
+    steps <- if (cat %in% input_list$uc_lists$cost_categories_ongoing) input_list$dr_steps_c else input_list$dr_steps_q
     set(final_filtered, j = paste0(cat, "_undisc"), value = disc_ongoing_v(lcldr=0,  lclprvtime=prvtime_v, lclcurtime=curtime_v, lclval=val_v))
-    set(final_filtered, j = cat,                    value = disc_ongoing_v(lcldr=dr, lclprvtime=prvtime_v, lclcurtime=curtime_v, lclval=val_v))
+    set(final_filtered, j = cat,                    value = .pex_disc_ongoing(lcldr=dr, lclprvtime=prvtime_v, lclcurtime=curtime_v, lclval=val_v, steps=steps))
   }
 
   for (cat in input_list$uc_lists$instant_inputs) {
     val_v <- final_filtered[[cat]]
     dr <- if (cat %in% input_list$uc_lists$cost_categories_instant) input_list$drc else input_list$drq
+    steps <- if (cat %in% input_list$uc_lists$cost_categories_instant) input_list$dr_steps_c else input_list$dr_steps_q
     set(final_filtered, j = paste0(cat, "_undisc"), value = disc_instant_v(lcldr=0,  lclcurtime=evttime_v, lclval=val_v))
-    set(final_filtered, j = cat,                    value = disc_instant_v(lcldr=dr, lclcurtime=evttime_v, lclval=val_v))
+    set(final_filtered, j = cat,                    value = .pex_disc_instant(lcldr=dr, lclcurtime=evttime_v, lclval=val_v, steps=steps))
   }
 
   for (cat in input_list$uc_lists$cycle_inputs) {
@@ -842,12 +844,13 @@ compute_outputs_timseq <- function(freq,
     start_v    <- final_filtered[[paste0(cat, "_cycle_starttime")]]
     maxcyc_v   <- final_filtered[[paste0(cat, "_max_cycles")]]
     dr <- if (cat %in% input_list$uc_lists$cost_categories_cycle) input_list$drc else input_list$drq
+    steps <- if (cat %in% input_list$uc_lists$cost_categories_cycle) input_list$dr_steps_c else input_list$dr_steps_q
     set(final_filtered, j = paste0(cat, "_undisc"),
         value = disc_cycle_v(lcldr=0,  lclprvtime=prvtime_v, cyclelength=cycle_l_v, lclcurtime=curtime_v,
                              lclval=val_v, starttime=start_v, max_cycles=maxcyc_v))
     set(final_filtered, j = cat,
-        value = disc_cycle_v(lcldr=dr, lclprvtime=prvtime_v, cyclelength=cycle_l_v, lclcurtime=curtime_v,
-                             lclval=val_v, starttime=start_v, max_cycles=maxcyc_v))
+        value = .pex_disc_cycle(lcldr=dr, lclprvtime=prvtime_v, cyclelength=cycle_l_v, lclcurtime=curtime_v,
+                                lclval=val_v, starttime=start_v, max_cycles=maxcyc_v, steps=steps))
   }
 
   # Phase 2: accumulate costs/qalys in a single pass over all contributing columns
@@ -871,7 +874,7 @@ compute_outputs_timseq <- function(freq,
   }
 
   #Discount and undiscount LYs
-  set(final_filtered, j = "lys",        value = disc_ongoing_v(lcldr=input_list$drq, lclprvtime=prvtime_v, lclcurtime=curtime_v, lclval=1))
+  set(final_filtered, j = "lys",        value = .pex_disc_ongoing(lcldr=input_list$drq, lclprvtime=prvtime_v, lclcurtime=curtime_v, lclval=1, steps=input_list$dr_steps_q))
   set(final_filtered, j = "lys_undisc", value = disc_ongoing_v(lcldr=0,              lclprvtime=prvtime_v, lclcurtime=curtime_v, lclval=1))
   
   #Calculate total outcomes
@@ -1141,15 +1144,17 @@ compute_outputs <- function(patdata,input_list) {
   for (cat in input_list$uc_lists$ongoing_inputs) {
     val_v <- patdata_dt[[cat]]
     dr <- if (cat %in% input_list$uc_lists$cost_categories_ongoing) input_list$drc else input_list$drq
+    steps <- if (cat %in% input_list$uc_lists$cost_categories_ongoing) input_list$dr_steps_c else input_list$dr_steps_q
     set(patdata_dt, j = paste0(cat, "_undisc"), value = disc_ongoing_v(lcldr=0,  lclprvtime=prvtime_v, lclcurtime=curtime_v, lclval=val_v))
-    set(patdata_dt, j = cat,                    value = disc_ongoing_v(lcldr=dr, lclprvtime=prvtime_v, lclcurtime=curtime_v, lclval=val_v))
+    set(patdata_dt, j = cat,                    value = .pex_disc_ongoing(lcldr=dr, lclprvtime=prvtime_v, lclcurtime=curtime_v, lclval=val_v, steps=steps))
   }
 
   for (cat in input_list$uc_lists$instant_inputs) {
     val_v <- patdata_dt[[cat]]
     dr <- if (cat %in% input_list$uc_lists$cost_categories_instant) input_list$drc else input_list$drq
+    steps <- if (cat %in% input_list$uc_lists$cost_categories_instant) input_list$dr_steps_c else input_list$dr_steps_q
     set(patdata_dt, j = paste0(cat, "_undisc"), value = disc_instant_v(lcldr=0,  lclcurtime=evttime_v, lclval=val_v))
-    set(patdata_dt, j = cat,                    value = disc_instant_v(lcldr=dr, lclcurtime=evttime_v, lclval=val_v))
+    set(patdata_dt, j = cat,                    value = .pex_disc_instant(lcldr=dr, lclcurtime=evttime_v, lclval=val_v, steps=steps))
   }
 
   for (cat in input_list$uc_lists$cycle_inputs) {
@@ -1158,12 +1163,13 @@ compute_outputs <- function(patdata,input_list) {
     start_v    <- patdata_dt[[paste0(cat, "_cycle_starttime")]]
     maxcyc_v   <- patdata_dt[[paste0(cat, "_max_cycles")]]
     dr <- if (cat %in% input_list$uc_lists$cost_categories_cycle) input_list$drc else input_list$drq
+    steps <- if (cat %in% input_list$uc_lists$cost_categories_cycle) input_list$dr_steps_c else input_list$dr_steps_q
     set(patdata_dt, j = paste0(cat, "_undisc"),
         value = disc_cycle_v(lcldr=0,  lclprvtime=prvtime_v, cyclelength=cycle_l_v, lclcurtime=curtime_v,
                              lclval=val_v, starttime=start_v, max_cycles=maxcyc_v))
     set(patdata_dt, j = cat,
-        value = disc_cycle_v(lcldr=dr, lclprvtime=prvtime_v, cyclelength=cycle_l_v, lclcurtime=curtime_v,
-                             lclval=val_v, starttime=start_v, max_cycles=maxcyc_v))
+        value = .pex_disc_cycle(lcldr=dr, lclprvtime=prvtime_v, cyclelength=cycle_l_v, lclcurtime=curtime_v,
+                                lclval=val_v, starttime=start_v, max_cycles=maxcyc_v, steps=steps))
   }
 
   # Phase 2: accumulate costs/qalys in a single pass over all contributing columns
@@ -1187,7 +1193,7 @@ compute_outputs <- function(patdata,input_list) {
   }
 
   #Discount and undiscount LYs
-  set(patdata_dt, j = "lys",        value = disc_ongoing_v(lcldr=input_list$drq, lclprvtime=prvtime_v, lclcurtime=curtime_v, lclval=1))
+  set(patdata_dt, j = "lys",        value = .pex_disc_ongoing(lcldr=input_list$drq, lclprvtime=prvtime_v, lclcurtime=curtime_v, lclval=1, steps=input_list$dr_steps_q))
   set(patdata_dt, j = "lys_undisc", value = disc_ongoing_v(lcldr=0,              lclprvtime=prvtime_v, lclcurtime=curtime_v, lclval=1))
   
   #Calculate total outcomes

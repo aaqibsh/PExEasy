@@ -160,7 +160,7 @@ and 3; closed gaps are under Done.
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
 | L7 | At most 100,000 events per patient in a strategy | Guards the website against runaway files; no real model needs more. | By design | Keep (D150) |
-| L8 | Simulations keep one discount rate for the whole time horizon | Rates that change after some years apply to cohort models only. | By design | Keep (D249) |
+| L8 | Simulations kept one discount rate for the whole time horizon | Rates that change after some years applied to cohort models only. | Done | Done (round 21, D413): simulations discount at rates that change after some years, exactly, in the live workbook's macro too |
 | L9 | Decision trees have no time | No discounting and no analyses over time; they are refused with a message. | By design | Keep; a tree can lead into a Markov model (item 1) |
 | L10 | Formulas run in a sandbox | Listed functions only, no `$` or `[[`, at most 5,000 characters each. | By design | Keep (D21); D219 if the length limit bites |
 | L11 | Partitioned survival curves cannot use the time since entering a state |  | By design | Keep |

@@ -131,17 +131,13 @@
             paste(.pex_choices$psa_rng, collapse = ", "), ".")
   }
   # Rates that change after some years (D249), in one or more steps (D261),
-  # for cohort models.
+  # in cohort models and simulations (D413).
   after <- s$discount_after %||% NA_real_
   if (!all(is.na(after))) {
     if (anyNA(after) || any(!is.finite(after)) || any(after <= 0) || is.unsorted(after, TRUE)) {
       log$add("error", "Settings", "discount_after", "The years after which the discount ",
               "rates change must be numbers above 0, each above the one before, or empty ",
               "for one rate.")
-    } else if (model$type == "des") {
-      log$add("error", "Settings", "discount_after", "A simulation discounts at one rate: ",
-              "rates that change after some years are for Markov and partitioned survival ",
-              "models.")
     } else if (cohort && ok_num(s$n_cycles) && ok_num(s$cycle_length) &&
                after[1L] >= .pex_horizon_years(s)) {
       log$add("warning", "Settings", "discount_after", "The discount rates change after ",

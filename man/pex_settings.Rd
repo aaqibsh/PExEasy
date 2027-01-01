@@ -80,8 +80,9 @@ discounted at time \eqn{\tau} years has the factor
 \eqn{\prod_k (1 + r_k)^{-y_k}}, where \eqn{y_k} is the part of the
 first \eqn{\tau} years in period \eqn{k}; with one change after
 \eqn{a} years, \eqn{(1 + r)^{-a} (1 + r')^{-(\tau - a)}} for
-\eqn{\tau > a}. For Markov and partitioned survival models: a
-simulation discounts at one rate.}
+\eqn{\tau > a}. A simulation (D413) discounts each value at its time
+by the same factors: those counted over time by their integral, those
+counted per cycle cycle by cycle.}
 
 \item{discount_costs_after, discount_effects_after}{The annual discount
 rates after the changes of \code{discount_after}: one rate after every change,

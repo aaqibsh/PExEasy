@@ -358,6 +358,16 @@ live_models <- function() {
     m$settings$time_unit <- unit
     m
   }
+  # Rates that change after some years in a simulation (D413): France's 2.5%
+  # falling to 1.5%, here after 2 years, and the Green Book's two steps.
+  stepped <- function(m, after = 2, costs = 0.015, effects = 0.015) {
+    m$settings$discount_costs <- 0.025
+    m$settings$discount_effects <- 0.025
+    m$settings$discount_after <- after
+    m$settings$discount_costs_after <- costs
+    m$settings$discount_effects_after <- effects
+    m
+  }
   drawn <- function(rows, weight = NA) {
     m <- pex_example("ipd_sim")
     m$settings$patient_rows <- rows
@@ -654,6 +664,11 @@ live_models <- function() {
     thr_sim_backward = thr_sim_backward,
     ebc_sim_regen = ebc_sim_regen,
     ssd_sim_months = clock("ssd_sim", "months"),
+    ssd_sim_steps = stepped(pex_example("ssd_sim")),
+    ssd_sim_steps_months = stepped(clock("ssd_sim", "months"), c(1.5, 4), c(0.02, 0.01),
+                                   c(0.015, 0)),
+    ssd_sim_cycles_steps = stepped(ssd_sim_cycles, c(0.5, 3)),
+    thr_sim_backward_steps = stepped(thr_sim_backward, 1),
     cancer_sim_weeks = clock("cancer_sim", "weeks"),
     ipd_sim_drawn = drawn("with_replacement", "AGE"),
     ipd_sim_without = drawn("without_replacement"),
@@ -1051,6 +1066,20 @@ scen_cases <- c(
       m <- pex_example("ssd_sim")
       m$settings$patients <- 100L
       m
+    }),
+    # Rates that change after some years (D413), and scenarios that set a
+    # discount rate, which then holds for the whole time horizon (D261).
+    ssd_sim_scen_steps = list(scenarios = TRUE, model = function() {
+      m <- pex_example("ssd_sim")
+      m$settings$patients <- 100L
+      m$settings$discount_costs <- 0.025
+      m$settings$discount_effects <- 0.025
+      m$settings$discount_after <- 2
+      m$settings$discount_costs_after <- 0.015
+      m$settings$discount_effects_after <- 0.01
+      with_rows(m, "scenarios", scen_rows(c("Costs at 5%", "Effects at 0%"),
+                                           c("discount_costs", "discount_effects"),
+                                           c("0.05", "0")))
     }),
     # Scenarios of the method settings (stage 9e): the correction, the
     # discount timing and steps, with monthly cycles; the exact time in each

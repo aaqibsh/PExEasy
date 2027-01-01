@@ -204,8 +204,9 @@
 #'   \eqn{\prod_k (1 + r_k)^{-y_k}}, where \eqn{y_k} is the part of the
 #'   first \eqn{\tau} years in period \eqn{k}; with one change after
 #'   \eqn{a} years, \eqn{(1 + r)^{-a} (1 + r')^{-(\tau - a)}} for
-#'   \eqn{\tau > a}. For Markov and partitioned survival models: a
-#'   simulation discounts at one rate.
+#'   \eqn{\tau > a}. A simulation (D413) discounts each value at its time
+#'   by the same factors: those counted over time by their integral, those
+#'   counted per cycle cycle by cycle.
 #' @param discount_costs_after,discount_effects_after The annual discount
 #'   rates after the changes of `discount_after`: one rate after every change,
 #'   or one rate for each change; `NA` keeps the rate of the period before.
@@ -740,9 +741,9 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #' EUR per QALY (the lower is set), and Poland's threshold, 3 times GDP per
 #' capita by law, changes each autumn. France's rate, which falls after 30
 #' years, the UK Green Book's, which falls after 30 and 75 years, and Norway's,
-#' which falls after 40 and 75 years, give a Markov or partitioned survival
-#' model `discount_after` and the later rates (D249, D261); a simulation keeps
-#' the first rate. The Green Book (2026) no longer
+#' which falls after 40 and 75 years, give the model `discount_after` and the
+#' later rates (D249, D261; a simulation too, D413). The Green Book (2026) no
+#' longer
 #' has a discount rate of its own for health: the value of health effects
 #' rises 2% a year, which is the same as discounting them at
 #' \eqn{(1 + r) / 1.02 - 1} for each rate \eqn{r} of costs. The scenarios'
@@ -781,10 +782,9 @@ pex_apply_preset <- function(model, preset) {
   x <- unclass(model)
   x$settings$discount_costs <- row$discount_costs
   x$settings$discount_effects <- row$discount_effects
-  # Rates that fall after some years (D249, D261) are for cohort models; a
-  # simulation keeps the first rate.
+  # Rates that fall after some years (D249, D261), in simulations too (D413).
   after <- row$after_years[[1L]]
-  if (model$type == "des" || length(after) == 0L) {
+  if (length(after) == 0L) {
     x$settings$discount_after <- NA_real_
     x$settings$discount_costs_after <- NA_real_
     x$settings$discount_effects_after <- NA_real_

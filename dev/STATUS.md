@@ -97,7 +97,14 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   L13, submodels drawn inside one another, done (D410); round 19, A18,
   number ranges and shared rows in network tables, done (D411); round 20,
   F08, reinforcement learning on simulations, done (D412). The owner's
-  answer on L50 is built; next, the testing pass, on the owner's call. The owner, 31 December: the Lab of
+  answer on L50 is built. On 1 January 2027 the owner asked for everything
+  that can be done before the testing pass to be done first, so that it
+  tests everything once: round 21, L8, simulations' discount rates that
+  change after some years, done (D413); next, round 22 (L39, more EQ-5D
+  value sets, India's first), round 23 (L15, L17, L18) and round 24
+  (release readiness: T24, T25 found done, T26 drafted with the other
+  mails, T30's bookkeeping, T7's tests written, T21's steps, the paper's
+  draft). The testing pass starts on the owner's call. The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every

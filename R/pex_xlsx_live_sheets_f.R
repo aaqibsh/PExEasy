@@ -268,6 +268,27 @@
                 rate_formula("discount_effects", "discount_effects", rate_e),
                 if ("discount_effects" %in% prep$disc_pars) "the parameter discount_effects" else
                   "Settings: discount_effects")
+    # A simulation's rates that change after some years (D413), which its
+    # macro reads; in a run of scenarios that sets a rate, that rate holds
+    # for the whole time horizon (D261).
+    steps <- if (des) prep$disc_steps$years
+    for (k in seq_along(steps$costs$breaks)) {
+      yr <- .pex_num_label(steps$costs$breaks[k], 6)
+      put_setting(paste0("Discount rates change after (years), change ", k),
+                  paste0("pex_disc_after_", k), steps$costs$breaks[k], NA_character_,
+                  "Settings: discount_after")
+      for (what in c("costs", "effects")) {
+        setting <- paste0("discount_", what)
+        alts <- Filter(\(a) !is.null(a$ref), prep$scen$disc[[setting]])
+        v <- steps[[what]]$rates[k + 1L]
+        put_setting(paste0("Discount rate of ", what, " after ", yr, " years (per year)"),
+                    paste0("pex_disc_", what, "_after_", k), v,
+                    if (length(alts)) {
+                      .pex_xl_scen_if(alts, .pex_xl_num(v), \(a) paste0("pex_disc_", what))
+                    } else NA_character_,
+                    paste0("Settings: ", setting, "_after"))
+      }
+    }
     put_setting("Threshold (per QALY)", "pex_threshold", s$wtp, link("wtp"), "Settings: wtp")
     if (!des) {
       put_setting("Within-cycle correction", NULL, NA_real_)

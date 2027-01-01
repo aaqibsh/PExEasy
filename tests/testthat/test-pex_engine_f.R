@@ -1411,10 +1411,13 @@ test_that("discount rates can change after some years (D249)", {
   expect_identical(has$settings[c("discount_after", "discount_costs_after")],
                    list(discount_after = 30, discount_costs_after = 0.015))
   expect_true(is.na(pex_apply_preset(has, "nice")$settings$discount_after))
+  # Simulations take rates that change after some years too (D413).
   sim <- pex_example("chronic_sim")
   sim$settings$discount_after <- 30
-  expect_match(paste(pex_validate(.pex_as_model(unclass(sim)))$message, collapse = " "),
-               "A simulation discounts at one rate")
+  expect_false(any(grepl("discounts at one rate",
+                         pex_validate(.pex_as_model(unclass(sim)))$message)))
+  expect_identical(pex_apply_preset(pex_example("chronic_sim"), "has")$settings$discount_after,
+                   30)
 })
 
 test_that("discount rates can change in several steps (D261)", {
