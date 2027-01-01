@@ -1,4 +1,4 @@
-# Reports to other packages' authors (T22)
+# Reports to other packages' authors (T22), and the DSU's question (T26)
 
 Drafts for the owner to send, as the first plan's answers A2 and A3 asked
 ([archive/plan-2026.md](../archive/plan-2026.md)): one short, polite report
@@ -18,9 +18,14 @@ only to the website, not to the repository.
 | [heemod.md](heemod.md) | heemod 1.1.1 | Two vignettes: resampled costs the states do not use; women coded 2; PSA means away from the base case |
 | [hesim.md](hesim.md) | hesim 0.5.8 | The partitioned survival vignette's medical costs matched to the states in alphabetical order (D333) |
 | [book-script.md](book-script.md) | The book's chemotherapy code | A file name in the wrong case in the model run that voi installs |
+| [nice-dsu.md](nice-dsu.md) | NICE Decision Support Unit (T26) | Permission to include its EQ-5D-3L and 5L population norms, which state no licence (D226) |
 
 Points beyond the first plan's list, all from the notes, which the owner may
 drop: voi's `sd` and `se` columns and its squared population multiplier;
 dampack's ties broken at random by `max.col()` (said to be perhaps
 intended); rdecision's lognormal "LN7" (marked less certain); flexsurv's
 `qllogis()` and `rgengamma()` (D180).
+
+All the mails can go together (the owner, 1 January 2027: "We can mail all
+such required things at once"): the eight reports (T22) and the question to
+NICE's Decision Support Unit (T26, optional).

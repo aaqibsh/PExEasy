@@ -346,12 +346,14 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 
 ## PExEasy after the snapshot
 
-210 features rated again after they were built (to 2026-12-31); not counted in the tables above.
+212 features rated again after they were built (to 2026-12-31); not counted in the tables above.
 
 | | Yes | Partial | No | Out of scope |
 |---|---|---|---|---|
 | Snapshot | 259 | 106 | 110 | 1 |
-| With the updates | 434 | 18 | 23 | 1 |
+| With the updates | 446 | 7 | 22 | 1 |
+| M29 Several people edit one model | No | Yes | 2026-12-31 | 8ddaf58 |
+| H37 User code run during simulations | Partial | Yes | 2026-12-31 | 912755e |
 
 | Feature | Snapshot | Now | Date | Commit |
 |---|---|---|---|---|
@@ -514,29 +516,29 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | J25 Quantitative benefit-risk models | Partial | Yes | 2026-12-26 | 0da9ad3 |
 | K28 Results sent to external analysis software | Partial | Yes | 2026-12-26 | 0da9ad3 |
 | C06 Time units and run length | Partial | Yes | 2026-12-26 | 8ce7718 |
-| C31 Batching and splitting entities | No | Partial | 2026-12-26 | 8ce7718 |
+| C31 Batching and splitting entities | No | Yes | 2026-12-31 | 912755e |
 | C36 Several diseases modelled at once | Partial | Yes | 2026-12-26 | 8ce7718 |
 | L27 Animation of simulation runs | Partial | Yes | 2026-12-26 | 8ce7718 |
 | L43 Distributed runs on clusters or cloud servers | No | Partial | 2026-12-26 | 8ce7718 |
-| L52 Profiling of run time and memory | No | Partial | 2026-12-26 | 8ce7718 |
+| L52 Profiling of run time and memory | No | Yes | 2026-12-31 | 912755e |
 | M10 Visual overlays of model rules | No | Yes | 2026-12-26 | 8ce7718 |
 | L25 Custom front end for model users | Partial | Yes | 2026-12-26 | fb1b48a |
 | L14 Reusable components, libraries and templates | Partial | Yes | 2026-12-26 | fb1b48a |
 | L15 Domain-specific block libraries | No | Partial | 2026-12-26 | fb1b48a |
 | L23 Input controls such as sliders and buttons | Partial | Yes | 2026-12-26 | fb1b48a |
 | L26 Presentation mode for stakeholders | Partial | Yes | 2026-12-26 | fb1b48a |
-| M14 Breakpoints and step-by-step code debugging | No | Partial | 2026-12-26 | fb1b48a |
+| M14 Breakpoints and step-by-step code debugging | No | Yes | 2026-12-31 | 6ffff81 |
 | M25 Version history and change tracking | Partial | Yes | 2026-12-26 | fb1b48a |
 | C29 Priorities and pre-emption | Partial | Yes | 2026-12-26 | 8934a88 |
 | C42 Hybrid models combining several methods | Partial | Yes | 2026-12-26 | 8934a88 |
-| L13 Hierarchical submodels | No | Partial | 2026-12-26 | 8934a88 |
+| L13 Hierarchical submodels | No | Yes | 2026-12-31 | f99d8ef |
 | L17 Model structure generated from an event log | Partial | Yes | 2026-12-26 | 8934a88 |
 | M04 Units of measure with consistency checks | Partial | Yes | 2026-12-26 | 8934a88 |
 | A16 Markov decision processes and POMDPs | Partial | Yes | 2026-12-27 | a10a184 |
-| F08 Reinforcement learning on simulation models | No | Partial | 2026-12-27 | a10a184 |
+| F08 Reinforcement learning on simulation models | No | Yes | 2026-12-31 | e02135b |
 | M32 Password protection of models | Partial | Yes | 2026-12-27 | a10a184 |
 | C37 Agent-based models | No | Out of scope | 2026-12-27 | e8aeec6 |
-| C38 Spatial and geographic environments | No | Out of scope | 2026-12-27 | e8aeec6 |
+| C38 Spatial and geographic environments | No | Yes | 2026-12-31 | 4ec8d84 |
 | C39 System dynamics stock-and-flow models | No | Out of scope | 2026-12-27 | e8aeec6 |
 | C40 Stocks and flows stratified by named dimensions | No | Out of scope | 2026-12-27 | e8aeec6 |
 | D11 Automatic names for inputs and outputs | No | Yes | 2026-12-27 | e8aeec6 |
@@ -544,7 +546,7 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | A14 Bayesian networks with probabilistic inference | No | Yes | 2026-12-27 | a89b53f |
 | A15 Decision networks for asymmetric problems | No | Yes | 2026-12-27 | a89b53f |
 | A17 Canonical probability models (noisy OR, MAX) | Partial | Yes | 2026-12-27 | a89b53f |
-| A18 Probability trees and decision diagrams over variables | No | Partial | 2026-12-27 | a89b53f |
+| A18 Probability trees and decision diagrams over variables | No | Yes | 2026-12-31 | 4c375e2 |
 | A19 Load observed evidence from a file | No | Yes | 2026-12-27 | a89b53f |
 | A20 Comparison of evidence cases in probabilistic networks | No | Yes | 2026-12-27 | a89b53f |
 | F12 Learning probabilistic networks from data | No | Yes | 2026-12-27 | a89b53f |
@@ -557,12 +559,12 @@ Tools' counts with the rates of checks A and B applied to every tool alike (PExE
 | C38 Spatial and geographic environments | Out of scope | Partial | 2026-12-27 | a89b53f |
 | C39 System dynamics stock-and-flow models | Out of scope | Yes | 2026-12-27 | a89b53f |
 | C40 Stocks and flows stratified by named dimensions | Out of scope | Yes | 2026-12-27 | a89b53f |
-| C41 Combined discrete and continuous simulation | No | Partial | 2026-12-27 | a89b53f |
+| C41 Combined discrete and continuous simulation | No | Yes | 2026-12-31 | 6f4af23 |
 | L24 Change parameters while a simulation runs | No | Yes | 2026-12-27 | a89b53f |
 | M15 Step through a run and inspect it | Partial | Yes | 2026-12-27 | a89b53f |
 | K30 Model translated into code or a spreadsheet | Partial | Yes | 2026-12-31 | a2094f3 |
 | K33 Interactive value dossiers | No | Yes | 2026-12-31 | a2094f3 |
-| K14 Simulation statistics as worksheet functions | No | Partial | 2026-12-31 | a2094f3 |
-| D19 Links to spreadsheet models | Partial | Partial | 2026-12-31 | a2094f3 |
+| K14 Simulation statistics as worksheet functions | No | Yes | 2026-12-31 | 912755e |
+| D19 Links to spreadsheet models | Partial | Yes | 2026-12-31 | f71d571 |
 | L33 Runs inside desktop spreadsheet software | No | No | 2026-12-31 | a2094f3 |
 
