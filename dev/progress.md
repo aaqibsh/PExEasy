@@ -1091,12 +1091,40 @@ updates file and results with the twelve features of rounds 11 to 20 (446
 Yes, 7 Partial, 22 No, 1 out of scope); T7's tests left for the testing
 pass, as it is one of its tasks. No code changed.
 
+Round 25, done (1 January 2027), found when the owner asked which calls need
+them, all under their word of that day ("do them"): (a) every other EQ-5D
+value set of the eq5d package's tables (D416): the 5L sets of Canada,
+Singapore and South Korea and three other versions, the 3L sets of 31
+countries by time trade-off and 11 by a visual analogue scale, 95 in all; a
+value set's optional start, further terms, multiplicative form and fixed
+states; checked against 540 published values (539 match, D414's rounding
+tie) and a separate scoring of every state (4e-16); (b) the EVPPI across
+thresholds (D246 (2)) in the app's EVPPI card, the report and the methods
+(`evppi_curve`, checked to be of the PSA); (c) stale records: D114 to D116
+no longer open (answered, D143; corrected, D170 to D172), the points of
+D235, D241, D246, D247, D249 and D253 that later work changed, and
+dev/calls.md's table of D234 to D253's points for the review (T13). Tests:
+the value sets (87 expectations in the file), the EQ-5D tool, the report,
+the methods and the EVPPI card pass; three older tests of the report and
+methods fail on main too, for the testing pass: two give resources to a
+model that is not constrained, refused since D392 ("the report lists the
+resources the patients share...", "the methods describe the resources the
+patients share"), and "pex_methods writes the methods of the HIV model in
+Markdown" expects 11 headings where there are 12.
+
 ## Changed tests (for the user's later review)
 
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+Every other EQ-5D value set (1 January 2027, D416; the owner's word of that
+day changes the expected result): tests/testthat/test-pex_utility_norms_f.R,
+"pex_eq5d() has 42 more countries' EQ-5D-5L value sets, India's first
+(D414)", expected 45 built-in sets, now 95, and expected "canada_5l" to be
+refused as unknown; it is now a set, so the refusal is checked with
+"atlantis_5l".
 
 Rates that change after some years in simulations (1 January 2027, D413;
 the owner's ask of that day changes the expected result):

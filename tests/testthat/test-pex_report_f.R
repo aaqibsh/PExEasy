@@ -1065,3 +1065,20 @@ test_that("the report gives a tree's small QALYs enough decimals", {
   expect_match(html, paste0(.pex_fmt(r$qaly_mean[1], 5), " (", .pex_fmt(r$qaly_lower[1], 5),
                             " to ", .pex_fmt(r$qaly_upper[1], 5), ")"), fixed = TRUE)
 })
+
+test_that("pex_report() draws the EVPPI across thresholds of its PSA (D246)", {
+  m <- pex_example("hiv")
+  psa <- pex_run_psa(m, n_sim = 300, seed = 1)
+  curve <- pex_evppi_curve(psa, wtp = c(0, 5000, 10000), parameters = c("rr_comb", "c_med_A"))
+  html <- pex_report(m, psa = psa, evppi_curve = curve)
+  expect_match(html, "Value of information by parameter across thresholds", fixed = TRUE)
+  expect_match(html, "or group per person at 3 thresholds from", fixed = TRUE)
+  best <- which.max(curve$evppi)
+  expect_match(html, paste0("The largest is that of ", curve$parameter[best]), fixed = TRUE)
+  html <- pex_report(m, psa = psa, evppi_curve = curve, population = 1000)
+  expect_match(html, "or group for a population of 1,000 people at 3", fixed = TRUE)
+  expect_error(pex_report(m, psa = pex_run_psa(m, n_sim = 300, seed = 2), evppi_curve = curve),
+               "another PSA")
+  expect_error(pex_report(m, evppi_curve = curve), "needs the PSA")
+  expect_error(pex_report(m, psa = psa, evppi_curve = data.frame(wtp = 0)), "pex_evppi_curve")
+})

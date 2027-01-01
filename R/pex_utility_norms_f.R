@@ -305,21 +305,23 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
 #' Utilities from EQ-5D answers
 #'
 #' The index value of each EQ-5D health state (D287), such as `"11223"`, from
-#' a value set: an additive model of decrements for each dimension's level,
-#' with a constant taken off any state other than full health and, for value
-#' sets such as the UK's EQ-5D-3L, a further decrement when any dimension is
-#' at its worst level. Built in: `"uk_3l"`, the UK's EQ-5D-3L time trade-off
-#' value set (Dolan 1997; 33333 is -0.594); `"uk_5l"`, the UK's EQ-5D-5L value
-#' set of Rowen et al. (2026; 55555 is -0.567), which NICE's reference case
-#' uses for topics started after 27 August 2026, valuing EQ-5D-5L answers
-#' directly rather than mapped to the EQ-5D-3L (D394); and `"england_5l"`,
-#' England's EQ-5D-5L value set of Devlin et al. (2018; 55555 is -0.285),
-#' which NICE does not recommend; and the EQ-5D-5L value sets of 42 other
-#' countries (D414), such as `"india_5l"`, India's of Jyani et al. (2022;
-#' 55555 is -0.923), `"usa_5l"`, `"germany_5l"` or `"japan_5l"`, which
+#' a value set: a model of decrements for each dimension's level, with a
+#' constant taken off any state other than full health and, for value sets
+#' such as the UK's EQ-5D-3L, a further decrement when any dimension is at its
+#' worst level. Built in: `"uk_3l"`, the UK's EQ-5D-3L time trade-off value set
+#' (Dolan 1997; 33333 is -0.594); `"uk_5l"`, the UK's EQ-5D-5L value set of
+#' Rowen et al. (2026; 55555 is -0.567), which NICE's reference case uses for
+#' topics started after 27 August 2026, valuing EQ-5D-5L answers directly
+#' rather than mapped to the EQ-5D-3L (D394); `"england_5l"`, England's
+#' EQ-5D-5L value set of Devlin et al. (2018; 55555 is -0.285), which NICE does
+#' not recommend; the EQ-5D-5L value sets of 45 other countries (D414, D416),
+#' such as `"india_5l"`, India's of Jyani et al. (2022; 55555 is -0.923),
+#' `"usa_5l"`, `"canada_5l"` or `"japan_5l"`; and the EQ-5D-3L value sets of 31
+#' other countries by time trade-off (such as `"usa_3l"`, Shaw et al. 2005)
+#' and 11 sets by a visual analogue scale (such as `"europe_3l_vas"`), which
 #' [pex_eq5d_value_sets()] lists with their papers. Check which value set your
-#' HTA body's reference case asks for. Other additive value sets can be given
-#' as a list in the same form, from their publications.
+#' HTA body's reference case asks for. Other value sets can be given as a list
+#' in the same form, from their publications.
 #'
 #' @param states The health states: five-digit text such as `"11223"`, or a
 #'   matrix or data frame of five columns (mobility, self-care, usual
@@ -327,7 +329,24 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
 #' @param value_set A built-in value set's name, or a list with `levels` (3 or
 #'   5), `decrements` (a 5 x (levels - 1) matrix, the rows in the order of the
 #'   dimensions, the columns levels 2 up), `constant` and `worst` (the
-#'   decrement when any dimension is at the worst level; 0 if none).
+#'   decrement when any dimension is at the worst level; 0 if none). Optional
+#'   parts, for value sets that have them (D416): `start`, the value before
+#'   any decrement (1 if not given; Canada's EQ-5D-5L set values full health
+#'   at 0.949); `terms`, a named vector of further decrements: `D1` (the number
+#'   of dimensions above level 1, less one, or 0), `I2` and `I3` (the number at
+#'   level 2 or 3, less one, or 0), `I2square`, `I3square`, `C2square` and
+#'   `C3square` (the squares of those numbers, and of the numbers themselves),
+#'   `O2` (some dimension at level 2 and none at 3), `O3` (at 3 and none at 2),
+#'   `X5` (every dimension at level 2 or 3), `Z2` (some at 2 and some at 3),
+#'   `Z3` (the number at level 2 when some is at 3), `N4` (some dimension at
+#'   level 4 or 5), `Num45sq` (the number at level 4 or 5, less one, squared),
+#'   `MO45` to `AD45` (that dimension at level 4 or 5), `MOAD` and `PDAD` (the
+#'   products of the two dimensions' levels less one) and pairs of levels such
+#'   as `MO3SC3` (both dimensions at those levels), as the eq5d package defines
+#'   them; `multiplicative = TRUE`, where the value is `start` times one less
+#'   each decrement (a proportion), as in Germany's visual analogue scale set;
+#'   and `states`, values some states have whatever the model gives, named by
+#'   state (Australia's time trade-off set fixes 22).
 #'
 #' @return The index values, one for each state.
 #' @references Dolan P (1997). Modeling valuations for EuroQol health states.
@@ -337,7 +356,11 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
 #'   (\doi{10.1002/hec.3564}). Rowen D, Mukuria C, Bray N, Carlton J,
 #'   Longworth L, Meads D, Oluboyede Y, O'Neill C, Yang Y (2026). A United
 #'   Kingdom value set for the EQ-5D-5L. Value in Health 29(5), 858-869
-#'   (\doi{10.1016/j.jval.2026.03.008}).
+#'   (\doi{10.1016/j.jval.2026.03.008}). Shaw JW, Johnson JA, Coons SJ (2005).
+#'   US valuation of the EQ-5D health states: development and testing of the
+#'   D1 valuation model. Medical Care 43(3), 203-220
+#'   (\doi{10.1097/00005650-200503000-00003}). The other sets' papers:
+#'   [pex_eq5d_value_sets()].
 #' @seealso [pex_eq5d_value_sets()], [pex_utility_norms()]
 #' @export
 #'
@@ -345,22 +368,41 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
 #' pex_eq5d(c("11111", "11112", "21232", "33333"))
 #' pex_eq5d(c("12121", "55555"), "india_5l")
 #' pex_eq5d(c("21111", "32432", "55555"), "uk_5l")
+#' pex_eq5d(c("11111", "21232", "33333"), "usa_3l")
 pex_eq5d <- function(states, value_set = "uk_3l") {
   fn <- "pex_eq5d"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   vs <- if (is.character(value_set) && length(value_set) == 1L) {
     .pex_eq5d_sets[[value_set]] %||% .pex_eq5d_sets_5l[[value_set]] %||%
+      .pex_eq5d_sets_3l[[value_set]] %||%
       refuse("'value_set' must be a built-in value set, as pex_eq5d_value_sets() lists ",
              "them (such as \"uk_3l\", \"uk_5l\" or \"india_5l\"), or a list.")
   } else {
     value_set
   }
   L <- vs$levels
+  one_number <- \(x) is.numeric(x) && length(x) == 1L && is.finite(x)
   ok <- is.list(vs) && length(L) == 1L && L %in% c(3L, 5L) && is.matrix(vs$decrements) &&
     all(dim(vs$decrements) == c(5L, L - 1L)) && all(is.finite(vs$decrements)) &&
-    is.numeric(vs$constant %||% 0) && is.numeric(vs$worst %||% 0)
+    one_number(vs$constant %||% 0) && one_number(vs$worst %||% 0) &&
+    one_number(vs$start %||% 1) &&
+    (isTRUE(vs$multiplicative) || isFALSE(vs$multiplicative %||% FALSE))
   if (!ok) refuse("a value set needs levels (3 or 5), a 5 x (levels - 1) matrix of ",
                   "decrements, a constant and a worst-level term.")
+  terms <- vs$terms
+  if (length(terms) && !(is.numeric(terms) && all(is.finite(terms)) && !is.null(names(terms)) &&
+                         all(.pex_eq5d_term_ok(names(terms))))) {
+    refuse("a value set's terms must be numbers named as pex_eq5d()'s help lists them, ",
+           "such as D1, I3square, N4 or MO3SC3.")
+  }
+  if (length(terms) && isTRUE(vs$multiplicative)) {
+    refuse("a multiplicative value set takes no further terms.")
+  }
+  fixed <- vs$states
+  if (length(fixed) && !(is.numeric(fixed) && all(is.finite(fixed)) && !is.null(names(fixed)) &&
+                         all(grepl("^[1-9]{5}$", names(fixed))))) {
+    refuse("a value set's states must be values named by five-digit states, such as \"33333\".")
+  }
   m <- if (is.character(states)) {
     if (any(!grepl("^[1-9]{5}$", states))) {
       refuse("each state must be five digits, such as \"11223\".")
@@ -373,30 +415,81 @@ pex_eq5d <- function(states, value_set = "uk_3l") {
     refuse("each state needs five levels from 1 to ", L, ".")
   }
   storage.mode(m) <- "integer"
-  dec <- cbind(0, vs$decrements)
-  loss <- dec[cbind(rep(1:5, each = nrow(m)), as.vector(m))]
-  loss <- rowSums(matrix(loss, ncol = 5L))
+  dec <- matrix(cbind(0, vs$decrements)[cbind(rep(1:5, each = nrow(m)), as.vector(m))],
+                ncol = 5L)
   ill <- rowSums(m > 1L) > 0L
   worst <- rowSums(m == L) > 0L
-  1 - loss - ill * (vs$constant %||% 0) - worst * (vs$worst %||% 0)
+  start <- vs$start %||% 1
+  out <- if (isTRUE(vs$multiplicative)) {
+    start * (1 - dec[, 1L]) * (1 - dec[, 2L]) * (1 - dec[, 3L]) * (1 - dec[, 4L]) *
+      (1 - dec[, 5L]) * (1 - ill * (vs$constant %||% 0)) * (1 - worst * (vs$worst %||% 0))
+  } else {
+    start - rowSums(dec) - ill * (vs$constant %||% 0) - worst * (vs$worst %||% 0)
+  }
+  if (length(terms)) out <- out - .pex_eq5d_term_loss(m, terms)
+  if (length(fixed)) {
+    hit <- match(paste0(m[, 1L], m[, 2L], m[, 3L], m[, 4L], m[, 5L]), names(fixed))
+    out[!is.na(hit)] <- fixed[hit[!is.na(hit)]]
+  }
+  out
+}
+
+# The further terms of some EQ-5D value sets (D416), as the eq5d package
+# defines them: whether each name is one, and the decrement they take off.
+.pex_eq5d_terms <- c("D1", "I2", "I2square", "I3", "I3square", "C2square", "C3square", "O2",
+                     "O3", "X5", "Z2", "Z3", "N4", "Num45sq", "MOAD", "PDAD")
+.pex_eq5d_term_ok <- function(x) {
+  x %in% .pex_eq5d_terms | grepl("^(MO|SC|UA|PD|AD)45$", x) |
+    grepl("^(MO|SC|UA|PD|AD)[1-9](MO|SC|UA|PD|AD)[1-9]$", x)
+}
+.pex_eq5d_term_loss <- function(m, terms) {
+  dims <- c("MO", "SC", "UA", "PD", "AD")
+  n2 <- rowSums(m == 2L)
+  n3 <- rowSums(m == 3L)
+  n45 <- rowSums(m >= 4L)
+  level <- \(d) m[, match(d, dims)]
+  loss <- numeric(nrow(m))
+  for (k in seq_along(terms)) {
+    term <- names(terms)[k]
+    x <- switch(term,
+                D1 = pmax(rowSums(m > 1L) - 1L, 0L), I2 = pmax(n2 - 1L, 0L),
+                I2square = pmax(n2 - 1L, 0L)^2, I3 = pmax(n3 - 1L, 0L),
+                I3square = pmax(n3 - 1L, 0L)^2, C2square = n2^2, C3square = n3^2,
+                O2 = n2 > 0L & n3 == 0L, O3 = n3 > 0L & n2 == 0L, X5 = n2 + n3 == 5L,
+                Z2 = n2 > 0L & n3 > 0L, Z3 = (n3 > 0L) * n2, N4 = n45 > 0L,
+                Num45sq = (n45 > 0L) * (n45 - 1L)^2,
+                MOAD = (level("MO") - 1L) * (level("AD") - 1L),
+                PDAD = (level("PD") - 1L) * (level("AD") - 1L),
+                if (grepl("45$", term)) {
+                  level(substr(term, 1L, 2L)) >= 4L
+                } else {
+                  level(substr(term, 1L, 2L)) == as.integer(substr(term, 3L, 3L)) &
+                    level(substr(term, 4L, 5L)) == as.integer(substr(term, 6L, 6L))
+                })
+    loss <- loss + terms[[k]] * x
+  }
+  loss
 }
 
 #' The EQ-5D value sets built into pex_eq5d()
 #'
-#' Each value set that [pex_eq5d()] has built in (D394, D414): its name, the
-#' country whose general population valued the states, the version of the
-#' EQ-5D, the value of the worst state (33333 or 55555) and the DOI of its
-#' paper. Besides the UK's and England's, the EQ-5D-5L value sets of 42
-#' countries, each of additive form (a decrement for each dimension's level,
-#' with a constant or a decrement when any dimension is at level 5 where the
-#' paper has one), taken from the table of published value sets of the eq5d
-#' package (Morton and Nijjar, version 0.17.1, MIT licence) and checked
-#' against 273 values the papers give. Canada's, Singapore's and South
-#' Korea's sets have terms of other forms and are not built in; they can be
-#' given as their papers describe them, with [pex_eq5d()]'s list for the
-#' additive part. Cite the paper of the value set you use.
+#' Each value set that [pex_eq5d()] has built in (D394, D414, D416): its name,
+#' the country whose general population valued the states, the version of the
+#' EQ-5D, the value of the worst state (33333 or 55555), the DOI of its paper
+#' and, where the paper has none, the book or report that gives it. Besides
+#' the UK's and England's, every value set of the eq5d package's tables of
+#' published value sets (Morton and Nijjar, version 0.17.1, MIT licence):
+#' the EQ-5D-5L sets of 45 countries and a pooled Western preference pattern
+#' (Japan's and Peru's also by discrete choice alone, Sweden's of 2020 beside
+#' its current one), and the EQ-5D-3L sets of 31 countries by time trade-off
+#' (the Netherlands' of 2006 beside its current one) and of 11 by a visual
+#' analogue scale (marked VAS, 8 of them from Szende, Oppe and Devlin, eds.,
+#' 2007, EQ-5D Value Sets: Inventory, Comparative Review and User Guide,
+#' Springer), checked against the values the papers give. Cite the paper of
+#' the value set you use.
 #'
-#' @return A data frame with `name`, `country`, `version`, `worst` and `doi`.
+#' @return A data frame with `name`, `country`, `version`, `worst`, `doi` and
+#'   `reference`.
 #' @seealso [pex_eq5d()]
 #' @export
 #'
@@ -406,16 +499,15 @@ pex_eq5d <- function(states, value_set = "uk_3l") {
 pex_eq5d_value_sets <- function() {
   own <- data.frame(name = c("uk_3l", "uk_5l", "england_5l"),
                     country = c("United Kingdom", "United Kingdom", "England"),
+                    version = c("EQ-5D-3L", "EQ-5D-5L", "EQ-5D-5L"),
                     doi = c("10.1097/00005650-199711000-00002", "10.1016/j.jval.2026.03.008",
-                            "10.1002/hec.3564"))
+                            "10.1002/hec.3564"), reference = NA_character_)
   out <- rbind(own, .pex_eq5d_set_papers)
-  three <- grepl("_3l$", out$name)
-  out$version <- ifelse(three, "EQ-5D-3L", "EQ-5D-5L")
   out$worst <- vapply(seq_len(nrow(out)), function(k) {
-    pex_eq5d(if (three[k]) "33333" else "55555", out$name[k])
+    pex_eq5d(if (out$version[k] == "EQ-5D-3L") "33333" else "55555", out$name[k])
   }, numeric(1))
   rownames(out) <- NULL
-  out[, c("name", "country", "version", "worst", "doi")]
+  out[, c("name", "country", "version", "worst", "doi", "reference")]
 }
 
 #' Map EQ-5D-3L answers to EQ-5D-5L values, or back, by the NICE DSU's mapping
@@ -627,11 +719,11 @@ pex_eq5d_map <- function(x, age, sex, from = "3L", table = NULL, country = "UK",
        groups = split(seq_along(band), paste(band, male)))
 }
 
-# The app's choices of value set (D414): the UK's and England's, then each
-# country's EQ-5D-5L set by country.
+# The app's choices of value set (D414, D416): the UK's and England's, then
+# every other set by country and version.
 .pex_eq5d_set_choices <- function() {
   own <- c("UK, EQ-5D-3L (Dolan 1997)" = "uk_3l", "UK, EQ-5D-5L (Rowen et al. 2026)" = "uk_5l",
            "England, EQ-5D-5L (Devlin et al. 2018)" = "england_5l")
   p <- .pex_eq5d_set_papers
-  c(own, stats::setNames(p$name, paste0(p$country, ", EQ-5D-5L")))
+  c(own, stats::setNames(p$name, paste0(p$country, ", ", p$version)))
 }

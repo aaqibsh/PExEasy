@@ -759,9 +759,10 @@
 # `model` is the report's: the PSA's model may differ from it only in what
 # changes no result, such as the groups of parameters for the EVPPI. `evsi`
 # lists the values of studies estimated from the PSA, and `enbs` their net
-# benefits; `evppi_se` asks for the standard errors of the EVPPIs.
+# benefits; `evppi_se` asks for the standard errors of the EVPPIs, and
+# `evppi_curve` is the EVPPI across thresholds (D246), when given.
 .pex_report_psa <- function(psa, model, others, wtp, population, evsi = NULL, enbs = NULL,
-                            evppi_se = FALSE) {
+                            evppi_se = FALSE, evppi_curve = NULL) {
   cur <- model$settings$currency
   sm <- summary(psa)
   r <- sm$results
@@ -871,9 +872,34 @@
                    "Expected value of partial perfect information by parameter",
                    height = 1.8 + 0.3 * min(nrow(ev), 15L)),
     .pex_html_table(evppi_table, paste0("ll", strrep("r", ncol(evppi_table) - 2L))),
+    .pex_report_evppi_curve(evppi_curve, population, cur),
     .pex_report_evsi(evsi, population, cur),
     .pex_report_enbs(enbs, population, cur),
     .pex_report_convergence(psa, sm, cur))
+}
+
+# The EVPPI across a range of thresholds from pex_evppi_curve() (D246), for
+# the report's population: its plot, and the largest value and where it is.
+.pex_report_evppi_curve <- function(curve, population, cur) {
+  if (is.null(curve)) return(NULL)
+  curve <- .pex_voi_population(curve, "evppi", population / attr(curve, "population"))
+  who <- if (population == 1) " per person" else
+    paste0(" for a population of ", .pex_fmt(population, 0), " people")
+  best <- which.max(curve$evppi)
+  thresholds <- sort(unique(curve$wtp))
+  c("<h3>Value of information by parameter across thresholds</h3>",
+    paste0("<p>The EVPPI of each parameter or group", who, " at ", length(thresholds),
+           " thresholds from ", .pex_xml(.pex_money(min(thresholds), cur)), " to ",
+           .pex_xml(.pex_money(max(thresholds), cur)), " per QALY, estimated again at each ",
+           "threshold: the value of learning a parameter is highest where the decision is ",
+           "most uncertain, and the parameters can rank differently at different thresholds. ",
+           "The largest is that of ", .pex_xml(curve$parameter[best]), ", ",
+           .pex_xml(.pex_money(curve$evppi[best], cur, 2)), " at ",
+           .pex_xml(.pex_money(curve$wtp[best], cur)), " per QALY. The dashed line is the ",
+           "EVPI.</p>"),
+    .pex_html_plot(\() pex_plot_evppi_curve(curve, currency = cur),
+                   paste0("Expected value of partial perfect information across thresholds",
+                          who), height = 5))
 }
 
 # The value of each study from pex_evsi() (D106), for the report's population.

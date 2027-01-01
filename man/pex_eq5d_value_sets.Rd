@@ -7,21 +7,24 @@
 pex_eq5d_value_sets()
 }
 \value{
-A data frame with \code{name}, \code{country}, \code{version}, \code{worst} and \code{doi}.
+A data frame with \code{name}, \code{country}, \code{version}, \code{worst}, \code{doi} and
+\code{reference}.
 }
 \description{
-Each value set that \code{\link[=pex_eq5d]{pex_eq5d()}} has built in (D394, D414): its name, the
-country whose general population valued the states, the version of the
-EQ-5D, the value of the worst state (33333 or 55555) and the DOI of its
-paper. Besides the UK's and England's, the EQ-5D-5L value sets of 42
-countries, each of additive form (a decrement for each dimension's level,
-with a constant or a decrement when any dimension is at level 5 where the
-paper has one), taken from the table of published value sets of the eq5d
-package (Morton and Nijjar, version 0.17.1, MIT licence) and checked
-against 273 values the papers give. Canada's, Singapore's and South
-Korea's sets have terms of other forms and are not built in; they can be
-given as their papers describe them, with \code{\link[=pex_eq5d]{pex_eq5d()}}'s list for the
-additive part. Cite the paper of the value set you use.
+Each value set that \code{\link[=pex_eq5d]{pex_eq5d()}} has built in (D394, D414, D416): its name,
+the country whose general population valued the states, the version of the
+EQ-5D, the value of the worst state (33333 or 55555), the DOI of its paper
+and, where the paper has none, the book or report that gives it. Besides
+the UK's and England's, every value set of the eq5d package's tables of
+published value sets (Morton and Nijjar, version 0.17.1, MIT licence):
+the EQ-5D-5L sets of 45 countries and a pooled Western preference pattern
+(Japan's and Peru's also by discrete choice alone, Sweden's of 2020 beside
+its current one), and the EQ-5D-3L sets of 31 countries by time trade-off
+(the Netherlands' of 2006 beside its current one) and of 11 by a visual
+analogue scale (marked VAS, 8 of them from Szende, Oppe and Devlin, eds.,
+2007, EQ-5D Value Sets: Inventory, Comparative Review and User Guide,
+Springer), checked against the values the papers give. Cite the paper of
+the value set you use.
 }
 \examples{
 sets <- pex_eq5d_value_sets()

@@ -159,7 +159,7 @@
   }
   if (!is.null(analyses$psa)) {
     out <- c(out, .pex_methods_psa(model, analyses$psa, wtp, population, analyses$evsi,
-                                   analyses$enbs, evppi_se))
+                                   analyses$enbs, evppi_se, analyses$evppi_curve))
   }
   if (model$type == "des") {
     n <- format(s$patients, big.mark = ",")
@@ -382,9 +382,9 @@
 
 # `evsi` lists the values of studies estimated from the PSA (pex_evsi()), and
 # `enbs` their net benefits (pex_enbs()); `evppi_se` is TRUE when the EVPPIs
-# have standard errors.
+# have standard errors; `evppi_curve` is the EVPPI across thresholds (D246).
 .pex_methods_psa <- function(model, psa, wtp, population, evsi = NULL, enbs = NULL,
-                             evppi_se = FALSE) {
+                             evppi_se = FALSE, evppi_curve = NULL) {
   s <- model$settings
   money <- function(x) .pex_money(x, s$currency)
   math <- .pex_doc_math
@@ -685,6 +685,13 @@
                              " parameters) was left out: it needs at least ",
                              format(left_out$samples, big.mark = ","), " samples, and the ",
                              "analysis had ", n_sim, ".", collapse = " "))
+         },
+         if (!is.null(evppi_curve)) {
+           thresholds <- sort(unique(evppi_curve$wtp))
+           .pex_doc_p("The EVPPI was also estimated at ", length(thresholds), " thresholds from ",
+                      money(min(thresholds)), " to ", money(max(thresholds)), " per QALY, ",
+                      "the regressions fitted again at each threshold, so that its value at a ",
+                      "threshold is the one estimated there (", code("pex_evppi_curve()"), ").")
          }),
     .pex_methods_evsi(c(evsi, enbs), comparator, money),
     .pex_methods_se(psa, c(evsi, enbs), evppi_se, gp),

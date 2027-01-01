@@ -14,33 +14,53 @@ activities, pain or discomfort, anxiety or depression).}
 \item{value_set}{A built-in value set's name, or a list with \code{levels} (3 or
 5), \code{decrements} (a 5 x (levels - 1) matrix, the rows in the order of the
 dimensions, the columns levels 2 up), \code{constant} and \code{worst} (the
-decrement when any dimension is at the worst level; 0 if none).}
+decrement when any dimension is at the worst level; 0 if none). Optional
+parts, for value sets that have them (D416): \code{start}, the value before
+any decrement (1 if not given; Canada's EQ-5D-5L set values full health
+at 0.949); \code{terms}, a named vector of further decrements: \code{D1} (the number
+of dimensions above level 1, less one, or 0), \code{I2} and \code{I3} (the number at
+level 2 or 3, less one, or 0), \code{I2square}, \code{I3square}, \code{C2square} and
+\code{C3square} (the squares of those numbers, and of the numbers themselves),
+\code{O2} (some dimension at level 2 and none at 3), \code{O3} (at 3 and none at 2),
+\code{X5} (every dimension at level 2 or 3), \code{Z2} (some at 2 and some at 3),
+\code{Z3} (the number at level 2 when some is at 3), \code{N4} (some dimension at
+level 4 or 5), \code{Num45sq} (the number at level 4 or 5, less one, squared),
+\code{MO45} to \code{AD45} (that dimension at level 4 or 5), \code{MOAD} and \code{PDAD} (the
+products of the two dimensions' levels less one) and pairs of levels such
+as \code{MO3SC3} (both dimensions at those levels), as the eq5d package defines
+them; \code{multiplicative = TRUE}, where the value is \code{start} times one less
+each decrement (a proportion), as in Germany's visual analogue scale set;
+and \code{states}, values some states have whatever the model gives, named by
+state (Australia's time trade-off set fixes 22).}
 }
 \value{
 The index values, one for each state.
 }
 \description{
 The index value of each EQ-5D health state (D287), such as \code{"11223"}, from
-a value set: an additive model of decrements for each dimension's level,
-with a constant taken off any state other than full health and, for value
-sets such as the UK's EQ-5D-3L, a further decrement when any dimension is
-at its worst level. Built in: \code{"uk_3l"}, the UK's EQ-5D-3L time trade-off
-value set (Dolan 1997; 33333 is -0.594); \code{"uk_5l"}, the UK's EQ-5D-5L value
-set of Rowen et al. (2026; 55555 is -0.567), which NICE's reference case
-uses for topics started after 27 August 2026, valuing EQ-5D-5L answers
-directly rather than mapped to the EQ-5D-3L (D394); and \code{"england_5l"},
-England's EQ-5D-5L value set of Devlin et al. (2018; 55555 is -0.285),
-which NICE does not recommend; and the EQ-5D-5L value sets of 42 other
-countries (D414), such as \code{"india_5l"}, India's of Jyani et al. (2022;
-55555 is -0.923), \code{"usa_5l"}, \code{"germany_5l"} or \code{"japan_5l"}, which
+a value set: a model of decrements for each dimension's level, with a
+constant taken off any state other than full health and, for value sets
+such as the UK's EQ-5D-3L, a further decrement when any dimension is at its
+worst level. Built in: \code{"uk_3l"}, the UK's EQ-5D-3L time trade-off value set
+(Dolan 1997; 33333 is -0.594); \code{"uk_5l"}, the UK's EQ-5D-5L value set of
+Rowen et al. (2026; 55555 is -0.567), which NICE's reference case uses for
+topics started after 27 August 2026, valuing EQ-5D-5L answers directly
+rather than mapped to the EQ-5D-3L (D394); \code{"england_5l"}, England's
+EQ-5D-5L value set of Devlin et al. (2018; 55555 is -0.285), which NICE does
+not recommend; the EQ-5D-5L value sets of 45 other countries (D414, D416),
+such as \code{"india_5l"}, India's of Jyani et al. (2022; 55555 is -0.923),
+\code{"usa_5l"}, \code{"canada_5l"} or \code{"japan_5l"}; and the EQ-5D-3L value sets of 31
+other countries by time trade-off (such as \code{"usa_3l"}, Shaw et al. 2005)
+and 11 sets by a visual analogue scale (such as \code{"europe_3l_vas"}), which
 \code{\link[=pex_eq5d_value_sets]{pex_eq5d_value_sets()}} lists with their papers. Check which value set your
-HTA body's reference case asks for. Other additive value sets can be given
-as a list in the same form, from their publications.
+HTA body's reference case asks for. Other value sets can be given as a list
+in the same form, from their publications.
 }
 \examples{
 pex_eq5d(c("11111", "11112", "21232", "33333"))
 pex_eq5d(c("12121", "55555"), "india_5l")
 pex_eq5d(c("21111", "32432", "55555"), "uk_5l")
+pex_eq5d(c("11111", "21232", "33333"), "usa_3l")
 }
 \references{
 Dolan P (1997). Modeling valuations for EuroQol health states.
@@ -50,7 +70,11 @@ value set for England. Health Economics 27(1), 7-22
 (\doi{10.1002/hec.3564}). Rowen D, Mukuria C, Bray N, Carlton J,
 Longworth L, Meads D, Oluboyede Y, O'Neill C, Yang Y (2026). A United
 Kingdom value set for the EQ-5D-5L. Value in Health 29(5), 858-869
-(\doi{10.1016/j.jval.2026.03.008}).
+(\doi{10.1016/j.jval.2026.03.008}). Shaw JW, Johnson JA, Coons SJ (2005).
+US valuation of the EQ-5D health states: development and testing of the
+D1 valuation model. Medical Care 43(3), 203-220
+(\doi{10.1097/00005650-200503000-00003}). The other sets' papers:
+\code{\link[=pex_eq5d_value_sets]{pex_eq5d_value_sets()}}.
 }
 \seealso{
 \code{\link[=pex_eq5d_value_sets]{pex_eq5d_value_sets()}}, \code{\link[=pex_utility_norms]{pex_utility_norms()}}

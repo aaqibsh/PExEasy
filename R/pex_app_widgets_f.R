@@ -169,6 +169,7 @@
   psa_enbs = "Expected net benefit of sampling against the study's size",
   psa_evpi = "Expected value of perfect information against the threshold",
   psa_evppi = "Expected value of partial perfect information of each parameter group",
+  psa_evppi_curve = "Expected value of partial perfect information against the threshold",
   psa_evsi = "Expected value of sample information against the study's size",
   psa_loss = "Expected loss curves of the strategies",
   res_budget_plot = "The budget impact of each year",

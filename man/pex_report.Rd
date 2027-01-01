@@ -29,7 +29,8 @@ pex_report(
   dcea = NULL,
   price_curve = NULL,
   headroom = NULL,
-  implementation = NULL
+  implementation = NULL,
+  evppi_curve = NULL
 )
 }
 \arguments{
@@ -119,7 +120,11 @@ who loses, by group, and the equity-efficiency impact plane.}
 \code{\link[=pex_price_curve]{pex_price_curve()}}, \code{\link[=pex_headroom]{pex_headroom()}} and \code{\link[=pex_implementation]{pex_implementation()}} for
 this model: the prices of a strategy and its probability of being
 cost-effective at each, its value-based price and headroom, and the
-value of implementation.
+value of implementation.}
+
+\item{evppi_curve}{Optional result of \code{\link[=pex_evppi_curve]{pex_evppi_curve()}} estimated from
+\code{psa} (D246): the EVPPI of each parameter or group at each threshold of a
+range, drawn after the EVPPI at the model's threshold.
 
 The full report ends with the CHEERS 2022 checklist of \code{\link[=pex_cheers]{pex_cheers()}}.}
 }

@@ -106,7 +106,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   round 24, the release's readiness, done (T24 and T25 found done, T26
   drafted with the mails in dev/reports/, T21's steps in
   dev/release-steps.md, the paper's draft in dev/paper/, the survey's
-  twelve new features: 446 Yes). Nothing before the testing pass is left.
+  twelve new features: 446 Yes); round 25, found when the owner asked which
+  calls need them, done (every other EQ-5D value set of the published
+  tables, D416; the EVPPI across thresholds in the app, report and methods,
+  D246; stale records corrected). Nothing before the testing pass is left.
   The testing pass starts on the owner's call. The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.

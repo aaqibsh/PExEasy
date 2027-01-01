@@ -505,6 +505,20 @@
                     .pex_plot_output("psa_evppi", 420, readout = TRUE),
                     shiny::uiOutput("psa_evppi_note"),
                     .pex_table_div("evppi_table"),
+                    # The EVPPI across thresholds (D246), on the button: each
+                    # threshold fits the regressions again.
+                    shiny::p(class = "text-muted",
+                             "The value of learning a parameter is highest where the decision",
+                             "is most uncertain, and the parameters can rank differently at",
+                             "different thresholds: estimate the EVPPI again at thresholds",
+                             "from 0 to the highest of the acceptability curves."),
+                    shiny::div(class = "pex-inline",
+                               shiny::numericInput("evppi_curve_n", "Thresholds", 11, min = 3,
+                                                   max = 41, step = 1, width = "7rem"),
+                               shiny::actionButton("evppi_curve_run",
+                                                   "Show the EVPPI across thresholds")),
+                    shiny::uiOutput("evppi_curve_note"),
+                    .pex_plot_output("psa_evppi_curve", 380, readout = TRUE),
                     bslib::accordion(
                       open = FALSE,
                       bslib::accordion_panel(
