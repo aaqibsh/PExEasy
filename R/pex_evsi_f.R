@@ -691,7 +691,14 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #' and of the population EVSI (its standard error, where there is one), and
 #' the probability that a study of that size is worth its cost is that of an
 #' ENBS above 0 under a normal distribution with that standard deviation, as
-#' voi's `enbs()` works them out.
+#' voi's `enbs()` works them out. With `costs = "lognormal"` (D415), an
+#' uncertain cost is instead log-normal, its median the cost given and its
+#' spread the interval's width on the log scale, log(upper / lower) / (2 x
+#' 1.96), so that it cannot fall below 0 and is skewed as study budgets are:
+#' the ENBS takes each cost's mean, above its median, and the standard
+#' deviation of the ENBS and the probability that a study is worth its cost
+#' come from 100,000 draws of the costs and of the EVSI's estimate, with the
+#' seed `seed`.
 #'
 #' An EVSI estimated elsewhere, such as by voi's `evsi()` with its moment
 #' matching or importance sampling, which [pex_evsi()] does not offer, is
@@ -726,6 +733,10 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #'   was estimated at (by default the single value of its column `k`, if it
 #'   has one), and the number of groups of `n` people in the study, 1 by
 #'   default (2 for a trial of two groups of `n` each).
+#' @param costs How an uncertain cost is distributed: `"normal"` (the default,
+#'   as voi's) or `"lognormal"` (D415; see Details), which takes each cost's
+#'   mean in `cost` and `enbs`.
+#' @param seed With log-normal costs, the seed of the draws.
 #'
 #' @return A data frame of class `pex_enbs` with one row per size, in the
 #'   EVSI's order: `n` (as in the EVSI), `people` (`n`, or `2 * n` for a
@@ -781,7 +792,9 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #'          groups = 2)
 pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
                      setup_cost_range = NULL, cost_per_person_range = NULL,
-                     smooth = FALSE, wtp = NULL, groups = NULL) {
+                     smooth = FALSE, wtp = NULL, groups = NULL, costs = c("normal", "lognormal"),
+                     seed = 1) {
+  costs <- match.arg(costs)
   if (.pex_is_evsi(evsi)) {
     if (!is.null(wtp) || !is.null(groups)) {
       stop("pex_enbs(): 'wtp' and 'groups' are for an EVSI estimated elsewhere, given as a ",
@@ -814,6 +827,11 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
                                 is.finite(population) && population > 0)) {
     stop("pex_enbs(): 'population' must be a number above 0.", call. = FALSE)
   }
+  # A log-normal cost (D415) has an interval above 0.
+  if (costs == "lognormal" && any(c(setup_cost_range, cost_per_person_range) <= 0)) {
+    stop("pex_enbs(): a log-normal cost needs a 95% interval above 0.", call. = FALSE)
+  }
+  if (costs == "lognormal") .pex_check_seed(seed, "pex_enbs")
   if (!isTRUE(smooth) && !isFALSE(smooth)) {
     stop("pex_enbs(): 'smooth' must be TRUE or FALSE.", call. = FALSE)
   }
@@ -840,7 +858,33 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
   out <- data.frame(n = evsi$n, people = people, evsi = value, cost = cost,
                     enbs = value - cost)
   if (!is.null(evsi[["se"]])) out$se <- evsi[["se"]] * scale
-  if (!is.null(setup_cost_range) || !is.null(cost_per_person_range)) {
+  if (costs == "lognormal" && (!is.null(setup_cost_range) || !is.null(cost_per_person_range))) {
+    # Log-normal costs (D415): each the cost given as its median, the
+    # interval's log width its spread; the ENBS at the costs' means, and its
+    # spread and the chance a study is worth its cost from draws.
+    sig <- \(range) if (is.null(range)) 0 else log(range[2L] / range[1L]) / (2 * stats::qnorm(0.975))
+    s1 <- sig(setup_cost_range)
+    s2 <- sig(cost_per_person_range)
+    out$cost <- setup_cost * exp(s1^2 / 2) + cost_per_person * exp(s2^2 / 2) * people
+    out$enbs <- out$evsi - out$cost
+    restore <- .pex_keep_random()
+    on.exit(restore(), add = TRUE)
+    set.seed(seed)
+    draws <- 1e5L
+    z1 <- stats::rnorm(draws)
+    z2 <- stats::rnorm(draws)
+    ze <- stats::rnorm(draws)
+    se <- if (is.null(out[["se"]])) rep(0, nrow(out)) else out$se
+    summary_of <- function(k) {
+      cost <- setup_cost * exp(s1 * z1) + people[k] * cost_per_person * exp(s2 * z2)
+      enbs <- out$evsi[k] + se[k] * ze - cost
+      c(stats::sd(cost), stats::sd(enbs), mean(enbs > 0))
+    }
+    sums <- vapply(seq_len(nrow(out)), summary_of, numeric(3))
+    out$cost_sd <- sums[1L, ]
+    out$enbs_sd <- sums[2L, ]
+    out$p_worth <- sums[3L, ]
+  } else if (!is.null(setup_cost_range) || !is.null(cost_per_person_range)) {
     # A cost's 95% interval is taken as a normal distribution's (D109), whose
     # standard deviation is the width over 2 x 1.96. The ENBS's standard
     # deviation adds the population EVSI's standard error, where there is
@@ -862,7 +906,7 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
   }
   structure(out, class = c("pex_enbs", "data.frame"), best_n = best$n,
             best_enbs = best$enbs, near = best$near, smooth = curve, population = population,
-            setup_cost = setup_cost, cost_per_person = cost_per_person,
+            setup_cost = setup_cost, cost_per_person = cost_per_person, costs = costs,
             setup_cost_range = if (!is.null(setup_cost_range)) as.numeric(setup_cost_range),
             cost_per_person_range = if (!is.null(cost_per_person_range)) {
               as.numeric(cost_per_person_range)

@@ -101,8 +101,9 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   that can be done before the testing pass to be done first, so that it
   tests everything once: round 21, L8, simulations' discount rates that
   change after some years, done (D413); round 22, L39, the EQ-5D-5L value
-  sets of 42 more countries, India's among them, done (D414); next, round
-  23 (L15, L17, L18) and round 24
+  sets of 42 more countries, India's among them, done (D414); round 23, the
+  limits L15, L17 and L18 lifted and a fix to curve averages, done (D415);
+  next, round 24
   (release readiness: T24, T25 found done, T26 drafted with the other
   mails, T30's bookkeeping, T7's tests written, T21's steps, the paper's
   draft). The testing pass starts on the owner's call. The owner, 31 December: the Lab of

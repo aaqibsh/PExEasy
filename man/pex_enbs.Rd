@@ -13,7 +13,9 @@ pex_enbs(
   cost_per_person_range = NULL,
   smooth = FALSE,
   wtp = NULL,
-  groups = NULL
+  groups = NULL,
+  costs = c("normal", "lognormal"),
+  seed = 1
 )
 }
 \arguments{
@@ -45,6 +47,12 @@ takes the best of the sizes estimated.}
 was estimated at (by default the single value of its column \code{k}, if it
 has one), and the number of groups of \code{n} people in the study, 1 by
 default (2 for a trial of two groups of \code{n} each).}
+
+\item{costs}{How an uncertain cost is distributed: \code{"normal"} (the default,
+as voi's) or \code{"lognormal"} (D415; see Details), which takes each cost's
+mean in \code{cost} and \code{enbs}.}
+
+\item{seed}{With log-normal costs, the seed of the draws.}
 }
 \value{
 A data frame of class \code{pex_enbs} with one row per size, in the
@@ -116,7 +124,14 @@ squares of those of the setup cost, of the cost of the people in the study
 and of the population EVSI (its standard error, where there is one), and
 the probability that a study of that size is worth its cost is that of an
 ENBS above 0 under a normal distribution with that standard deviation, as
-voi's \code{enbs()} works them out.
+voi's \code{enbs()} works them out. With \code{costs = "lognormal"} (D415), an
+uncertain cost is instead log-normal, its median the cost given and its
+spread the interval's width on the log scale, log(upper / lower) / (2 x
+1.96), so that it cannot fall below 0 and is skewed as study budgets are:
+the ENBS takes each cost's mean, above its median, and the standard
+deviation of the ENBS and the probability that a study is worth its cost
+come from 100,000 draws of the costs and of the EVSI's estimate, with the
+seed \code{seed}.
 
 An EVSI estimated elsewhere, such as by voi's \code{evsi()} with its moment
 matching or importance sampling, which \code{\link[=pex_evsi]{pex_evsi()}} does not offer, is

@@ -1474,7 +1474,9 @@ print.pex_survival_fit <- function(x, ...) {
 #'   over: within the follow-up of each group, before its Kaplan-Meier curve
 #'   reaches 0.
 #' @param distribution For curves from [pex_fit_survival()], the curve to
-#'   follow, such as `"weibull"`; it can be left out when there is only one.
+#'   follow, such as `"weibull"`, or `"average"` for the average of all the
+#'   fitted curves ([pex_average_curves()], D415), weighted by `weights`; it
+#'   can be left out when there is only one.
 #' @param data For one curve, the patient data: a data frame with the times,
 #'   in the curve's unit, in the column `time`, the events (1 or `TRUE` for an
 #'   event, 0 or `FALSE` for censoring) in the column `event` and, for a curve
@@ -1487,7 +1489,12 @@ print.pex_survival_fit <- function(x, ...) {
 #'   at risk at `at`, measured from `at`. Its parameters are named
 #'   `<name>_tail_...`, so that they differ from those of the curve fitted to
 #'   all the data; each group needs an event after `at`. Only for curves from
-#'   [pex_fit_survival()], which keep their data.
+#'   [pex_fit_survival()], which keep their data. With `distribution =
+#'   "average"`, each distribution is fitted again and the refitted curves
+#'   averaged.
+#' @param weights With `distribution = "average"`, the weights of the curves
+#'   in the average, as [pex_average_curves()] takes them: `"aic"` (the
+#'   default), `"bic"`, `"best"` or numbers.
 #'
 #' @details A Markov model's probability of the transition in the cycle from
 #'   t to t + h is 1 - S(t + h) / S(t) of the joined curve: from the
@@ -1531,7 +1538,8 @@ print.pex_survival_fit <- function(x, ...) {
 #' # people still alive at 2 years, in the time since then
 #' later <- pex_km_tail(fits, at = 2, distribution = "weibull", fit = "after")
 #' later$parameters[, c("name", "value", "se")]
-pex_km_tail <- function(x, at, distribution = NULL, data = NULL, fit = "all") {
+pex_km_tail <- function(x, at, distribution = NULL, data = NULL, fit = "all",
+                        weights = "aic") {
   fn <- "pex_km_tail"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (!is.numeric(at) || length(at) != 1L || !is.finite(at) || at <= 0) {
@@ -1542,17 +1550,22 @@ pex_km_tail <- function(x, at, distribution = NULL, data = NULL, fit = "all") {
            "the curve fitted again to the data after 'at'.")
   }
   after <- fit == "after"
+  average <- identical(distribution, "average")
   if (inherits(x, "pex_survival_fits")) {
     fitted <- names(x)
     if (length(fitted) == 0L) refuse("no curve of 'x' converged, so there is none to follow.")
     if (is.null(distribution) && length(fitted) == 1L) distribution <- fitted
-    if (!is.character(distribution) || length(distribution) != 1L ||
-        !distribution %in% fitted) {
+    if (average && length(fitted) < 2L) {
+      refuse("an average needs two or more fitted curves; ", length(fitted), " converged.")
+    }
+    if (!average && (!is.character(distribution) || length(distribution) != 1L ||
+                     !distribution %in% fitted)) {
       refuse("'distribution' must name the curve to follow: one of ",
-             paste(.pex_q(fitted), collapse = ", "), ".")
+             paste(.pex_q(fitted), collapse = ", "), ", or \"average\".")
     }
     dat <- attr(x, "data")
-    x <- x[[distribution]]
+    # The average of the fitted curves as the tail (D415).
+    x <- if (average) pex_average_curves(x, weights = weights) else x[[distribution]]
     t <- dat$time
     d <- dat$event
     group_name <- dat$group_name
@@ -1657,16 +1670,25 @@ pex_km_tail <- function(x, at, distribution = NULL, data = NULL, fit = "all") {
     if (!is.null(group_name)) tail_data[[group_name]] <- factor(g[later], levels = dat$levels)
     refit <- pex_fit_survival(tail_data, cols[n_cols - 1L], cols[n_cols],
                               paste0(cv$name, "_tail"), group = group_name,
-                              distributions = distribution, unit = cv$unit, clock = clock,
-                              cure = dat$cure)
-    if (!distribution %in% names(refit)) {
+                              distributions = if (average) fitted else distribution,
+                              unit = cv$unit, clock = clock, cure = dat$cure)
+    if (average) {
+      # Each distribution fitted again, and the refitted curves averaged.
+      if (length(refit) < 2L) {
+        refuse("fewer than two curves fitted to the data after 'at' (", format(at), ") ",
+               "converged, so they cannot be averaged: join the curves at an earlier time.")
+      }
+      x <- pex_average_curves(refit, weights = weights)
+      fm <- x$formulas
+    } else if (!distribution %in% names(refit)) {
       note <- attr(refit, "table")$note[1L]
       if (is.na(note) || !nzchar(note)) note <- "did not converge"
       refuse("the curve ", .pex_q(distribution), " fitted to the data after 'at' (", format(at),
              ") ", note, ": choose another distribution or time.")
+    } else {
+      x <- refit[[distribution]]
+      fm <- x$formulas
     }
-    x <- refit[[distribution]]
-    fm <- x$formulas
   }
   shift <- function(s, plus = "") {
     .pex_rename_symbols(s, stats::setNames(paste0("pmax(", clock, plus, " - ", at_years, ", 0)"),
