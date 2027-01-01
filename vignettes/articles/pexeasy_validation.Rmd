@@ -1381,6 +1381,16 @@ same model (`IndivCtstm` with `clock = "forward"`); each patient's times
 come from the disease paths it simulates. The limit for hesim is four
 standard errors of the difference between the two simulations.
 
+The table also holds the oncology example of the paper on hesim (Incerti
+and Jansen 2021, section 4.1), which is `pex_example("cancer_sim")`: three
+states (stable, progression and death), a Weibull curve for each
+transition fitted to hesim's data `onc3` with the paper's code, with the
+strategy and each patient's sex and age as covariates, the clock reset at
+progression, drug costs that change after three months and medical costs
+by state. hesim simulates 1,000,000 patients of the paper's population and
+PExEasy 200,000; their discounted costs, QALYs and life years agree within
+four standard errors of the difference, for each of the three strategies.
+
 ```{r, echo = FALSE}
 show(results[results$check == "Simulation, other packages" & !ithr_rows, ],
      "flexsurv or hesim", allowed = "Allowed (4 SE)")
