@@ -34,3 +34,8 @@ test_that("pex_rl() learns a simulation's decisions and checks them (survey F08)
   expect_identical(sw$sw[sw$old == 1], rep(1, sum(sw$old == 1)))
   expect_true(all(sw$sw[sw$old == 0] %in% c(1, 2)))
 })
+
+test_that("reinforcement learning on a simulation takes any seed (D417)", {
+  m <- pex_test_switch_sim()
+  expect_no_error(pex_rl(m, episodes = 40, batch = 20, seed = 12345))
+})

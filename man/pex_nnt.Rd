@@ -23,10 +23,11 @@ states.}
 }
 \value{
 A data frame with \code{strategy}, \code{compared_to}, \code{year} (\code{NA} for an
-outcome), \code{risk}, \code{risk_comparator}, \code{arr}, \code{nnt} (\eqn{1 / |ARR|},
-\code{Inf} when the risks are equal) and \code{effect} (\code{"treat"} where the risk
-falls, \code{"harm"} where it rises, \code{"none"}), for each strategy but the
-comparator.
+outcome), \code{risk}, \code{risk_comparator}, \code{arr} (the comparator's risk less
+the strategy's; for an outcome of which more are better, the strategy's
+less the comparator's), \code{nnt} (\eqn{1 / |ARR|}, \code{Inf} when the risks are
+equal) and \code{effect} (\code{"treat"} where the strategy does better, \code{"harm"}
+where it does worse, \code{"none"}), for each strategy but the comparator.
 }
 \description{
 The absolute risk reduction (ARR) of each strategy against the comparator

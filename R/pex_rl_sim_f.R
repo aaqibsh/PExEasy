@@ -154,7 +154,9 @@
   base_seed <- as.integer(model$settings$simulation_seed %||% 1L)
   for (b in seq_len(n_batch)) {
     patients <- min(batch, episodes - (b - 1L) * batch)
-    set.seed(seed * 1000003 %% 2147483647 + b)
+    # Each batch's seed within R's integers, the same as before for seeds up
+    # to 2147 (the product was not reduced, so larger seeds stopped, D417).
+    set.seed(((seed * 1000003) %% 2147483647 + b) %% 2147483647)
     u <- stats::runif(4L * patients + 64L)
     a <- agent("learn", eps[b], u)
     pt <- run(a, patients, base_seed + b)

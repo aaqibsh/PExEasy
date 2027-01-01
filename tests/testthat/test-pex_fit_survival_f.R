@@ -1343,3 +1343,19 @@ test_that("pex_bootstrap_fit refits several endpoints on the same resamples (ite
   expect_error(pex_bootstrap_fit(d, "pfs", "pfs_e", "pfs", "weibull", n_boot = 5,
                                  also = list(list(time = "os"))), "time, event, name")
 })
+
+test_that("pex_rpsftm() gives an end of its interval outside the search as NA on its side (D417)", {
+  set.seed(3)
+  n <- 400
+  d <- data.frame(arm = rep(c("control", "new"), each = n / 2))
+  t_true <- stats::rexp(n, ifelse(d$arm == "new", 0.5, 0.8))
+  d$time <- pmin(t_true, 4)
+  d$event <- as.numeric(t_true <= 4)
+  d$on <- ifelse(d$arm == "new", d$time, pmax(d$time - 1, 0) * (stats::runif(n) < 0.4))
+  full <- pex_rpsftm(d, "time", "event", "arm", "new", "on", interval = c(-3, 3))
+  cut <- pex_rpsftm(d, "time", "event", "arm", "new", "on",
+                    interval = c(full$psi - 0.6 * (full$psi - full$lower), full$upper + 0.5))
+  expect_true(is.na(cut$lower))
+  expect_equal(cut$upper, full$upper, tolerance = 1e-6)
+  expect_output(print(cut), "interval below")
+})

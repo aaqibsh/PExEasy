@@ -376,9 +376,13 @@ pex_psa_subset <- function(psa, rows) {
     }
     x
   }
-  keep <- setdiff(names(psa), c("model", "checks"))
+  # The samples the PSA drew, past which a study's random numbers start
+  # (.pex_psa_draws()), also once it is cut (D417).
+  drawn <- psa$drawn %||% n
+  keep <- setdiff(names(psa), c("model", "checks", "drawn"))
   for (nm in keep) psa[[nm]] <- cut(psa[[nm]])
   psa$n_sim <- length(rows)
+  psa$drawn <- drawn
   psa
 }
 

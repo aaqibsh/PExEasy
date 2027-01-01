@@ -66,3 +66,21 @@ test_that("a formula's parts are computed at the cycle chosen", {
   expect_error(pex_formula_parts(h, "rr", values = list(nothing = 1)), "parameters of the model")
   expect_error(pex_formula_parts(pex_example("ssd_sim"), "x"), "patients' own")
 })
+
+test_that("pex_plot_formula() draws a formula over time and returns its values (T7)", {
+  m <- pex_example("cancer_psm")
+  f <- tempfile(fileext = ".png")
+  grDevices::png(f)
+  d <- pex_plot_formula(m, "surv_weibull(time, os_shape, os_scale)")
+  psa <- pex_run_psa(m, n_sim = 20, seed = 3)
+  banded <- pex_plot_formula(m, "surv_weibull(time, os_shape, os_scale)", psa = psa)
+  flat <- pex_plot_formula(pex_example("hiv"), "c_zido", cycles = 1:3)
+  grDevices::dev.off()
+  on.exit(unlink(f))
+  expect_gt(file.size(f), 1000)
+  expect_identical(d, pex_formula_over_time(m, "surv_weibull(time, os_shape, os_scale)"))
+  expect_true(all(banded$lower <= banded$upper))
+  expect_identical(unique(flat$value), pex_example("hiv")$parameters$value[
+    pex_example("hiv")$parameters$name == "c_zido"])
+  expect_error(pex_plot_formula(m, "nothing_here"), "unknown name")
+})

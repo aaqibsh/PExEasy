@@ -57,3 +57,11 @@ test_that("pex_rl learns the best policy when the state is seen (item 262)", {
   expect_error(pex_rl(pex_example("hiv"), explore = 2), "'explore'")
   expect_error(pex_rl(pex_example("hiv"), episodes = 100, batch = 200), "'batch'")
 })
+
+test_that("pex_rl() without a seed goes on with the session's random numbers (D417)", {
+  m <- pex_example("hiv")
+  set.seed(2)
+  a <- pex_rl(m, wtp = 20000, episodes = 500, batch = 100, seed = NULL)
+  b <- pex_rl(m, wtp = 20000, episodes = 500, batch = 100, seed = NULL)
+  expect_false(identical(a, b))
+})

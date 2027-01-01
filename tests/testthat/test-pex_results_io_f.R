@@ -43,3 +43,11 @@ test_that("the encoder keeps data and leaves code out", {
   expect_equal(attr(back, "level"), 0.95)
   expect_error(.pex_results_decode(list(t = "function")), "cannot be read")
 })
+
+test_that("kept results' other attributes cannot give a value its structure or class (D417)", {
+  x <- list(t = "num", v = list("0x1p+0"), a = list(class = list(t = "chr", v = list("html")),
+                                                    note = list(t = "chr", v = list("kept"))))
+  out <- .pex_results_decode(x)
+  expect_identical(class(out), "numeric")
+  expect_identical(attr(out, "note"), "kept")
+})

@@ -143,7 +143,7 @@
     filename = "system_dynamics_values.csv",
     content = function(file) {
       r <- result()
-      utils::write.csv(if (is.null(r)) data.frame() else r$trajectory, file, row.names = FALSE)
+      .pex_write_csv(as.data.frame(if (is.null(r)) data.frame() else r$trajectory), file)
     })
   # The live workbook (D384) of the tables as they are on the page.
   output$sd_live <- shiny::downloadHandler(
@@ -382,8 +382,7 @@
     filename = "patient_data_travel.csv",
     content = function(file) {
       a <- result()
-      utils::write.csv(if (is.null(a)) data.frame() else a$patient_data, file,
-                       row.names = FALSE)
+      .pex_write_csv(as.data.frame(if (is.null(a)) data.frame() else a$patient_data), file)
     })
   shiny::observeEvent(input$acc_locate, {
     x <- inputs()
@@ -397,9 +396,12 @@
     fixed <- tryCatch(open_rows(fac), error = function(e) clean(conditionMessage(e)))
     if (is.character(fixed)) return(note(fixed))
     w <- if ("people" %in% names(a$people)) as.numeric(a$people$people) else NULL
+    # The threshold the sites are chosen with, which their sentence gives
+    # whatever the box says later (D417).
+    minutes <- input$acc_threshold %||% 30
     loc <- tryCatch(pex_locate_facilities(a$times, demand = w, p = input$acc_p %||% 1,
                                           objective = input$acc_objective %||% "time",
-                                          threshold = input$acc_threshold %||% 30,
+                                          threshold = minutes,
                                           open = if (length(fixed) < nrow(fac)) fixed),
                     error = function(e) clean(conditionMessage(e)))
     if (is.character(loc)) return(note(loc))
@@ -411,7 +413,7 @@
     output$acc_sites <- shiny::renderPrint({
       cat("Sites to open:", paste(loc$sites, collapse = ", "), "\n")
       cat(sprintf("Mean travel time %.1f minutes; %.1f%% within %g minutes%s\n",
-                  loc$mean_minutes, 100 * loc$covered, input$acc_threshold %||% 30,
+                  loc$mean_minutes, 100 * loc$covered, minutes,
                   if (loc$exact) " (every set of sites tried)" else
                     " (improved by swaps; not every set tried)"))
     })

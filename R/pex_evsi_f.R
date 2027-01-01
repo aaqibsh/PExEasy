@@ -325,7 +325,11 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
   mm <- if (method == "moment_matching") {
     .pex_evsi_mm_setup(psa, x, inb, n_sim, q, n_inner, wtp, ic)
   }
+  # Each size's resampling starts from the same random numbers, so that a
+  # size's value does not depend on the other sizes asked for (D417).
+  mm_start <- if (!is.null(mm) && !is.null(seed)) get(".Random.seed", envir = globalenv())
   values <- vapply(n, function(size) {
+    if (!is.null(mm_start)) assign(".Random.seed", mm_start, envir = globalenv())
     if (design == "own") {
       if (!is.null(start)) assign(".Random.seed", start, envir = globalenv())
       stat <- .pex_evsi_own_statistic(own_design, inputs, size, n_sim)

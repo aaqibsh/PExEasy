@@ -26,3 +26,11 @@ test_that("a model file locked with a password opens only with it", {
   expect_error(pex_write_json(m, f, password = "short"), "at least 8 characters")
   expect_false(.pex_is_locked(pex_to_json(m)))
 })
+
+test_that("a locked file cannot ask for more key rounds than PExEasy allows (D417)", {
+  text <- .pex_lock(pex_to_json(pex_example("hiv")), "secret pass", "pex_write_json",
+                    iterations = 1000L)
+  expect_match(.pex_unlock(text, "secret pass", "pex_read_json"), "HIV", fixed = TRUE)
+  greedy <- sub("\"iterations\": 1000", "\"iterations\": 100000000", text, fixed = TRUE)
+  expect_error(.pex_unlock(greedy, "secret pass", "pex_read_json"), "damaged")
+})

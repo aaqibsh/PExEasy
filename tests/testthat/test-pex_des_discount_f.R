@@ -14,7 +14,8 @@ test_that("discounting by steps is exact and one rate throughout is the engine's
   n <- disc_cycle_v(0, t0, 0.5, t1, 1, 0)
   by_hand <- vapply(seq_along(t0), \(i) sum(f(t0[i] + (seq_len(n[i]) - 1) * 0.5)), 1)
   expect_equal(.pex_disc_cycle(0.03, t0, 0.5, t1, 1, 0, NULL, steps), by_hand)
-  expect_identical(.pex_disc_ongoing(0, t0, t1, 1, steps), disc_ongoing_v(0, t0, t1, 1))
+  # With steps, their rates apply, a first rate of 0 included (D417).
+  expect_equal(.pex_disc_ongoing(0, t0, t1, 1, steps), area, tolerance = 1e-9)
   expect_null(.pex_des_disc_steps(pex_settings()))
   s <- .pex_des_disc_steps(pex_settings(discount_after = c(30, 75), discount_costs_after = 0.02,
                                         time_unit = "months"))
@@ -61,4 +62,32 @@ test_that("a simulation discounts at rates that change after some years (D413)",
   flat$settings$discount_effects_after <- one$settings$discount_effects
   cols <- c("cost", "qaly", "ly")
   expect_equal(pex_run(flat)$summary[, cols], pex_run(one)$summary[, cols], tolerance = 1e-12)
+})
+
+test_that("a first rate of 0 takes later rates, and years on other clocks hold their cycles (D417)", {
+  m <- pex_example("ssd_sim")
+  m$settings$patients <- 50L
+  m$settings$discount_after <- 1
+  m$settings$discount_costs_after <- m$settings$discount_effects_after <- 0.5
+  zero <- m
+  zero$settings$discount_costs <- zero$settings$discount_effects <- 0
+  tiny <- m
+  tiny$settings$discount_costs <- tiny$settings$discount_effects <- 1e-12
+  expect_equal(pex_run(zero)$summary$cost, pex_run(tiny)$summary$cost, tolerance = 1e-9)
+  cycles <- function(unit, k) pex_model(
+    type = "des", strategies = c("A", "B"),
+    settings = pex_settings(patients = 1, simulation_seed = 5, time_unit = unit,
+                            discount_costs = 0, discount_effects = 0),
+    items = data.frame(name = c("cc", "cc_cycle_l", "q"), level = "patient_strategy",
+                       expression = c("100", as.character(0.5 * k), "1")),
+    events = data.frame(name = c("st", "death")),
+    outcomes = data.frame(variable = c("cc", "q"), kind = c("cost", "qaly"),
+                          accrual = c("cycle", "ongoing")),
+    reactions = data.frame(event = c("", "", "death"), action = c("schedule", "schedule", "end"),
+                           target = c("st", "death", ""),
+                           expression = c("0", as.character(1.5 * k), "")))
+  years <- pex_run(cycles("years", 1))$cycles$A
+  months <- pex_run(cycles("months", 12))$cycles$A
+  expect_equal(months$cost, c(200, 200))
+  expect_equal(months$cost, years$cost)
 })

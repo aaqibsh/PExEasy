@@ -537,8 +537,14 @@
                   "incremental net monetary benefits at ",
                   .pex_xml(.pex_money(model$settings$wtp, cur)), " per QALY.</p>"))
   if (length(others) == 0L) return(c(out, "<p>The model has one strategy.</p>"))
+  # Confidential parameters' values and ranges are not shown (D277, D417).
+  conf <- dsa$model$parameters$name[dsa$model$parameters$confidential %in% TRUE]
   for (k in others) {
     tor <- pex_tornado(dsa, k)
+    tor$confidential <- tor$parameter %in% conf
+    low <- .pex_report_num(tor$low_value)
+    high <- .pex_report_num(tor$high_value)
+    low[tor$confidential] <- high[tor$confidential] <- "Confidential"
     out <- c(out,
              paste0("<h3>", .pex_xml(k), " compared with ",
                     .pex_xml(attr(tor, "comparator")), "</h3>"),
@@ -547,8 +553,7 @@
                             height = 1.8 + 0.3 * min(nrow(tor), 15L)),
              .pex_html_table(data.frame(Parameter = tor$parameter,
                                         Description = tor$description,
-                                        `Low value` = .pex_report_num(tor$low_value),
-                                        `High value` = .pex_report_num(tor$high_value),
+                                        `Low value` = low, `High value` = high,
                                         `INMB at low` = .pex_fmt(tor$low_result, 0),
                                         `INMB at high` = .pex_fmt(tor$high_result, 0),
                                         check.names = FALSE),
@@ -882,7 +887,10 @@
 # the report's population: its plot, and the largest value and where it is.
 .pex_report_evppi_curve <- function(curve, population, cur) {
   if (is.null(curve)) return(NULL)
+  # Scaled from the curve's population to the report's, which it then names
+  # (not the ratio of the two, D417).
   curve <- .pex_voi_population(curve, "evppi", population / attr(curve, "population"))
+  attr(curve, "population") <- population
   who <- if (population == 1) " per person" else
     paste0(" for a population of ", .pex_fmt(population, 0), " people")
   best <- which.max(curve$evppi)

@@ -227,3 +227,14 @@ test_that("a simulation's PSA, DSA and scenarios keep its outcomes in their own 
   expect_false(isTRUE(all.equal(sc$cost_per_outcome[1L], sc$cost_per_outcome[2L])))
 })
 
+
+test_that("pex_nnt() treats an outcome of which more are better the other way round (D417)", {
+  m <- pex_example("tegaderm_tree")
+  fewer <- pex_nnt(pex_run(m), outcome = "crbsi")
+  x <- unclass(m)
+  x$natural_outcomes$better <- "more"
+  more <- pex_nnt(pex_run(.pex_as_model(x)), outcome = "crbsi")
+  expect_identical(c(fewer$effect, more$effect), c("treat", "harm"))
+  expect_equal(more$arr, -fewer$arr)
+  expect_identical(names(.pex_nnt_table(more))[5], "Absolute increase")
+})

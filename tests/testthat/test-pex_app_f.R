@@ -3565,6 +3565,113 @@ test_that("a pasted matrix's names are guessed and mapped to the model's paramet
 })
 
 
+test_that("changes made outside the tables send the tables again (D417)", {
+  skip_if_not_installed("shiny")
+  # Otherwise the browser's old rows, still of the current version, undo them
+  # at the next edit of a table.
+  shiny::testServer(.pex_server(pex_example("sick_sicker")), {
+    session$flushReact()
+    session$setInputs(tr_strategy = model()$strategies$name[1])
+    v <- versions[["transitions"]]
+    session$setInputs(diagram_click = list(kind = "edge", from = "Healthy", to = "Sick", at = 1))
+    session$setInputs(dg_expr = "0.5", dg_all = FALSE, dg_save = 1)
+    expect_false(identical(versions[["transitions"]], v))
+  })
+  shiny::testServer(.pex_server(pex_example("tkr")), {
+    session$flushReact()
+    v <- versions[["entry_values"]]
+    session$setInputs(pt_param = "c_CAS", pt_discount = 20, pt_apply = 1)
+    expect_false(identical(versions[["entry_values"]], v))
+  })
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(ver_name = "V1", ver_save = 1)
+    m <- model()
+    m$parameters$value[m$parameters$name == "c_lami"] <- 9999
+    set_model(m)
+    show_model()
+    v <- versions[["parameters"]]
+    session$setInputs(ver_pick = "V1", ver_restore = 1)
+    expect_false(identical(versions[["parameters"]], v))
+    expect_false(9999 %in% model()$parameters$value)
+  })
+})
+
+test_that("a file that leaves confidential values out keeps no results made with them (D417)", {
+  skip_if_not_installed("shiny")
+  m0 <- pex_example("hiv")
+  m0$parameters$confidential <- m0$parameters$name == "c_lami"
+  shiny::testServer(.pex_server(m0), {
+    session$flushReact()
+    session$setInputs(psa_n = 50, psa_seed = 1, run_psa = 1)
+    session$setInputs(hide_confidential = TRUE, keep_results = TRUE)
+    txt <- paste(readLines(output$dl_json, warn = FALSE), collapse = "\n")
+    expect_true(is.na(pex_from_json(txt)$parameters$value[m0$parameters$confidential]))
+    expect_null(.pex_session_from_json(txt)$results)
+    session$setInputs(hide_confidential = FALSE)
+    txt <- paste(readLines(output$dl_json, warn = FALSE), collapse = "\n")
+    expect_false(is.null(.pex_session_from_json(txt)$results$psa))
+  })
+})
+
+test_that("the headroom says when the model has changed since, and goes with another model (D417)", {
+  skip_if_not_installed("shiny")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(hr_param = "c_lami", hr_best = "", hr_wtp = "20000", hr_run = 1)
+    expect_no_match(output$hr_result$html, "The model has changed")
+    m <- model()
+    m$parameters$value[m$parameters$name == "c_zido"] <- 3000
+    set_model(m)
+    session$flushReact()
+    expect_match(output$hr_result$html, "The model has changed since this analysis was run")
+    load_model(pex_example("thr"))
+    expect_null(hr_res())
+  })
+})
+
+test_that("the grid reads a cell's number as R does, with a point or a comma (T7)", {
+  node <- Sys.which("node")
+  skip_if(!nzchar(node), "Node.js is not installed")
+  js <- readLines(system.file("pexeasy", "www", "pex-grid.js", package = "PExEasy"))
+  # The grid's own definitions, taken from its file: the pattern, asDot() and
+  # trimR(), each to the closing brace at its indentation.
+  take <- function(start) {
+    i <- grep(start, js, fixed = TRUE)[1L]
+    j <- if (endsWith(js[i], ";")) i else i - 1L + which(js[i:length(js)] == "  }")[1L]
+    js[i:j]
+  }
+  script <- tempfile(fileext = ".js")
+  on.exit(unlink(script))
+  writeLines(c("var DECIMAL = process.argv[2];", take("var NUMBER = "),
+               take("function asDot(t) {"), take("function trimR(t) {"),
+               "var x = JSON.parse(require('fs').readFileSync(0, 'utf8'));",
+               "console.log(JSON.stringify(x.map(function (raw) {",
+               "  var t = trimR(raw), d = asDot(t);",
+               "  return t === '' ? 'empty' : NUMBER.test(d) && isFinite(Number(d)) ?",
+               "    String(Number(d)) : 'bad';", "})));"), script)
+  cells <- c("0.05", "1500", "3e-05", " 7 ", "+.5", "-2", "1,5", "-2,25", "1.500", "1,500",
+             "12.345,6", "1.5", "1.234.567", "1,2,3", "1e999", "0x1A", "abc", "", "5.", ".5e2")
+  for (mark in c(".", ",")) {
+    out <- jsonlite::fromJSON(system2(node, c(script, shQuote(mark)), stdout = TRUE,
+                                      input = jsonlite::toJSON(cells)))
+    r <- .pex_as_number(.pex_decimal_text(trimws(cells), mark))
+    expect_identical(out == "bad", !is.finite(r) & nzchar(trimws(cells)), info = mark)
+    ok <- !out %in% c("bad", "empty")
+    expect_equal(as.numeric(out[ok]), r[ok], info = mark)
+  }
+})
+
+test_that("the converter calls only a conversion it offers (D417)", {
+  skip_if_not_installed("shiny")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$setInputs(cv_kind = "rate_to_prob", cv_a = 0.1, cv_b = 1)
+    expect_match(output$cv_result$html, "0.0951626")
+    session$setInputs(cv_kind = "Sys.time")
+    expect_null(output$cv_result)
+  })
+})
+
 test_that("every plot can be downloaded as PNG, SVG or PDF (D257)", {
   ui <- as.character(.pex_plot_output("cv_plot", 300, readout = TRUE))
   expect_match(ui, "cv_plot_png", fixed = TRUE)
@@ -3720,6 +3827,9 @@ test_that("the Access to care page computes access and chooses a site (item 145)
     expect_match(output$acc_info, "mean travel time")
     session$setInputs(acc_p = 1, acc_objective = "time", acc_locate = 1)
     expect_match(output$acc_sites, "Sites to open: Site")
+    # The sites' sentence keeps the minutes they were chosen with (D417).
+    session$setInputs(acc_threshold = 90)
+    expect_match(output$acc_sites, "within 30 minutes")
   })
 })
 

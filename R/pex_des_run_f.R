@@ -146,7 +146,16 @@
     rows <- which(!nzchar(rx$event) & rx$strategy %in% c("", s))
     statements <- unlist(lapply(lapply(rows, statement, with_strategy = FALSE), in_block),
                          recursive = FALSE)
-    moved <- if (arrives) lapply(events, \(ev) assign_to(ev, to_clock(as.name(ev))))
+    # On the patient's clock, a first event before the patient's arrival (a
+    # time below 0) is refused, as the engine refuses it without arrivals,
+    # before the times move to the engine's clock (D417).
+    moved <- if (arrives) {
+      c(lapply(events, function(ev) {
+        call("if", call("isTRUE", call("<", as.name(ev), 0)),
+             call("stop", paste0("the time of event '", ev, "' at the patient's start is ",
+                                 "before the patient's arrival (below 0)")))
+      }), lapply(events, \(ev) assign_to(ev, to_clock(as.name(ev)))))
+    }
     first <- if (timed) {
       list(call("<-", as.name(".pex_change"),
                 call(".pex_change_apply", quote(environment()), "items", start_time)))
@@ -925,7 +934,11 @@ hpiecewise <- function(from, to, times, rates, hr = 1) {
   md <- sim$merged_df
   if (!is.null(md)) {
     md <- as.data.frame(md)
-    for (col in intersect(c("evttime", "prevtime", "nexttime", "arrival"), names(md))) {
+    # The cycles of outcomes counted per cycle too: their length and start,
+    # which the results by year read with the times (D417).
+    cycle_cols <- grep("_cycle_(l|starttime)$", names(md), value = TRUE)
+    for (col in intersect(c("evttime", "prevtime", "nexttime", "arrival", cycle_cols),
+                          names(md))) {
       md[[col]] <- md[[col]] / k
     }
     key <- paste(md[["arm"]], md[["pat_id"]], sep = "\r")
@@ -1160,7 +1173,8 @@ hpiecewise <- function(from, to, times, rates, hr = 1) {
       x <- md[[paste0(v, ending)]]
       rep_len(if (is.null(x)) default else x, length(from))
     }
-    len <- column("_cycle_l", 1)
+    # WARDEN's cycle of one unit of the clock, in years (D417).
+    len <- column("_cycle_l", 1 / (prep$clock %||% 1))
     start <- column("_cycle_starttime", 0)
     most <- column("_max_cycles", NA_real_)
     before <- pmax(0, ceiling((from - start) / len))

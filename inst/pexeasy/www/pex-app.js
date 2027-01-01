@@ -370,6 +370,8 @@
   // lock-core-start
   var LOCK_MARKER = "PExEasy locked model 1";
   var LOCK_ITERATIONS = 600000;
+  // The most a file may ask for, as in R (.pex_lock_max_iterations, D417).
+  var LOCK_MAX_ITERATIONS = 2000000;
 
   function lockB64(bytes) {
     var parts = [];
@@ -427,7 +429,7 @@
     }
     var n = Number(env.iterations);
     if (env.pexeasy_locked !== LOCK_MARKER || env.cipher !== "AES-256-GCM" ||
-        env.kdf !== "PBKDF2-SHA256" || !(n >= 1 && n <= 1e8 && Math.round(n) === n) ||
+        env.kdf !== "PBKDF2-SHA256" || !(n >= 1 && n <= LOCK_MAX_ITERATIONS && Math.round(n) === n) ||
         salt.length < 8 || iv.length !== 12 || data.length <= 16) {
       return Promise.reject(damaged);
     }

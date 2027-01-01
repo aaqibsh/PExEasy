@@ -11,6 +11,9 @@
 
 .pex_lock_marker <- "PExEasy locked model 1"
 .pex_lock_iterations <- 600000L
+# The most a file may ask for, so that a file made to ask for many cannot make
+# each try of a password take minutes (D417).
+.pex_lock_max_iterations <- 2000000L
 
 # The packages that locking and opening need in R; the web version's browser
 # does both itself.
@@ -71,7 +74,8 @@
   it <- x[["iterations"]]
   known <- is.list(x) && identical(field("pexeasy_locked"), .pex_lock_marker) &&
     identical(field("cipher"), "AES-256-GCM") && identical(field("kdf"), "PBKDF2-SHA256") &&
-    is.numeric(it) && length(it) == 1L && is.finite(it) && it >= 1 && it <= 1e8 &&
+    is.numeric(it) && length(it) == 1L && is.finite(it) && it >= 1 &&
+    it <= .pex_lock_max_iterations &&
     it == round(it)
   if (!known) {
     stop(fn, "(): this locked file is damaged, or of a kind this version of PExEasy does ",

@@ -283,10 +283,9 @@ pex_import_inputs <- function(model, from, parameters = NULL, calculations = cha
         a <- shiny::isolate(input[[paste0("pr_q_", k)]])
         if (is.null(a) || length(a) == 0L) "" else paste(a, collapse = "; ")
       }, character(1))
-      utils::write.csv(data.frame(question = pr$label[ks], answer = answers,
-                                  model = shiny::isolate(model())$name,
-                                  saved = format(Sys.time(), "%Y-%m-%d %H:%M")),
-                       file, row.names = FALSE, fileEncoding = "UTF-8")
+      .pex_write_csv(data.frame(question = pr$label[ks], answer = answers,
+                                model = shiny::isolate(model())$name,
+                                saved = format(Sys.time(), "%Y-%m-%d %H:%M")), file)
     })
   output$pr_has_psa <- shiny::reactive(!is.null(pr_psa()))
   shiny::outputOptions(output, "pr_has_psa", suspendWhenHidden = FALSE)

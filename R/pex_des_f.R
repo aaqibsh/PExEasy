@@ -31,7 +31,10 @@
                             stock_add = "stock", stock_flow = "stock",
                             time_to_stock = "stock")
 .pex_des_event_only <- c("seize", "had_to_queue", "queue_time", "shared_add", "leave_queue",
-                         "book_session", "stock_add", "stock_flow")
+                         "book_session", "stock_add", "stock_flow",
+                         # A stock at the current time, which items and the
+                         # start do not have yet (D417).
+                         "stock_level", "time_to_stock")
 # The names of the kinds of resources in messages, and examples of their names.
 .pex_des_kind_words <- c(units = "a resource of units", shared = "a shared value",
                          sessions = "a resource of group sessions",

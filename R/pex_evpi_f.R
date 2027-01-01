@@ -601,7 +601,7 @@ pex_evppi_curve <- function(psa, wtp = NULL, parameters = NULL, population = 1,
   }
   wtp <- sort(unique(wtp))
   rows <- lapply(wtp, function(w) {
-    e <- pex_evppi(psa, w, parameters, population, seed, se)
+    e <- pex_evppi(psa, w, parameters, population, seed = seed, se = se)
     data.frame(wtp = w, as.data.frame(unclass(e), stringsAsFactors = FALSE))
   })
   out <- do.call(rbind, rows)
@@ -661,8 +661,9 @@ pex_evppi_curve <- function(psa, wtp = NULL, parameters = NULL, population = 1,
   y <- as.matrix(y)
   n <- length(x)
   bins <- min(bins %||% round(sqrt(n)), n)
-  group <- integer(n)
-  group[order(x)] <- ceiling(seq_len(n) * bins / n)
+  # Equal values share a bin (an input that does not vary is one bin, and its
+  # EVPPI 0); distinct values are binned by their order as before (D417).
+  group <- ceiling(rank(x, ties.method = "min") * bins / n)
   means <- rowsum(y, group) / as.vector(table(group))
   means[match(group, as.integer(rownames(means))), , drop = FALSE]
 }

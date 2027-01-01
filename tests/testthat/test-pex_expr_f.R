@@ -918,3 +918,16 @@ test_that("apply_or_surv applies an odds ratio to the odds of the event (item 16
   expect_equal(apply_or_surv(s, 2), 1 - apply_or(1 - s, 2))
   expect_equal(apply_or_surv(0.6, 1), 0.6)
 })
+
+test_that("a formula nested too deeply is refused in plain words (D417)", {
+  expect_error(.pex_parse(paste(rep("p", 800), collapse = " + "), "Calculation 'x'"),
+               "more than 200 operations inside one another")
+  expect_identical(.pex_expr_depth(quote(a + b * (c - d))), 5L)
+  m <- pex_example("hiv")
+  m$functions <- .pex_df(data.frame(name = "f1", arguments = "x",
+                                    expression = paste(rep("x", 30), collapse = " + ")),
+                         "functions")
+  m$calculations <- rbind(m$calculations, data.frame(name = "zz", description = "",
+                                                     expression = "0 * f1(f1(f1(1)))"))
+  expect_match(paste(format(pex_validate(m)), collapse = " "), "more than 20,000 parts")
+})

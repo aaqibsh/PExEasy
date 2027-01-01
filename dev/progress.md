@@ -1334,6 +1334,11 @@ the expected result, or the test's own mistake from before its first run
   SVG is tried where .pex_cairo() says cairo graphics load, as the app now
   decides, in place of capabilities("cairo"), which is TRUE on macOS without
   XQuartz; new expectations for the downloads without cairo (step 2).
+- test-pex_des_discount_f.R, "discounting by steps is exact and one rate
+  throughout is the engine's (D413)": with steps, a rate of 0 passed to
+  .pex_disc_ongoing() gives the stepped area, as a first rate of 0 now takes
+  the later rates (the engine review, step 5; the undiscounted values never
+  pass through it).
 
 Every other EQ-5D value set (1 January 2027, D416; the owner's word of that
 day changes the expected result): tests/testthat/test-pex_utility_norms_f.R,

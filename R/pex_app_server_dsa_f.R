@@ -539,7 +539,7 @@
       }
       attr(out, "replacements") <- NULL
       set_model(out)
-      for (sec in grid_sections) push_grid(sec)
+      show_model()
       shiny::removeModal()
       shiny::showNotification(paste0("Replaced in ", n, if (n == 1L) " formula." else
                                        " formulas.", " Undo takes it back."), type = "message")
@@ -753,8 +753,7 @@
                       " still treated; its parameters are on the Parameters page."),
         tunnel = paste("The transitions out of", input$pc_tn_state, "now use cycle_in_state."))
       set_model(out)
-      for (sec in grid_sections) push_grid(sec)
-      if (kind == "death") update_setting_inputs()
+      show_model()
       shiny::removeModal()
       shiny::showNotification(paste("Added.", note, "Undo takes it back."), duration = 15)
     })
@@ -788,6 +787,7 @@
         return(shiny::showNotification(sub("^pex_seal\\(\\): ", "", out), type = "warning"))
       }
       set_model(out)
+      show_model()
       shiny::showNotification("Sealed; Undo takes the seal back.", type = "message")
     })
     shiny::observeEvent(input$seal_remove, {
@@ -798,6 +798,7 @@
         return(shiny::showNotification("Nothing chosen is sealed.", type = "warning"))
       }
       set_model(out)
+      show_model()
       shiny::showNotification("Unsealed.", type = "message")
     })
     output$seal_table <- shiny::renderTable({
@@ -816,7 +817,7 @@
         return()
       }
       set_model(out)
-      push_grid("nodes")
+      show_model()
     })
     shiny::observeEvent(input$tree_insert, {
       out <- tryCatch(pex_insert_node(model(), input$tree_insert_node,
@@ -828,7 +829,7 @@
         return()
       }
       set_model(out)
-      push_grid("nodes")
+      show_model()
     })
     shiny::observeEvent(input$tree_policies, {
       out <- tryCatch(pex_tree_policies(model(), input$tree_decisions %||% character(0)),
@@ -839,7 +840,7 @@
         return()
       }
       set_model(out)
-      for (sec in grid_sections) push_grid(sec)
+      show_model()
       shiny::showNotification(paste0("The tree now compares ", nrow(out$strategies),
                                      " strategies. Undo takes it back."), type = "message")
     })

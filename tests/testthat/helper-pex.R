@@ -2203,7 +2203,7 @@ pex_scotcvd_vignette <- function(n_patients = 300L, seed = 1L) {
 # and the reaction to `mid` `d2`. Returns run_sim()'s results with the
 # patients' events (ipd = 1), or run_sim_parallel()'s with `cores`.
 stream_model <- function(arms = c("a", "b"), n_pat = 4L, n_run = 2L, constrained = FALSE,
-                         seed = NULL, cores = NULL) {
+                         seed = NULL, cores = NULL, use_plan = FALSE) {
   common_all <- add_item(w = runif(1))
   common_pt <- add_item(input = {
     u <- runif(12)
@@ -2234,6 +2234,7 @@ stream_model <- function(arms = c("a", "b"), n_pat = 4L, n_run = 2L, constrained
     run_sim
   } else {
     args$ncores <- cores
+    args$use_plan <- use_plan
     run_sim_parallel
   }
   utils::capture.output(res <- suppressMessages(do.call(run, args, quote = TRUE)),

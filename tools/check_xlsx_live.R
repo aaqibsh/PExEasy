@@ -665,6 +665,13 @@ live_models <- function() {
     ebc_sim_regen = ebc_sim_regen,
     ssd_sim_months = clock("ssd_sim", "months"),
     ssd_sim_steps = stepped(pex_example("ssd_sim")),
+    # A first rate of 0, then rates after a year (D417).
+    ssd_sim_steps_zero = local({
+      m <- stepped(pex_example("ssd_sim"), 1, 0.05, 0.03)
+      m$settings$discount_costs <- 0
+      m$settings$discount_effects <- 0
+      m
+    }),
     ssd_sim_steps_months = stepped(clock("ssd_sim", "months"), c(1.5, 4), c(0.02, 0.01),
                                    c(0.015, 0)),
     ssd_sim_cycles_steps = stepped(ssd_sim_cycles, c(0.5, 3)),

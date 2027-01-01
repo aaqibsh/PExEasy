@@ -297,13 +297,24 @@
 # event `start` now, in the order they joined, and the batch is empty again.
 # The value also counts the batches started, the patients they took and the
 # time those waited. TRUE when the batch started; a patient waiting already
-# is not added again.
+# is not added again, and those who ended while waiting are dropped.
 .pex_batch_join <- function(batch, name, start) {
   env <- parent.frame()
   i <- get("i", envir = env, inherits = TRUE)
   now <- get("curtime", envir = env, inherits = TRUE)
   s <- batch$value()
   if (i %in% s$waiting) return(invisible(FALSE))
+  # Patients who ended while they waited (their clock at Inf) have left it,
+  # and are neither taken nor counted (D417).
+  envs <- dynGet("patient_arm_environments", ifnotfound = NULL)
+  if (length(s$waiting) && is.list(envs)) {
+    ended <- vapply(s$waiting, function(p) {
+      e <- if (p <= length(envs)) envs[[p]]
+      is.environment(e) && isTRUE(is.infinite(e$curtime))
+    }, logical(1))
+    s$waiting <- s$waiting[!ended]
+    s$joined <- s$joined[!ended]
+  }
   s$waiting <- c(s$waiting, as.integer(i))
   s$joined <- c(s$joined, now)
   full <- length(s$waiting) >= s$size
