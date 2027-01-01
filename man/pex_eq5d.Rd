@@ -30,12 +30,16 @@ set of Rowen et al. (2026; 55555 is -0.567), which NICE's reference case
 uses for topics started after 27 August 2026, valuing EQ-5D-5L answers
 directly rather than mapped to the EQ-5D-3L (D394); and \code{"england_5l"},
 England's EQ-5D-5L value set of Devlin et al. (2018; 55555 is -0.285),
-which NICE does not recommend. Check which value set your HTA body's
-reference case asks for. Other countries' additive value sets can be given
+which NICE does not recommend; and the EQ-5D-5L value sets of 42 other
+countries (D414), such as \code{"india_5l"}, India's of Jyani et al. (2022;
+55555 is -0.923), \code{"usa_5l"}, \code{"germany_5l"} or \code{"japan_5l"}, which
+\code{\link[=pex_eq5d_value_sets]{pex_eq5d_value_sets()}} lists with their papers. Check which value set your
+HTA body's reference case asks for. Other additive value sets can be given
 as a list in the same form, from their publications.
 }
 \examples{
 pex_eq5d(c("11111", "11112", "21232", "33333"))
+pex_eq5d(c("12121", "55555"), "india_5l")
 pex_eq5d(c("21111", "32432", "55555"), "uk_5l")
 }
 \references{
@@ -49,5 +53,5 @@ Kingdom value set for the EQ-5D-5L. Value in Health 29(5), 858-869
 (\doi{10.1016/j.jval.2026.03.008}).
 }
 \seealso{
-\code{\link[=pex_utility_norms]{pex_utility_norms()}}
+\code{\link[=pex_eq5d_value_sets]{pex_eq5d_value_sets()}}, \code{\link[=pex_utility_norms]{pex_utility_norms()}}
 }

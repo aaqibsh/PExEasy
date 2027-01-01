@@ -182,7 +182,7 @@ and 3; closed gaps are under Done.
 
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
-| L39 | EQ-5D: three built-in value sets | `pex_eq5d()` has the UK 3L, the UK 5L of 2026 (D394) and England 5L built in and takes other additive sets as lists; `pex_eq5d_map()` maps between the 3L and 5L by the NICE DSU's tables, the UK's columns built in (D401), as NICE asks for topics started after 27 August 2026. | Partly built | The mapping built (round 9, D401); other countries' sets after the release, as users ask |
+| L39 | EQ-5D value sets | `pex_eq5d()` has the UK 3L, the UK 5L of 2026 (D394), England 5L and the 5L sets of 42 more countries, India's among them (D414), which `pex_eq5d_value_sets()` lists with their papers; other forms and 3L sets are given as lists; `pex_eq5d_map()` maps between the 3L and 5L (D401). | Done | Done (round 22, D414) |
 | L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Keep: no national lists shipped, as their licences and yearly updates would put stale or unlicensed figures into models (D317; your choice, 31 December 2026) |
 
 ### The simulation engine (WARDEN's code)

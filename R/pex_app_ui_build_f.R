@@ -571,11 +571,8 @@
           shiny::div(class = "pex-inline",
                      shiny::textInput("eq_states", "Health states (such as 11223 21232)", "",
                                       width = "22rem"),
-                     shiny::selectInput("eq_set", "Value set",
-                                        c("UK, EQ-5D-3L (Dolan 1997)" = "uk_3l",
-                                          "UK, EQ-5D-5L (Rowen et al. 2026)" = "uk_5l",
-                                          "England, EQ-5D-5L (Devlin et al. 2018)" =
-                                            "england_5l"),
+                     # Every built-in value set (D414), the UK's first.
+                     shiny::selectInput("eq_set", "Value set", .pex_eq5d_set_choices(),
                                         width = "18rem")),
           # Mapped between the EQ-5D-3L and 5L by the NICE DSU's tables (D401).
           shiny::div(class = "pex-inline",

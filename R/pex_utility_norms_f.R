@@ -314,8 +314,11 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
 #' uses for topics started after 27 August 2026, valuing EQ-5D-5L answers
 #' directly rather than mapped to the EQ-5D-3L (D394); and `"england_5l"`,
 #' England's EQ-5D-5L value set of Devlin et al. (2018; 55555 is -0.285),
-#' which NICE does not recommend. Check which value set your HTA body's
-#' reference case asks for. Other countries' additive value sets can be given
+#' which NICE does not recommend; and the EQ-5D-5L value sets of 42 other
+#' countries (D414), such as `"india_5l"`, India's of Jyani et al. (2022;
+#' 55555 is -0.923), `"usa_5l"`, `"germany_5l"` or `"japan_5l"`, which
+#' [pex_eq5d_value_sets()] lists with their papers. Check which value set your
+#' HTA body's reference case asks for. Other additive value sets can be given
 #' as a list in the same form, from their publications.
 #'
 #' @param states The health states: five-digit text such as `"11223"`, or a
@@ -335,19 +338,20 @@ pex_add_utility_norms <- function(model, source = c("uk_5l", "uk_3l", "ara_brazi
 #'   Longworth L, Meads D, Oluboyede Y, O'Neill C, Yang Y (2026). A United
 #'   Kingdom value set for the EQ-5D-5L. Value in Health 29(5), 858-869
 #'   (\doi{10.1016/j.jval.2026.03.008}).
-#' @seealso [pex_utility_norms()]
+#' @seealso [pex_eq5d_value_sets()], [pex_utility_norms()]
 #' @export
 #'
 #' @examples
 #' pex_eq5d(c("11111", "11112", "21232", "33333"))
+#' pex_eq5d(c("12121", "55555"), "india_5l")
 #' pex_eq5d(c("21111", "32432", "55555"), "uk_5l")
 pex_eq5d <- function(states, value_set = "uk_3l") {
   fn <- "pex_eq5d"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   vs <- if (is.character(value_set) && length(value_set) == 1L) {
-    .pex_eq5d_sets[[value_set]] %||%
-      refuse("'value_set' must be one of ", paste(.pex_q(names(.pex_eq5d_sets)),
-                                                  collapse = ", "), " or a list.")
+    .pex_eq5d_sets[[value_set]] %||% .pex_eq5d_sets_5l[[value_set]] %||%
+      refuse("'value_set' must be a built-in value set, as pex_eq5d_value_sets() lists ",
+             "them (such as \"uk_3l\", \"uk_5l\" or \"india_5l\"), or a list.")
   } else {
     value_set
   }
@@ -375,6 +379,43 @@ pex_eq5d <- function(states, value_set = "uk_3l") {
   ill <- rowSums(m > 1L) > 0L
   worst <- rowSums(m == L) > 0L
   1 - loss - ill * (vs$constant %||% 0) - worst * (vs$worst %||% 0)
+}
+
+#' The EQ-5D value sets built into pex_eq5d()
+#'
+#' Each value set that [pex_eq5d()] has built in (D394, D414): its name, the
+#' country whose general population valued the states, the version of the
+#' EQ-5D, the value of the worst state (33333 or 55555) and the DOI of its
+#' paper. Besides the UK's and England's, the EQ-5D-5L value sets of 42
+#' countries, each of additive form (a decrement for each dimension's level,
+#' with a constant or a decrement when any dimension is at level 5 where the
+#' paper has one), taken from the table of published value sets of the eq5d
+#' package (Morton and Nijjar, version 0.17.1, MIT licence) and checked
+#' against 273 values the papers give. Canada's, Singapore's and South
+#' Korea's sets have terms of other forms and are not built in; they can be
+#' given as their papers describe them, with [pex_eq5d()]'s list for the
+#' additive part. Cite the paper of the value set you use.
+#'
+#' @return A data frame with `name`, `country`, `version`, `worst` and `doi`.
+#' @seealso [pex_eq5d()]
+#' @export
+#'
+#' @examples
+#' sets <- pex_eq5d_value_sets()
+#' sets[sets$country %in% c("India", "United States", "Germany"), ]
+pex_eq5d_value_sets <- function() {
+  own <- data.frame(name = c("uk_3l", "uk_5l", "england_5l"),
+                    country = c("United Kingdom", "United Kingdom", "England"),
+                    doi = c("10.1097/00005650-199711000-00002", "10.1016/j.jval.2026.03.008",
+                            "10.1002/hec.3564"))
+  out <- rbind(own, .pex_eq5d_set_papers)
+  three <- grepl("_3l$", out$name)
+  out$version <- ifelse(three, "EQ-5D-3L", "EQ-5D-5L")
+  out$worst <- vapply(seq_len(nrow(out)), function(k) {
+    pex_eq5d(if (three[k]) "33333" else "55555", out$name[k])
+  }, numeric(1))
+  rownames(out) <- NULL
+  out[, c("name", "country", "version", "worst", "doi")]
 }
 
 #' Map EQ-5D-3L answers to EQ-5D-5L values, or back, by the NICE DSU's mapping
@@ -584,4 +625,13 @@ pex_eq5d_map <- function(x, age, sex, from = "3L", table = NULL, country = "UK",
   pos[.pex_eq5d_map_index(levels, band, male, L)] <- seq_along(band)
   list(pos = pos, u = round(as.numeric(table[[own]]), 10), target = as.numeric(table[[other]]),
        groups = split(seq_along(band), paste(band, male)))
+}
+
+# The app's choices of value set (D414): the UK's and England's, then each
+# country's EQ-5D-5L set by country.
+.pex_eq5d_set_choices <- function() {
+  own <- c("UK, EQ-5D-3L (Dolan 1997)" = "uk_3l", "UK, EQ-5D-5L (Rowen et al. 2026)" = "uk_5l",
+           "England, EQ-5D-5L (Devlin et al. 2018)" = "england_5l")
+  p <- .pex_eq5d_set_papers
+  c(own, stats::setNames(p$name, paste0(p$country, ", EQ-5D-5L")))
 }

@@ -3750,3 +3750,12 @@ test_that("the app learns a simulation's decisions (survey F08)", {
     expect_match(output$rl_text, "Always option 2", fixed = TRUE)
   })
 })
+
+test_that("the EQ-5D tool offers every built-in value set, India's among them (D414)", {
+  skip_if_not_installed("shiny")
+  expect_match(as.character(.pex_ui()), "value=\"india_5l\"", fixed = TRUE)
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$setInputs(eq_states = "12121 55555", eq_set = "india_5l")
+    expect_match(output$eq_result$html, "12121: 0.897; 55555: -0.923", fixed = TRUE)
+  })
+})
