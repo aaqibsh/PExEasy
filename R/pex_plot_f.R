@@ -669,10 +669,13 @@ pex_plot_tornado <- function(tornado, n = 15L, currency = NULL) {
                  cost_per_outcome = paste0("Incremental cost", cur, " per ", natural, per))
   main <- paste0(attr(tornado, "intervention"), " versus ",
                  attr(tornado, "comparator"))
-  # Parameters moved together have no single value (item 125).
-  labels <- ifelse(is.na(d$low_value), paste0(d$parameter, " (together)"),
-                   paste0(d$parameter, " (", .pex_num_label(d$low_value), " to ",
-                          .pex_num_label(d$high_value), ")"))
+  # Parameters moved together have no single value (item 125); a report
+  # leaves confidential values out (a column `confidential`, D277, D417).
+  hidden <- if (is.null(d$confidential)) rep(FALSE, nrow(d)) else d$confidential %in% TRUE
+  labels <- ifelse(hidden, paste0(d$parameter, " (confidential)"),
+                   ifelse(is.na(d$low_value), paste0(d$parameter, " (together)"),
+                          paste0(d$parameter, " (", .pex_num_label(d$low_value), " to ",
+                                 .pex_num_label(d$high_value), ")")))
   base <- if (nrow(tornado) > 0L) tornado$base_result[1L] else 0
   keys <- c("Parameter at its low value", "Parameter at its high value")
   lab_w <- if (k > 0L) max(graphics::strwidth(labels, units = "inches", cex = 0.85)) else 0

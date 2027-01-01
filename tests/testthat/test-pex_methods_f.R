@@ -818,3 +818,9 @@ test_that("pex_methods() says at which thresholds the EVPPI was estimated again 
   expect_match(txt, "pex_evppi_curve()", fixed = TRUE)
   expect_no_match(pex_methods(m, psa = psa), "also estimated at", fixed = TRUE)
 })
+
+test_that("the methods of a model with severity weights are written (D417)", {
+  md <- paste(pex_methods(pex_example("cancer_severity")), collapse = "\n")
+  expect_match(md, "QALY shortfall")
+  expect_match(md, "where:")
+})

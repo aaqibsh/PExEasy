@@ -363,9 +363,9 @@ pex_nnt <- function(x, years = NULL, states = NULL, outcome = NULL, comparator =
   if (is.null(tab)) return(NULL)
   c("<h3>Number needed to treat</h3>",
     paste0("<p>The risk is the share of the cohort that has died (is in ",
-           paste(.pex_q(m$states$name[m$states$dead]), collapse = ", "), ") by each year; ",
-           "the number needed to treat is 1 / the absolute risk reduction against ",
-           .pex_q(.pex_comparator(m)), ", rounded up.</p>"),
+           .pex_xml(paste(.pex_q(m$states$name[m$states$dead]), collapse = ", ")),
+           ") by each year; the number needed to treat is 1 / the absolute risk reduction ",
+           "against ", .pex_xml(.pex_q(.pex_comparator(m))), ", rounded up.</p>"),
     .pex_html_table(.pex_nnt_table(tab), "lrrrrr", caption = "Number needed to treat"))
 }
 

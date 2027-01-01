@@ -1097,7 +1097,9 @@
     .pex_doc_eq(paste0("\\mathrm{AS} = Q_{\\mathrm{gen}} - Q_{\\mathrm{cur}}, \\qquad ",
                        "\\mathrm{PS} = \\frac{\\mathrm{AS}}{Q_{\\mathrm{gen}}}"),
                 paste0("AS = <i>Q</i><sub>gen</sub> &minus; <i>Q</i><sub>cur</sub>, &emsp; ",
-                       "PS = AS / <i>Q</i><sub>gen</sub>")),
+                       "PS = AS / <i>Q</i><sub>gen</sub>"))),
+    # Its two blocks (the word and the list) beside the others, not inside a
+    # list of them (D417).
     .pex_doc_where(
       list(q_gen, " = the expected QALYs of the general population, ", .pex_fmt(g, 3),
            " (discounted as the model's QALYs)"),
@@ -1106,7 +1108,7 @@
       list(math("\\mathrm{AS}, \\mathrm{PS}", "AS, PS"), " = the absolute and the ",
            "proportional QALY shortfall, here ", .pex_fmt(sev$absolute, 3), " and ",
            .pex_fmt(sev$proportional, 3))),
-    .pex_doc_p("The QALYs gained against current care were weighted ",
+    list(.pex_doc_p("The QALYs gained against current care were weighted ",
                .pex_severity_rule(sev$weights), " (the higher weight when the two shortfalls ",
                "differed); the weight was ", format(sev$weight), ". The weighted ICER of a ",
                "strategy was its incremental cost over its weighted incremental QALYs:"),

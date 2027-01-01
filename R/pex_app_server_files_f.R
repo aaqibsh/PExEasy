@@ -844,13 +844,13 @@
     output$dl_rl <- shiny::downloadHandler("learned_policy.csv", function(file) {
       r <- fresh(rl_res())
       shiny::req(inherits(r, "pex_rl_sim"))
-      utils::write.csv(r$table, file, row.names = FALSE)
+      # Text that begins as a formula is kept as text (D417).
+      .pex_write_csv(as.data.frame(r$table), file)
     })
     output$dl_mdp <- shiny::downloadHandler("best_policy.csv", function(file) {
       r <- fresh(mdp_res())
       shiny::req(inherits(r, c("pex_mdp", "pex_pomdp", "pex_rl")))
-      utils::write.csv(if (inherits(r, "pex_pomdp")) r$shares else r$policy, file,
-                       row.names = FALSE)
+      .pex_write_csv(as.data.frame(if (inherits(r, "pex_pomdp")) r$shares else r$policy), file)
     })
     # The versions this browser kept in earlier visits (D344), once; a name
     # kept in this visit already stays as it is.

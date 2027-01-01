@@ -143,7 +143,7 @@
     filename = "system_dynamics_values.csv",
     content = function(file) {
       r <- result()
-      utils::write.csv(if (is.null(r)) data.frame() else r$trajectory, file, row.names = FALSE)
+      .pex_write_csv(as.data.frame(if (is.null(r)) data.frame() else r$trajectory), file)
     })
   # The live workbook (D384) of the tables as they are on the page.
   output$sd_live <- shiny::downloadHandler(
@@ -382,8 +382,7 @@
     filename = "patient_data_travel.csv",
     content = function(file) {
       a <- result()
-      utils::write.csv(if (is.null(a)) data.frame() else a$patient_data, file,
-                       row.names = FALSE)
+      .pex_write_csv(as.data.frame(if (is.null(a)) data.frame() else a$patient_data), file)
     })
   shiny::observeEvent(input$acc_locate, {
     x <- inputs()

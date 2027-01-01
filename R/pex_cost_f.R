@@ -406,7 +406,7 @@ pex_perspectives <- function(results, comparator = NULL) {
   cur <- m$settings$currency
   c("<h3>Costs from the payer's and society's perspectives</h3>",
     paste0("<p>The payer's costs leave out the categories of society's perspective (",
-           paste(.pex_q(soc), collapse = ", "), "). The results above count the ",
+           .pex_xml(paste(.pex_q(soc), collapse = ", ")), "). The results above count the ",
            if (identical(m$settings$perspective, "societal")) "societal" else "payer's",
            " perspective.</p>"),
     .pex_html_table(data.frame(

@@ -1083,3 +1083,26 @@ test_that("pex_report() draws the EVPPI across thresholds of its PSA (D246)", {
   expect_error(pex_report(m, evppi_curve = curve), "needs the PSA")
   expect_error(pex_report(m, psa = psa, evppi_curve = data.frame(wtp = 0)), "pex_evppi_curve")
 })
+
+test_that("the report escapes every name and hides confidential DSA values (D417)", {
+  m <- pex_example("hiv")
+  bad <- "prod<img src=x>"
+  m$cost_categories <- rbind(m$cost_categories, data.frame(name = bad, description = "",
+                                                           unit = "cycle",
+                                                           perspective = "societal"))
+  m$state_values <- rbind(m$state_values, data.frame(strategy = c("Monotherapy", "Combination"),
+                                                     state = "AIDS", value = bad,
+                                                     expression = "10"))
+  i <- m$parameters$name == "c_lami"
+  m$parameters$confidential[i] <- TRUE
+  m$parameters$dsa_low[i] <- 1800.777
+  m$parameters$dsa_high[i] <- 2300.999
+  f <- tempfile(fileext = ".html")
+  on.exit(unlink(f))
+  suppressWarnings(pex_report(m, dsa = pex_run_dsa(m), file = f))
+  h <- paste(readLines(f, warn = FALSE), collapse = "\n")
+  expect_false(grepl("<img src=x>", h, fixed = TRUE))
+  expect_true(grepl("&lt;img src=x&gt;", h, fixed = TRUE))
+  expect_false(grepl("1,800.777|1800.777|2,300.999|2300.999", h))
+  expect_identical(.pex_docx_text("a\uFFFEb\uFFFFc\u0001d"), "abcd")
+})
