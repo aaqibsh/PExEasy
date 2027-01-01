@@ -69,14 +69,14 @@ test_that("pex_forecast() projects past years (item 193)", {
   g <- pex_forecast(2020:2024, 100 * 1.1^(0:4), 2025, "growth")
   expect_equal(g$forecast, 100 * 1.1^5)
   s <- pex_forecast(2020:2024, c(0.05, 0.09, 0.16, 0.24, 0.33), 2025:2030, "logistic")
-  expect_true(all(s$forecast < 1 & diff(s$forecast) > 0))
+  expect_true(all(s$forecast < 1) && all(diff(s$forecast) > 0))
   expect_error(pex_forecast(2020:2024, c(0, 0.1, 0.2, 0.3, 0.4), 2025, "logistic"), "shares")
 })
 
 test_that("pex_forecast() smooths and fits ARIMA models (item 229)", {
   y <- c(980, 1010, 1070, 1100, 1180, 1210, 1290, 1330, 1390, 1450)
   s <- pex_forecast(2015:2024, y, 2025:2027, "smoothing")
-  expect_true(all(diff(s$forecast) > 0 & s$lower < s$forecast & s$upper > s$forecast))
+  expect_true(all(diff(s$forecast) > 0) && all(s$lower < s$forecast & s$upper > s$forecast))
   a <- pex_forecast(2015:2024, y, c(2025, 2027), "arima")
   expect_equal(nrow(a), 2L)
   sh <- pex_forecast(2017:2024, c(0.05, 0.07, 0.1, 0.13, 0.17, 0.21, 0.26, 0.3), 2025,

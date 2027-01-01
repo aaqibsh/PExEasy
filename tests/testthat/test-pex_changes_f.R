@@ -240,7 +240,7 @@ test_that("pex_changes names resources by name and the constrained setting", {
 test_that("pex_compare_versions puts two versions' results side by side (D307)", {
   a <- pex_example("hiv")
   b <- a
-  b$settings$discount_cost <- 0.05
+  b$settings$discount_costs <- 0.05
   x <- pex_compare_versions(a, b, c("A", "B"))
   ra <- pex_run(a)
   rb <- pex_run(b)

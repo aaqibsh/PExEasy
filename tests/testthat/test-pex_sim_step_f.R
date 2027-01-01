@@ -148,7 +148,9 @@ test_that("a saved run is plain data and a damaged file is refused", {
   pex_simulation_step(run, events = 5)
   pex_simulation_save(run, f)
   text <- readLines(f, warn = FALSE)
-  expect_false(any(grepl("function|environment", text)))
+  # No R function or environment, the model's section of functions (text
+  # formulas, item 99; in the saved run, the model is JSON within JSON) aside.
+  expect_false(any(grepl("function|environment", gsub("functions\\\\?\":", "", text))))
   writeLines(sub("\"format\":\"PExEasy simulation run 1\"", "\"format\":\"other\"", text), f)
   expect_error(pex_simulation_load(f), "not a saved simulation run")
   expect_error(.pex_plain_decode(list(t = "x"), "f"), "damaged")

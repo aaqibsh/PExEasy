@@ -61,11 +61,12 @@ test_that("assignments within capacities are those of least total time", {
 })
 
 test_that("site choice by swaps finds the best set on a large problem", {
+  # 28 sites give 20,475 sets of 4, past the 20,000 that are tried one by one.
   set.seed(11)
-  tm <- matrix(stats::runif(200 * 24, 5, 120), 200, 24, dimnames = list(NULL, paste0("s", 1:24)))
+  tm <- matrix(stats::runif(200 * 28, 5, 120), 200, 28, dimnames = list(NULL, paste0("s", 1:28)))
   w <- stats::runif(200, 10, 1000)
   got <- pex_locate_facilities(tm, w, p = 4)
-  sets <- utils::combn(24, 4)
+  sets <- utils::combn(28, 4)
   sc <- apply(sets, 2, \(k) sum(w * do.call(pmin, lapply(k, \(j) tm[, j]))) / sum(w))
   expect_false(got$exact)
   expect_equal(got$mean_minutes, min(sc))

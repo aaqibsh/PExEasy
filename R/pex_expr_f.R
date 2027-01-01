@@ -551,12 +551,24 @@ pick_value <- function(i, ...) {
   if (length(values) == 0L) {
     stop("pick_value() needs a position and one or more values.", call. = FALSE)
   }
-  i <- .pex_check_num(i, "position", "pick_value", lower = 1)
+  # The checks are written out, not left to PExEasy's internal helpers, so
+  # that the copy of this function a simulation's R script holds runs on its
+  # own, with WARDEN too.
+  if (!is.numeric(i) || anyNA(i)) {
+    stop("pick_value(): 'position' must be a number.", call. = FALSE)
+  }
+  i[i < 1 & i >= 1 - 1e-9] <- 1
+  if (any(i < 1)) {
+    stop("pick_value(): 'position' must be in [1, Inf], but ",
+         format(i[which(i < 1)[1L]], digits = 15), " was given.", call. = FALSE)
+  }
   if (any(i != round(i))) {
     stop("pick_value(): the position must be a whole number of at least 1.", call. = FALSE)
   }
   for (k in seq_along(values)) {
-    values[[k]] <- .pex_check_num(values[[k]], paste("value", k), "pick_value")
+    if (!is.numeric(values[[k]]) || anyNA(values[[k]])) {
+      stop("pick_value(): 'value ", k, "' must be a number.", call. = FALSE)
+    }
   }
   n <- max(length(i), lengths(values))
   at <- pmin(rep_len(i, n), length(values))

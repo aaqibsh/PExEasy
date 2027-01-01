@@ -68,7 +68,12 @@
   reply = "Reply", status = "Status", author = "Author", source = "Source",
   confidential = "Confidential", perspective = "Perspective", discount = "Discounted",
   better = "Better when", arguments = "Arguments", schedule = "Units over time",
-  text = "Text", cell = "Cell", probability = "Probability", state = "State")
+  text = "Text", cell = "Cell", probability = "Probability", state = "State",
+  excluded = "Left out of the analyses", tolerance = "Largest difference", note = "Note",
+  by = "Second key", cost_per_use = "Cost per use", cost_in_use = "Cost per unit in use per year",
+  cost_per_unit = "Cost per unit per year", preempt = "Pre-emptive",
+  link = "Takes the branches of", step = "Step", choices = "Choices",
+  content = "Sealed content")
 .pex_change_settings <- c(
   cycle_length = "Cycle length (years)", cycle_unit = "Cycle unit",
   time_unit = "Unit of time of the simulation", start_date = "Start date",
@@ -267,6 +272,7 @@ pex_changes <- function(old, new) {
                                                 start = "Starting values"),
                      cost_categories = replace(.pex_change_fields[fields], "unit",
                                                "Costs in the states"),
+                     sealed = replace(.pex_change_fields[fields], "by", "Sealed by"),
                      .pex_change_fields[fields])
     # Each row's key, exact for numbers, and its occurrence among rows with
     # the same key.

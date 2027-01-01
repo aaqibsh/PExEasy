@@ -732,7 +732,8 @@ test_that("pex_fit_survival refuses unknown spline curves and spline curves with
     expect_error(pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = d),
                  paste0("'", d, "' is not a distribution pex_fit_survival() fits: use ",
                         "'exponential', 'weibull', 'gompertz', 'loglogistic', 'lognormal', ",
-                        "'gamma', 'gengamma', or a spline curve such as 'spline_2', ",
+                        "'gamma', 'gengamma', 'genf', 'polyweibull', or a spline curve such as ",
+                        "'spline_2', ",
                         "'spline_odds_2' or 'spline_normal_2' (1 to 5 internal knots)."),
                  fixed = TRUE)
   }

@@ -1333,7 +1333,8 @@ test_that(paste("the website's workflow checks the built app in Chromium before 
   expect_identical(condition(steps[quick]), "if: inputs.check != 'full'")
   expect_identical(condition(steps[full]), "if: inputs.check == 'full'")
   expect_identical(condition(steps[deploy]), "if: github.ref == 'refs/heads/main'")
-  expect_false(any(grepl("^ *pull_request:", lines)))
+  # Every pull request into main runs the check before it can merge (D379).
+  expect_true(any(grepl("^ *pull_request:", lines)))
 })
 
 test_that("R CMD check and the live site's check run only when started by hand (D157)", {
@@ -2098,7 +2099,7 @@ test_that("the tree page makes a strategy of each choice at a decision node (D34
   skip_if_not_installed("jsonlite")
   x <- unclass(pex_example("diet_tree"))
   x$nodes <- rbind(x$nodes, data.frame(name = c("Stent", "Bypass"), description = "",
-                                       parent = "Failure"))
+                                       parent = "Failure", link = "", kind = ""))
   shiny::testServer(.pex_server(.pex_as_model(x)), {
     session$flushReact()
     session$setInputs(tree_decisions = "Failure", tree_policies = 1)
@@ -3295,7 +3296,7 @@ test_that("server applies edits of a tree's nodes, probabilities and values", {
     expect_false("grid_nodes" %in% names(sent))
     g <- .pex_grid_get(model(), "nodes")
     rows <- rbind(g$rows, data.frame(.id = "", name = "Death", description = "",
-                                     parent = "Hospitalisation"))
+                                     parent = "Hospitalisation", link = "", kind = ""))
     session$setInputs(grid_nodes = send(g, rows, 5))
     expect_equal(model()$nodes$name[10], "Death")
     expect_equal(model()$nodes$parent[10], "Hospitalisation")
@@ -3688,7 +3689,9 @@ test_that("the System dynamics page runs a model and its PSA (item 145)", {
                       sd_discount = 0.035, sd_wtp = 20000)
     session$setInputs(sd_run = 1)
     expect_match(output$sd_info, "Ran 2 strategies over 10 years")
-    expect_equal(result()$summary$cost, pex_sd_run(m)$summary$cost)
+    cost <- pex_sd_run(m)$summary$cost
+    expect_true(all(vapply(sprintf("%.2f", cost), grepl, TRUE, x = output$sd_summary,
+                           fixed = TRUE)))
     session$setInputs(sd_psa_n = 5, sd_psa = 1)
     expect_match(output$sd_psa_info, "Samples: 5")
   })

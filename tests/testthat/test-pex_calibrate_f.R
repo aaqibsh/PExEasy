@@ -187,7 +187,8 @@ test_that("pex_calibrate explains what it cannot do", {
                "cannot run at start 1 \\(p_a = 1.5")
   expect_error(pex_calibrate(m, "p_a", t1, start = data.frame(p_a = c(0.1, 0.2))),
                "one start at most")
-  expect_error(pex_calibrate(pex_test_des(), "p_a", t1), "not available for patient-level")
+  # A simulation is calibrated to the states its patients are in (D326).
+  expect_error(pex_calibrate(pex_test_des(), "p_a", t1), "the setting state_item")
   broken <- unclass(m)
   broken$transitions$expression[1] <- "p_unknown"
   expect_error(pex_calibrate(.pex_as_model(broken), "p_a", t1), "The model has 1 error")
@@ -313,7 +314,8 @@ test_that("pex_compare_targets compares the base case with the model's targets",
     strategy = c("A", "B", "X"), state = "Dead", time = c(5, 4.5, 1), share = c(0.5, 0.6, 0.1),
     weight = c(NA, 2, 1)))
   cmp <- pex_compare_targets(pex_run(m))
-  expect_named(cmp, c("strategy", "state", "time", "share", "weight", "model", "difference"))
+  expect_named(cmp, c("strategy", "state", "time", "share", "weight", "n", "model",
+                      "difference"))
   expect_equal(cmp$strategy, c("A", "B"))
   expect_equal(cmp$weight, c(1, 2))
   expect_equal(cmp$model, c(1 - 0.9^5, 1 - (0.8^4 + 0.8^5) / 2))
@@ -324,7 +326,7 @@ test_that("pex_compare_targets compares the base case with the model's targets",
   none <- pex_compare_targets(pex_run(pex_test_calibration()))
   expect_equal(nrow(none), 0)
   expect_named(none, names(cmp))
-  expect_error(pex_compare_targets(pex_run(pex_test_des())), "patient-level")
+  expect_equal(nrow(pex_compare_targets(pex_run(pex_test_des()))), 0)
   expect_error(pex_compare_targets(m), "pex_run()", fixed = TRUE)
 })
 

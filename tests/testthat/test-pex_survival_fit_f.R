@@ -198,7 +198,8 @@ test_that("pex_survival_fit gives the fit's log-likelihood, AIC and BIC", {
   fit <- fs_bc_fit("weibull")
   x <- pex_survival_fit(fit, "rfs")
   expect_equal(x$statistics, list(n = 686, events = 299, log_likelihood = fit$loglik,
-                                  aic = fit$AIC, bic = -2 * fit$loglik + 4 * log(686)))
+                                  aic = fit$AIC, bic = -2 * fit$loglik + 4 * log(686),
+                                  bic_events = -2 * fit$loglik + 4 * log(299)))
   expect_equal(x$statistics$bic, stats::BIC(fit))
   expect_equal(x$statistics$bic_events, -2 * fit$loglik + fit$npars * log(fit$events))
   expect_output(print(x), "686 people, 299 events")
@@ -251,7 +252,8 @@ test_that("pex_km_tail follows the Kaplan-Meier curve up to a time and the fitte
   x <- pex_km_tail(fits, 2, "weibull")
   km <- .pex_kaplan_meier(dat$years, dat$died)
   km <- km[km$time <= 2, ]
-  expect_equal(x$tables, data.frame(name = "os_km", x = c(0, km$time), y = c(1, km$survival)))
+  expect_equal(x$tables, data.frame(name = "os_km", x = c(0, km$time), y = c(1, km$survival),
+                                    by = NA_real_))
   w <- fits$weibull
   expect_identical(x$parameters, w$parameters)
   expect_equal(x$curve$km_at, 2)
@@ -338,8 +340,8 @@ test_that("pex_survival_fit refuses fits and names it cannot use", {
   fit <- fs_bc_fit("weibull")
   expect_error(pex_survival_fit(stats::lm(dist ~ speed, datasets::cars), "rfs"), "flexsurv")
   bad <- fit
-  bad$dlist$name <- "genf"
-  expect_error(pex_survival_fit(bad, "rfs"), "genf")
+  bad$dlist$name <- "gengamma.orig"
+  expect_error(pex_survival_fit(bad, "rfs"), "gengamma.orig")
   bad <- fit
   bad$cov <- NA
   expect_error(pex_survival_fit(bad, "rfs"), "covariance")
@@ -544,8 +546,8 @@ test_that("pex_survival_fit refuses cure models it cannot read", {
   bad$mixture <- NA
   expect_error(pex_survival_fit(bad, "rfs"), "whether this cure model is a mixture model")
   bad <- fit
-  bad$dlist$name <- "genf_mix"
-  expect_error(pex_survival_fit(bad, "rfs"), "flexsurvcure's distribution 'genf_mix'")
+  bad$dlist$name <- "gengamma.orig_mix"
+  expect_error(pex_survival_fit(bad, "rfs"), "flexsurvcure's distribution 'gengamma.orig_mix'")
   bad <- fit
   bad$dlist$transforms[[1]] <- log
   expect_error(pex_survival_fit(bad, "rfs"), "other than that of its link 'logistic'")

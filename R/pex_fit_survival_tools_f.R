@@ -518,7 +518,8 @@ pex_average_curves <- function(fits, distributions = NULL, weights = "aic") {
                                           best = "the lowest AIC")[[weights]], ")")
                          }),
     value = w, dist = "fixed", se = NA_real_, min = NA_real_, max = NA_real_,
-    dsa_low = NA_real_, dsa_high = NA_real_, source = "", unit = "", stringsAsFactors = FALSE)
+    dsa_low = NA_real_, dsa_high = NA_real_, source = "", unit = "", confidential = FALSE,
+    stringsAsFactors = FALSE)
   # The weighted sum of the curves' survival of each group, at time t and at
   # t + h (the formulas' time symbol shifted by the cycle length).
   shift <- function(text) {
@@ -728,7 +729,7 @@ pex_fit_piecewise <- function(data, time, event, name, cuts, group = NULL, unit 
                     value = rate, dist = ifelse(s$d > 0, "gamma", "fixed"),
                     se = ifelse(s$d > 0, sqrt(s$d) / s$E, NA_real_), min = NA_real_,
                     max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_, source = "",
-                    unit = "", stringsAsFactors = FALSE)
+                    unit = "", confidential = FALSE, stringsAsFactors = FALSE)
     args <- paste0("c(", paste(.pex_num_text(cuts), collapse = ", "), "), c(",
                    paste(pn, collapse = ", "), ")")
     list(parameters = p, ll = sum(ifelse(s$d > 0, s$d * log(rate), 0) - rate * s$E),

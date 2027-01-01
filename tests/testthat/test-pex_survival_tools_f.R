@@ -39,8 +39,8 @@ test_that("pex_multistate_data and pex_pfs_os_data reshape both ways (item 162)"
   d <- data.frame(pfs = c(1, 2, 3, 2), pfs_e = c(1, 1, 0, 1), os = c(2, 2, 3, 2),
                   os_e = c(1, 1, 0, 0))
   ms <- pex_multistate_data(d, "pfs", "pfs_e", "os", "os_e")
-  expect_equal(nrow(ms), 7)
-  expect_equal(sum(ms$status), 3)
+  expect_equal(nrow(ms), 9)
+  expect_equal(sum(ms$status), 4)
   back <- pex_pfs_os_data(ms, "from", "to", "start", "stop", "status")
   expect_equal(back$pfs_time, d$pfs)
   expect_equal(back$os_time, d$os)

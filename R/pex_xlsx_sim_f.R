@@ -1623,6 +1623,11 @@
   # The clock's units per year, written as .pex_unit_per_year computes them.
   clock <- c(years = "1.0", months = "12.0", weeks = "(365.25 / 7.0)",
              days = "365.25")[[model$settings$time_unit %||% "years"]]
+  # A yearly rate per unit of the clock, the rate itself in years, as
+  # .pex_clock_rate() gives it.
+  per_clock <- function(cell) {
+    if (clock == "1.0") cell else paste0("(1 + ", cell, ") ^ (1 / gClock) - 1")
+  }
   read_inputs <- c(
     unlist(lapply(par, function(nm) paste0(cx$var[[nm]], " = ",
                                            setting_cell(layout$par_cells[[nm]])))),
@@ -1630,8 +1635,8 @@
                                             setting_cell(layout$calc_cells[[nm]])))),
     "' The discount rates per year, as the engine takes them per unit of its clock.",
     paste0("gClock = ", clock),
-    paste0("gDrc = (1 + ", setting_cell(layout$rate_c), ") ^ (1 / gClock) - 1"),
-    paste0("gDrq = (1 + ", setting_cell(layout$rate_e), ") ^ (1 / gClock) - 1"),
+    paste0("gDrc = ", per_clock(setting_cell(layout$rate_c))),
+    paste0("gDrq = ", per_clock(setting_cell(layout$rate_e))),
     # Rates that change after some years (D413), read from their cells.
     paste0("gDrN = ", length(layout$disc_after)),
     if (length(layout$disc_after)) c(
@@ -1641,8 +1646,8 @@
       unlist(lapply(seq_along(layout$disc_after), function(k) {
         d <- layout$disc_after[[k]]
         c(paste0("gDrB(", k, ") = ", setting_cell(d$at), " * gClock"),
-          paste0("gDrcA(", k, ") = (1 + ", setting_cell(d$costs), ") ^ (1 / gClock) - 1"),
-          paste0("gDrqA(", k, ") = (1 + ", setting_cell(d$effects), ") ^ (1 / gClock) - 1"))
+          paste0("gDrcA(", k, ") = ", per_clock(setting_cell(d$costs))),
+          paste0("gDrqA(", k, ") = ", per_clock(setting_cell(d$effects))))
       }))))
   n_out <- nrow(oc)
   info <- c(paste0("ReDim gOutKind(1 To ", n_out + 1L, ")"),

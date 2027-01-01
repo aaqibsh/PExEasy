@@ -84,6 +84,12 @@
                                            numeric(n), count, steps)
 }
 
+# A yearly discount rate per unit of the engine's clock (item 221): (1 + r)^(1
+# / k) - 1, or r itself on a clock in years, where the power would move it by
+# a rounding error (3% would become 0.030000000000000027) and WARDEN's results
+# would no longer be reproduced exactly.
+.pex_clock_rate <- function(r, per_year) if (per_year == 1) r else (1 + r)^(1 / per_year) - 1
+
 # The steps of a simulation's settings, or NULL for one rate: the changes in
 # years and on the engine's clock, and each period's rates of costs and of
 # effects per year and per unit of the clock; a missing later rate keeps the
@@ -99,7 +105,7 @@
   }
   rc <- fill(s$discount_costs, s$discount_costs_after)
   re <- fill(s$discount_effects, s$discount_effects_after)
-  clock <- function(r) (1 + r)^(1 / per_year) - 1
+  clock <- function(r) .pex_clock_rate(r, per_year)
   list(years = list(costs = list(breaks = after, rates = rc),
                     effects = list(breaks = after, rates = re)),
        clock = list(costs = list(breaks = after * per_year, rates = clock(rc)),

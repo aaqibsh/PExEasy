@@ -2015,6 +2015,19 @@
   prompts
 }
 
+# A move's formula as its own chance, as if it were the only way out of its
+# state: the first of competing_prob()'s chances, and rescale_competing()
+# alone, as the builder writes its moves (D186).
+.pex_wizard_own_chance <- function(e) {
+  if (!is.call(e)) return(e)
+  if (identical(e[[1L]], as.name("competing_prob"))) return(.pex_wizard_own_chance(e[[2L]]))
+  if (length(e) > 1L) {
+    for (j in 2:length(e)) e[[j]] <- .pex_wizard_own_chance(e[[j]])
+  }
+  if (identical(e[[1L]], as.name("rescale_competing")) && is.null(e$alone)) e$alone <- TRUE
+  e
+}
+
 # The prompts of steps 5 to 7: a move that a strategy stops or makes more
 # common than the first strategy, a strategy that changes nothing, a state
 # without a cost of care, and a quality of life below 0 or higher in a worse

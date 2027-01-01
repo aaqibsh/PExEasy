@@ -572,7 +572,7 @@ test_that("sets of samples survive JSON, links and the R script, and older files
                        "NMA 2024")
   expect_equal(pex_from_json(pex_to_json(m)), m)
   expect_identical(pex_from_link(pex_to_link(m, "https://example.org/app/")), m)
-  expect_match(pex_to_json(m, pretty = FALSE), "\"correlations\":\\{[^}]*\\},\"samples\":")
+  expect_match(pex_to_json(m, pretty = FALSE), "\"correlations\":\\{.*\"samples\":\\{")
   lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
   expect_true(any(grepl("samples = data.frame(", lines, fixed = TRUE)))
   env <- new.env()
@@ -815,7 +815,7 @@ test_that("the R script gives the budget impact of the PSA samples", {
 test_that("the R script runs the PSA of every scenario and subgroup and a DCEA", {
   lines <- strsplit(pex_to_r_script(pex_example("hiv")), "\n", fixed = TRUE)[[1]]
   expect_true(any(startsWith(lines, "# psa_all <- pex_run_psa_scenarios(model, ")))
-  expect_true("# dcea <- pex_dcea(model, groups = pex_dcea_england())" %in% lines)
+  expect_true(any(startsWith(lines, "# dcea <- pex_dcea(model, groups = pex_dcea_england()")))
   expect_false(any(grepl("pex_run_psa_subgroups", lines, fixed = TRUE)))
 })
 

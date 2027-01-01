@@ -211,16 +211,16 @@ test_that("a simulation's seed can be any whole number up to R's largest integer
 test_that("built-in names become WARDEN's", {
   e <- .pex_des_rename(quote(if (strategy == "A") time + previous_time * patient /
                                patients + run else draw_tte(1, seed = patient)))
-  expect_identical(e, quote(if (arm == "A") curtime + prevtime * i / npats +
-                              simulation else draw_tte(1, seed = i)))
+  expect_identical(e, quote(if (arm == "A") curtime + prevtime * pat_i / npats +
+                              simulation else draw_tte(1, seed = pat_i)))
   expect_true(is.function(.pex_warden()$run_sim))
 })
 
 test_that("the web version stops at the simulation engine, naming no package", {
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
-  expect_error(.pex_warden(), paste("Patient-level simulations run in the desktop version",
-                                    "of PExEasy for now"), fixed = TRUE)
+  expect_error(.pex_warden(), .pex_des_web_refusal, fixed = TRUE)
+  expect_no_match(.pex_des_web_refusal, "WARDEN|install.packages", fixed = FALSE)
 })
 
 test_that("a simulation with fixed times gives the totals worked out by hand", {
@@ -1451,13 +1451,15 @@ test_that("flexsurv's quantiles can be used in simulation formulas and are flexs
   funs <- c("qgompertz", "qllogis", "qweibullPH", "qgengamma", "pgengamma")
   expect_true(all(funs %in% .pex_des_reserved()))
   expect_identical(.pex_des_rename(quote(qllogis(0.3, shape = 2, scale = 3))),
-                   quote(flexsurv::qllogis(0.3, shape = 2, scale = 3)))
+                   quote(qllogis(0.3, shape = 2, scale = 3)))
   m <- pex_test_des()
   m$items$expression[m$items$name == "c_on"] <- paste(
     "qllogis(0.3, shape = 2, scale = 3) + qgompertz(0.4, shape = 0.1, rate = 0.2) +",
     "qweibullPH(0.5, 2, 3) + qgengamma(0.6, 1, 0.5, 0.2) + pgengamma(2, 1, 0.5, 0.2)")
   expect_identical(nrow(des_checks(m)), 0L)
-  expect_match(pex_to_r_script(m), "flexsurv::qllogis(0.3, shape = 2, scale = 3)", fixed = TRUE)
+  script <- pex_to_r_script(m)
+  expect_match(script, "qllogis(0.3, shape = 2, scale = 3)", fixed = TRUE)
+  expect_false(grepl("flexsurv::", script, fixed = TRUE))
   v <- flexsurv::qllogis(0.3, shape = 2, scale = 3) +
     flexsurv::qgompertz(0.4, shape = 0.1, rate = 0.2) + flexsurv::qweibullPH(0.5, 2, 3) +
     flexsurv::qgengamma(0.6, 1, 0.5, 0.2) + flexsurv::pgengamma(2, 1, 0.5, 0.2)
@@ -1827,7 +1829,8 @@ beds_model <- function(constrained = TRUE, units = "n_beds") {
 test_that("a simulation's resources and its constrained setting are normalised and saved", {
   skip_if_not_installed("jsonlite")
   m <- pex_example("beds_sim")
-  expect_named(m$resources, c("name", "description", "kind", "expression"))
+  expect_named(m$resources, c("name", "description", "kind", "expression", "schedule",
+                              "cost_per_use", "cost_in_use", "cost_per_unit", "preempt"))
   expect_identical(m$resources$name, c("beds", "shared_accumulator"))
   expect_identical(m$resources$kind, c("units", "shared"))
   expect_identical(m$resources$expression, c("650", "0"))
@@ -1931,8 +1934,8 @@ test_that("resources need constrained, and draws in reactions or a missing relea
   expect_des_check(kept, "Resources", "never released", "warning")
   unused <- beds_model()
   unused$resources <- rbind(unused$resources,
-                            data.frame(name = "rooms", description = "", kind = "units",
-                                       expression = "1"))
+                            .pex_df(data.frame(name = "rooms", description = "", kind = "units",
+                                               expression = "1"), "resources"))
   expect_des_check(unused, "Resources", "'rooms'.*not used", "warning")
   only_res <- beds_model()
   only_res$parameters <- rbind(only_res$parameters, data.frame(
@@ -2774,9 +2777,9 @@ test_that("the first patient's draws stop at parameters that are not one number 
   }
   expect_identical(nrow(des_checks(item("draw_tte(1, \"mvnorm\", c(1, 2), diag(2))"))), 0L)
   expect_match(deparse1(.pex_draws_checked(quote(stats::rexp(1, r)))),
-               "^\\(if \\(pat_i == 1L\\) function\\(n, rate = 1\\)")
+               "^\\(if \\(pat_i == 1L\\) function\\(n, rate\\)")
   expect_match(deparse1(.pex_draws_checked(quote(stats::rexp(1, r)), always = TRUE)),
-               "^\\(function\\(n, rate = 1\\)")
+               "^\\(function\\(n, rate\\)")
   expect_match(pex_to_r_script(row(3, "5 + rexp(1, c(0.1, 0.2))")),
                "rexp(): rate must be one number", fixed = TRUE)
 })
@@ -2917,12 +2920,17 @@ test_that("WARDEN's constrained article is reproduced exactly, constrained or no
   waits <- tapply(md$time_in_queue, list(md$arm, md$pat_id), \(x) x[length(x)])
   expect_equal(res$patients$time_in_queue[res$patients$strategy == "noint"],
                unname(waits["noint", ]))
+  # Resources in a model that is not constrained are refused (D392); with a
+  # bed for each patient, the constrained run is WARDEN's run that is not.
   open <- m
   open$settings$constrained <- FALSE
-  same(pex_run(open), pex_constrained_vignette(300L, 195L, constrained = FALSE)[[1]][[1]])
+  expect_error(pex_run(open), "the model is not constrained")
+  ref_open <- pex_constrained_vignette(300L, 195L, constrained = FALSE)[[1]][[1]]
   roomy <- m
   roomy$resources$expression[1] <- "300"
-  expect_equal(pex_run(roomy)$summary, pex_run(open)$summary)
+  s <- pex_run(roomy)$summary
+  expect_equal(s$cost, unname(ref_open$total_costs[s$strategy]))
+  expect_equal(s$qaly, unname(ref_open$total_qalys[s$strategy]))
 })
 
 test_that("the constrained article's one-way analysis and repeated runs are WARDEN's exactly", {
@@ -2960,7 +2968,8 @@ test_that("the two beds' life years count from each patient's first event", {
   # Values count forward from the first event, the illness at time = patient:
   # constrained, 3.2 - 1, 10 - 2, 3.5 - 3 and 10 - 4 years.
   expect_equal(pex_run(beds_model())$summary$ly_undisc, rep((2.2 + 8 + 0.5 + 6) / 4, 2))
-  expect_equal(pex_run(beds_model(FALSE))$summary$ly_undisc, rep((2.2 + 8 + 7 + 6) / 4, 2))
+  # Not constrained, resources are refused (D392).
+  expect_error(pex_run(beds_model(FALSE)), "the model is not constrained")
   dsa <- beds_model()
   dsa$parameters$dsa_low <- 1
   dsa$parameters$dsa_high <- 4

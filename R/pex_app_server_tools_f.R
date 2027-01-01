@@ -242,7 +242,8 @@
     })
     shiny::observeEvent(input$nm_template, {
       kind <- input$nm_template_kind
-      if (isTRUE(startsWith(kind, "own:"))) {
+      # Before its box has a choice, the kind is NULL: the new model.
+      if (is.character(kind) && isTRUE(startsWith(kind, "own:"))) {
         own <- kept_templates()[[substring(kind, 5L)]]
         if (!is.null(own)) replace_model(own)
         return()

@@ -19,7 +19,7 @@ test_that("pex_methods writes the methods of the HIV model in Markdown", {
                                         "Calculations", "Inputs", "Transitions",
                                         "Costs and utilities", "Sensitivity analyses",
                                         "Budget impact", "Base-case results",
-                                        "Software and references")))
+                                        "CHEERS 2022 checklist", "Software and references")))
 })
 
 test_that("pex_methods describes the checks, the PSAs of every run and a DCEA", {
@@ -743,8 +743,9 @@ test_that("the methods describe the resources the patients share", {
   expect_match(md, "first come, first served", fixed = TRUE)
   expect_true(regexpr("## Resources", md) < regexpr("## Reactions", md))
   expect_match(pex_methods(m, format = "html"), "<h2>Resources</h2>", fixed = TRUE)
+  # Resources in a model that is not constrained are refused (D392).
   m$settings$constrained <- FALSE
-  expect_match(pex_methods(m), "a shared value kept its starting value", fixed = TRUE)
+  expect_error(pex_methods(m), "the model is not constrained")
   expect_false(grepl("## Resources", pex_methods(pex_example("ssd_sim")), fixed = TRUE))
 })
 

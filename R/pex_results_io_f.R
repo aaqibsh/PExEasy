@@ -44,7 +44,9 @@
 # with 17 significant digits, which reads back as the same number.
 .pex_results_encode <- function(x, depth = 0L) {
   if (depth > 20L) stop("The results are nested too deeply to keep.", call. = FALSE)
-  if (is.null(x)) return(list(t = "null"))
+  # Functions, environments and other objects are not data: left out, with
+  # their attributes (a function's srcref among them).
+  if (is.null(x) || !(is.atomic(x) || is.list(x))) return(list(t = "null"))
   if (is.factor(x)) x <- as.character(x)
   cls <- intersect(class(x), .pex_results_classes)
   extra <- setdiff(names(attributes(x)), c("names", "dim", "dimnames", "class", "row.names"))
@@ -75,9 +77,11 @@
   } else if (is.logical(x)) {
     list(t = "lgl", v = ifelse(is.na(x), "NA", ifelse(x, "T", "F")), n = names(x))
   } else if (is.character(x)) {
-    list(t = "chr", v = x, na = which(is.na(x)), n = names(x))
+    # A missing value is kept as its position, with "" in its place, as JSON's
+    # null would be dropped from the values and shift the others.
+    list(t = "chr", v = ifelse(is.na(x), "", x), na = which(is.na(x)), n = names(x))
   } else {
-    # Functions, environments and other objects are not data: left out.
+    # Complex and raw vectors are not kept.
     list(t = "null")
   }
   if (!is.null(dim(x)) && !is.data.frame(x)) {
@@ -139,8 +143,10 @@
       if (length(dn) == length(d)) dimnames(out) <- dn
     }
   }
-  for (a in names(x$a)) {
-    attr(out, a) <- .pex_results_decode(x$a[[a]], depth + 1L)
+  # Nothing carries attributes (a file kept before the encoder left a
+  # function's out whole is still read).
+  if (!is.null(out)) {
+    for (a in names(x$a)) attr(out, a) <- .pex_results_decode(x$a[[a]], depth + 1L)
   }
   cls <- intersect(text(x$c), .pex_results_classes)
   if (length(cls) > 0L) class(out) <- cls

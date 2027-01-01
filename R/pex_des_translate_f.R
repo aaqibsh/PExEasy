@@ -1329,14 +1329,18 @@
   rpoisgamma = c("n", "rate", "theta", "obs_time", "t_reps"))
 
 # The translated code `e` with each draw of .pex_des_draw_pars checked for the
-# first patient of each run (WARDEN's patient `i` is 1), or every time
+# first patient of each run (WARDEN's patient `pat_i` is 1), or every time
 # (`always`, for the items of a run, which come before its patients): the
-# draw goes to a function with its arguments that stops at a parameter given
-# that is not a number, or not one number or one for each draw, and then
-# makes the draw. The arguments are evaluated once, in the draw's order, so
-# the draws take the same random numbers; the other patients' draws are
-# called as they are, after one comparison. The function assigns nothing, as
-# WARDEN reads the assignments of the reactions as the items they change.
+# draw goes to a function of exactly the arguments given, which stops at a
+# parameter that is not a number, or not one number or one for each draw, and
+# then makes the draw with those arguments alone, so that the draw sees the
+# others missing as when it is called directly (R's rbeta() takes another
+# algorithm when ncp is given, and rgamma() refuses both rate and scale). The
+# arguments are evaluated once, the number of draws first and the parameters
+# in the draw's order, so the draws take the same random numbers; the other
+# patients' draws are called as they are, after one comparison. The function
+# assigns nothing, as WARDEN reads the assignments of the reactions as the
+# items they change.
 .pex_draws_checked <- function(e, always = FALSE) {
   if (!is.call(e)) return(e)
   for (j in seq_along(e)) {
@@ -1353,34 +1357,53 @@
   if (!fname %in% names(.pex_des_draw_pars)) return(e)
   # The engine's draws by the copies of their arguments above, as the web
   # version's engine is not on the search path.
-  args <- formals(if (fname %in% c("draw_tte", "rpoisgamma")) .pex_des_seeded[[fname]] else
-    get(fname, envir = asNamespace("stats")))
+  def <- if (fname %in% c("draw_tte", "rpoisgamma")) .pex_des_seeded[[fname]] else
+    get(fname, envir = asNamespace("stats"))
+  # The arguments as R matches them, by name in the order of the draw's
+  # arguments; a call R would refuse is left to R's own message.
+  matched <- tryCatch(match.call(def, as.call(c(list(as.name(fname)), as.list(e)[-1L]))),
+                      error = function(err) NULL)
+  if (is.null(matched)) return(e)
+  given <- as.list(matched)[-1L]
+  given_names <- names(given) %||% rep("", length(given))
+  named <- given_names[nzchar(given_names)]
+  dots <- any(!nzchar(given_names))
   # The number of draws, as R counts them, for which a parameter may give one
   # value each.
-  n <- as.name(if (fname == "draw_tte") "n_chosen" else "n")
-  k <- if (fname == "rpoisgamma") 1L else
+  n_name <- if (fname == "draw_tte") "n_chosen" else "n"
+  n <- as.name(n_name)
+  k <- if (fname == "rpoisgamma" || !n_name %in% named) 1L else
     bquote(if (length(.(n)) == 1L && is.numeric(.(n))) trunc(.(n)) else length(.(n)))
-  if (fname == "draw_tte") k <- bquote(if (isTRUE(dist == "poisgamma")) 1L else .(k))
-  checks <- lapply(.pex_des_draw_pars[[fname]], function(par) {
+  by_dist <- fname == "draw_tte" && "dist" %in% named
+  if (by_dist) k <- bquote(if (!missing(dist) && isTRUE(dist == "poisgamma")) 1L else .(k))
+  pars <- intersect(intersect(names(formals(def)), .pex_des_draw_pars[[fname]]), named)
+  # An argument given as a name that is missing where it comes from (the live
+  # workbook's recording passes each of a draw's arguments on) is missing here
+  # too, and is not checked.
+  checks <- lapply(pars, function(par) {
     v <- as.name(par)
-    given <- if (is.null(args[[par]])) bquote(!missing(.(v)) && !is.null(.(v))) else
-      bquote(!missing(.(v)))
-    bquote(if (.(given) && !(is.numeric(.(v)) && length(.(v)) %in% c(1L, .(k)))) {
+    bquote(if (!missing(.(v)) && !(is.numeric(.(v)) && length(.(v)) %in% c(1L, .(k)))) {
       stop(.(paste0(fname, "(): ", par, " must be one number")),
            if (isTRUE(.(k) > 1)) paste0(", or one for each of the ", .(k), " draws"), ", not ",
            deparse(.(v), nlines = 1L, control = NULL), ".", call. = FALSE)
     })
   })
-  if (fname == "draw_tte") {
-    checks <- list(call("if", quote(!isTRUE(dist == "mvnorm")),
+  if (by_dist) {
+    checks <- list(call("if", quote(missing(dist) || !isTRUE(dist == "mvnorm")),
                         as.call(c(list(as.name("{")), checks))))
   }
-  pass <- lapply(names(args), as.name)
-  names(pass) <- ifelse(names(args) == "...", "", names(args))
-  draw <- call("function", as.pairlist(args),
-               as.call(c(list(as.name("{")), checks, list(as.call(c(list(fn), pass))))))
+  # The number of draws first, as R's draws take it first.
+  first <- if (fname != "rpoisgamma" && n_name %in% named) list(n)
+  pass <- lapply(named, as.name)
+  names(pass) <- named
+  if (dots) pass <- c(pass, list(as.name("...")))
+  formals_of <- rep(list(quote(expr = )), length(named))
+  names(formals_of) <- named
+  if (dots) formals_of <- c(formals_of, alist(... = ))
+  draw <- call("function", as.pairlist(formals_of),
+               as.call(c(list(as.name("{")), first, checks, list(as.call(c(list(fn), pass))))))
   call_to <- call("(", if (always) draw else call("if", quote(pat_i == 1L), draw, fn))
-  as.call(c(list(call_to), as.list(e)[-1L]))
+  as.call(c(list(call_to), given))
 }
 
 # In a constrained model the patients of a strategy share one event queue,

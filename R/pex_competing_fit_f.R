@@ -173,7 +173,7 @@ pex_fit_competing <- function(data, time, cause, name, distributions = "weibull"
     name = par_names, description = desc,
     value = ifelse(on_log, exp(fit$theta), fit$theta),
     dist = ifelse(on_log, "lognormal", "normal"), se = se, min = NA_real_, max = NA_real_,
-    dsa_low = NA_real_, dsa_high = NA_real_, source = "", unit = ""
+    dsa_low = NA_real_, dsa_high = NA_real_, source = "", unit = "", confidential = FALSE
   )
   r <- stats::cov2cor(fit$cov)
   pairs <- which(upper.tri(r), arr.ind = TRUE)

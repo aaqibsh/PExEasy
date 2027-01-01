@@ -286,9 +286,9 @@
     # The clock's units per year and the discount rates per unit of it (item
     # 221): (1 + r)^(1 / k) - 1 discounts as r does per year.
     clock = .pex_unit_per_year[[s$time_unit %||% "years"]],
-    r_c_clock = (1 + s$discount_costs)^(1 / .pex_unit_per_year[[s$time_unit %||% "years"]]) - 1,
-    r_e_clock = (1 + s$discount_effects)^(1 / .pex_unit_per_year[[s$time_unit %||% "years"]]) -
-      1,
+    r_c_clock = .pex_clock_rate(s$discount_costs, .pex_unit_per_year[[s$time_unit %||% "years"]]),
+    r_e_clock = .pex_clock_rate(s$discount_effects,
+                                .pex_unit_per_year[[s$time_unit %||% "years"]]),
     # Rates that change after some years (D413), per year and per unit of
     # the clock.
     disc_steps = .pex_des_disc_steps(s),

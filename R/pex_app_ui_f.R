@@ -383,7 +383,7 @@
                   .pex_des_formula_help()),
       .pex_about_card()))
 
-  bslib::page_navbar(
+  page <- bslib::page_navbar(
     title = "PExEasy",
     id = "main_nav",
     fillable = FALSE,
@@ -461,4 +461,68 @@
         target = "_blank", rel = "noopener", `data-pex-site` = "../articles/pexeasy.html"))
     }
   )
+  # Accordions and their panels numbered again, so that no two share an id.
+  .pex_unique_accordion_ids(page)
+}
+
+# bslib (0.12) gives each accordion and each of its panels a random id of four
+# digits, so a page of many panels sometimes has two with one id, and one
+# panel's header then opens the other. The page's accordions and panels are
+# numbered again, each panel's header and body together and each panel's
+# accordion with it; an id given by the app is kept.
+.pex_unique_accordion_ids <- function(page) {
+  n_acc <- 0L
+  n_panel <- 0L
+  random <- \(id, what) is.character(id) && length(id) == 1L &&
+    grepl(paste0("^bslib-accordion", what, "-[0-9]+$"), id)
+  has_class <- function(x, cl) {
+    any(grepl(paste0("(^| )", cl, "( |$)"), unlist(x$attribs[names(x$attribs) == "class"])))
+  }
+  is_tag <- \(x) inherits(x, "shiny.tag")
+  walk <- function(x, acc = NULL) {
+    if (is_tag(x)) {
+      if (has_class(x, "accordion") && random(x$attribs$id, "")) {
+        n_acc <<- n_acc + 1L
+        acc <- list(old = x$attribs$id, new = paste0("pex-accordion-", n_acc))
+        x$attribs$id <- acc$new
+      } else if (has_class(x, "accordion-item")) {
+        return(item(x, acc))
+      }
+      if (length(x$children)) x$children <- lapply(x$children, walk, acc = acc)
+      return(x)
+    }
+    if (is.list(x) && length(x) && !inherits(x, "html_dependency")) x[] <- lapply(x, walk, acc = acc)
+    x
+  }
+  item <- function(x, acc) {
+    kids <- x$children
+    head <- which(vapply(kids, \(k) is_tag(k) && has_class(k, "accordion-header"), TRUE))
+    body <- which(vapply(kids, \(k) is_tag(k) && has_class(k, "accordion-collapse"), TRUE))
+    if (length(head) != 1L || length(body) != 1L || !random(kids[[body]]$attribs$id, "-panel")) {
+      if (length(kids)) x$children <- lapply(kids, walk, acc = acc)
+      return(x)
+    }
+    old <- kids[[body]]$attribs$id
+    n_panel <<- n_panel + 1L
+    new <- paste0("pex-accordion-panel-", n_panel)
+    kids[[head]]$children <- lapply(kids[[head]]$children, function(b) {
+      if (!is_tag(b)) return(b)
+      if (identical(b$attribs[["data-bs-target"]], paste0("#", old))) {
+        b$attribs[["data-bs-target"]] <- paste0("#", new)
+      }
+      if (identical(b$attribs[["aria-controls"]], old)) b$attribs[["aria-controls"]] <- new
+      b
+    })
+    kids[[body]]$attribs$id <- new
+    if (!is.null(acc) && identical(kids[[body]]$attribs[["data-bs-parent"]], paste0("#", acc$old))) {
+      kids[[body]]$attribs[["data-bs-parent"]] <- paste0("#", acc$new)
+    }
+    # An accordion inside a panel numbers its own.
+    if (length(kids[[body]]$children)) {
+      kids[[body]]$children <- lapply(kids[[body]]$children, walk, acc = NULL)
+    }
+    x$children <- kids
+    x
+  }
+  walk(page)
 }

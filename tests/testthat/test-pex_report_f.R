@@ -965,8 +965,9 @@ test_that("the report lists the resources the patients share and whether they ar
                fixed = TRUE)
   expect_match(html, "<td>Release a unit of</td><td class=\"code\">beds</td>", fixed = TRUE)
   expect_match(html, "the constrained simulation engine", fixed = TRUE)
+  # Resources in a model that is not constrained are refused (D392).
   m$settings$constrained <- FALSE
-  expect_match(pex_report(m), "The model was not constrained", fixed = TRUE)
+  expect_error(pex_report(m), "the model is not constrained")
   expect_false(grepl("Resources", pex_report(pex_example("ssd_sim")), fixed = TRUE))
 })
 

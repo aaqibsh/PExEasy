@@ -57,13 +57,14 @@ Taken as Claude advised, unless you say otherwise: item 86 closed with no change
 engine for the desktop only would break one source for two builds); the limits of
 `pex_ipcw()` kept as documented (periods short enough for one weight each; switching in the
 experimental arm not adjusted); the parts left out of the survey features of rounds 14 and 16
-to 20 (L54), which should have come to you before they were left out (D385).
+to 20 (L54), which should have come to you before they were left out (D385); you answered
+"Start testing then" (1 January 2027).
 
 ### To build now, before the testing pass
 
 Nothing. Your answers of 31 December 2026 and your answer on L50 (twelve of the survey's
 missing features, rounds 11 to 20) are all built: section 6, "Built before the testing pass".
-The testing pass waits on your call.
+The testing pass started on 1 January 2027, at your word ("Start testing then, let me know").
 
 | # | Feature | Your choice | Size | Status |
 |---|---|---|---|---|
@@ -81,7 +82,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 
 | # | Task | Details | Who | When | Status |
 |---|---|---|---|---|---|
-| T1 | The full test suite in both locales | Over 250 test blocks have not run together since 11.9; the new ones ran once each. | Claude | Before release | To do |
+| T1 | The full test suite in both locales | Started 1 January 2027 (D417): the first run, 133 files and 15,180 expectations, had 159 failed and 28 blocks with errors; thirteen faults in the code fixed (simulations' discount rate in years, the draws' check of a run's first patient, scripts with pick_value(), the life table, and more), the other failures tests that recorded decisions had changed or their own mistakes, each listed (T13). The second run in UTF-8: all but the eight files fixed after it, which then passed. | Claude | Before release | In progress: the C locale |
 | T2 | R CMD check |  | Claude | Before release | To do |
 | T3 | The full cross-check against eleven other packages, with its large runs | 7,354 numbers agreed at the last full run. | Claude | Before release | To do |
 | T4 | The web check in Chromium, Firefox and WebKit | With the screens added since 11.9: EVSI designs, discount changes, calibration counts, curve averages and scenarios, outcomes in their own units, the distribution calculator, plot downloads, accessibility; and the site's simulation engine. | Claude | Before release | To do |
@@ -99,7 +100,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T10 | The workbook and the Word files opened in LibreOffice |  | Claude | Before release | To do |
 | T11 | One workbook opened in Excel and one report in Word | Claude has neither. The live workbook matters most, as the pages lead with it: a Markov example (change an input, then F9 on Live DSA and Live PSA) and a simulation's .xlsm (allow macros, run the macro); a file Excel offers to repair is Claude's to fix. | You | Before release | Waiting on you |
 | T12 | Your trial of the preview | After the testing pass. | You | Before release | Waiting on you |
-| T13 | The changed tests and Claude's calls reviewed | `dev/progress.md` "Changed tests" (40) and `dev/calls.md`. | You | Before release | Waiting on you |
+| T13 | The changed tests and Claude's calls reviewed | `dev/progress.md` "Changed tests" (40, then 41 from the testing pass, D417) and `dev/calls.md`. | You | Before release | Waiting on you |
 | T14 | The site tried on a phone | The About page then says whether a computer works better. | You | At release | Waiting on you |
 | T16 | Pilot testing with other modellers | Just before the release. | You | Before release | Waiting on you |
 | T17 | An accessibility check with a screen reader | Beyond the basics of D240. | Both | After release | Optional |
@@ -176,7 +177,7 @@ and 3; closed gaps are under Done.
 | L23 | The app is in English only | Other languages were cancelled. | By design | Keep: other languages were cancelled (item 74) |
 | L35 | SVG downloads only where R can write them (cairo) | The website may offer PNG and PDF only. | By design | Keep (D257) |
 | L41 | Person-by-person runs keep time in state but no counts of past events | `pex_microsim()` gives each person's own time in a state; models whose risks depend on past events are patient-level simulations, whose items count events (D292, 11.206). | By design | Keep (D292) |
-| L54 | Parts left out of the survey features built in rounds 14 and 16 to 20 | A stock's flow is first-order, dx/dt = a - b x, exact, not any formula of the level (C41, D408); a patient's place is known at its events, not moving across a map between them (C38, D409); a tree in front of a Markov model is drawn joined to it, not as a Markov node (L13, D410); a network's parents have states, a number grouped into bands first (A18, D411); reinforcement learning keeps each patient's strategy and takes whole-number states (F08, D412); the user's own code on a PSA's samples is in R only, as model files never hold code (H37, D406). | By design | Keep, Claude's advice of 1 January 2027 (each needs a solver, agent-based movement or function approximation, or would let model files run code); yours to overturn |
+| L54 | Parts left out of the survey features built in rounds 14 and 16 to 20 | A stock's flow is first-order, dx/dt = a - b x, exact, not any formula of the level (C41, D408); a patient's place is known at its events, not moving across a map between them (C38, D409); a tree in front of a Markov model is drawn joined to it, not as a Markov node (L13, D410); a network's parents have states, a number grouped into bands first (A18, D411); reinforcement learning keeps each patient's strategy and takes whole-number states (F08, D412); the user's own code on a PSA's samples is in R only, as model files never hold code (H37, D406). | By design | Keep: Claude's advice of 1 January 2027 (each needs a solver, agent-based movement or function approximation, or would let model files run code), and your answer of that day, "Start testing then" |
 
 ### Not built yet, or only in part
 
