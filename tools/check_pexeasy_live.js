@@ -24,6 +24,13 @@ const playwright = require("playwright");
 const START_TIMEOUT = 300000;
 const STEP_TIMEOUT = 120000;
 const POLL = 500;
+// Firefox reports the service worker's answer to R.wasm, the one file it
+// compiles while it downloads, as failed, though the app starts and works:
+// that one error, in Firefox only, is noted but not counted (D418).
+const FIREFOX_WASM_ERROR = new RegExp(
+  "^\\[JavaScript Error: \"Failed to load \u2018[^\u2019]*/shinylive/webr/R\\.wasm\u2019\\. " +
+  "A ServiceWorker intercepted the request and encountered an unexpected error\\.\" " +
+  "\\{file: \"[^\"]*/shinylive-sw\\.js\" line: [0-9]+\\}\\]$");
 const HIV = {
   name: "HIV: combination versus monotherapy",
   icer: [["Monotherapy", "-"], ["Combination", "6,276"]]
@@ -162,8 +169,12 @@ async function openApp(context, base, visit, folder, engine) {
   const page = await context.newPage();
   const events = [];
   const others = new Set();
-  page.on("console", (message) => events.push("console " + message.type() + ": " +
-                                              message.text().slice(0, 300)));
+  page.on("console", (message) => {
+    const known = engine === "firefox" && message.type() === "error" &&
+      FIREFOX_WASM_ERROR.test(message.text());
+    events.push((known ? "not counted (D418), Firefox's console error" :
+                 "console " + message.type()) + ": " + message.text().slice(0, 300));
+  });
   page.on("pageerror", (error) => events.push("page error: " + error.message.slice(0, 300)));
   page.on("requestfailed", (request) => events.push("request failed: " + request.url() + " (" +
                                                    (request.failure() || {}).errorText + ")"));
@@ -258,6 +269,9 @@ async function openApp(context, base, visit, folder, engine) {
   note(visit + ": hosts other than " + host + ", " +
        (others.size === 0 ? "none" : [...others].join(", ")));
   const errors = events.filter((event) => /^(console error|page error)/.test(event));
+  for (const event of events.filter((e) => e.startsWith("not counted (D418)"))) {
+    note(visit + ": " + event);
+  }
   report(errors.length === 0, visit + ": console and page errors, " +
          (errors.length === 0 ? "none" : errors.join(" | ")));
   await page.close();

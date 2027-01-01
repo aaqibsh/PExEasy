@@ -57,6 +57,13 @@ const ENGINES = {
 class CheckFailure extends Error {}
 let step = "setup";
 let engine = null; // the engine of this run, once known
+// Firefox reports the service worker's answer to R.wasm, the one file it
+// compiles while it downloads, as failed, though the app starts and works:
+// that one error, in Firefox only, is reported but not counted (D418).
+const FIREFOX_WASM_ERROR = new RegExp(
+  "^\\[JavaScript Error: \"Failed to load \u2018[^\u2019]*/shinylive/webr/R\\.wasm\u2019\\. " +
+  "A ServiceWorker intercepted the request and encountered an unexpected error\\.\" " +
+  "\\{file: \"[^\"]*/shinylive-sw\\.js\" line: [0-9]+\\}\\]$");
 // Console errors, page errors and requests to other hosts, as they happen,
 // with the step they happened in.
 const problems = [];
@@ -240,6 +247,11 @@ async function newPage(browser, host, name) {
   };
   page.on("console", (message) => {
     if (message.type() !== "error") return;
+    if (engine === "firefox" && FIREFOX_WASM_ERROR.test(message.text())) {
+      console.log("Not counted, Firefox's error of the service worker for R.wasm (D418): " +
+                  message.text());
+      return;
+    }
     const where = message.location().url.replace("http://" + host, "");
     record("console error: " + message.text() + (where ? " (" + where + ")" : ""));
   });
