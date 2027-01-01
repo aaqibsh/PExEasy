@@ -528,8 +528,11 @@ pex_average_curves <- function(fits, distributions = NULL, weights = "aic") {
                                                     time_symbol)))
     paste(deparse(e, width.cutoff = 500L), collapse = " ")
   }
-  groups <- curves[[1L]]$formulas$group
-  sums <- lapply(seq_along(groups), function(g) {
+  # A formula for each group of the curves (D415: their groups' column keeps
+  # the name of the data's, and curves fitted without groups have one row).
+  fm1 <- curves[[1L]]$formulas
+  labels_cols <- setdiff(names(fm1), c("survival", "probability", "cure_fraction"))
+  sums <- lapply(seq_len(nrow(fm1)), function(g) {
     now <- vapply(parts, \(pt) pt$survival[g], "")
     terms <- paste0(weight_names, " * (", now, ")")
     later <- paste0(weight_names, " * (", vapply(now, shift, "", USE.NAMES = FALSE), ")")
@@ -545,8 +548,9 @@ pex_average_curves <- function(fits, distributions = NULL, weights = "aic") {
   structure(
     list(parameters = do.call(rbind, c(lapply(parts, `[[`, "parameters"), list(weight_pars))),
          correlations = do.call(rbind, lapply(parts, `[[`, "correlations")),
-         formulas = data.frame(group = groups, survival = survival, probability = probability,
-                               stringsAsFactors = FALSE),
+         formulas = cbind(fm1[labels_cols],
+                          data.frame(survival = survival, probability = probability,
+                                     stringsAsFactors = FALSE)),
          curve = curve, statistics = NULL,
          weights = data.frame(distribution = distributions, label = unname(labels),
                               aic = unname(stat("aic")), bic = unname(stat("bic")), weight = w,

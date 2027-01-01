@@ -4,7 +4,14 @@
 \alias{pex_km_tail}
 \title{A Kaplan-Meier curve with a parametric tail}
 \usage{
-pex_km_tail(x, at, distribution = NULL, data = NULL, fit = "all")
+pex_km_tail(
+  x,
+  at,
+  distribution = NULL,
+  data = NULL,
+  fit = "all",
+  weights = "aic"
+)
 }
 \arguments{
 \item{x}{The curve to follow from \code{at} on: curves from
@@ -18,7 +25,9 @@ over: within the follow-up of each group, before its Kaplan-Meier curve
 reaches 0.}
 
 \item{distribution}{For curves from \code{\link[=pex_fit_survival]{pex_fit_survival()}}, the curve to
-follow, such as \code{"weibull"}; it can be left out when there is only one.}
+follow, such as \code{"weibull"}, or \code{"average"} for the average of all the
+fitted curves (\code{\link[=pex_average_curves]{pex_average_curves()}}, D415), weighted by \code{weights}; it
+can be left out when there is only one.}
 
 \item{data}{For one curve, the patient data: a data frame with the times,
 in the curve's unit, in the column \code{time}, the events (1 or \code{TRUE} for an
@@ -33,7 +42,12 @@ unit, clock and cure model, to the times after \code{at} of the people still
 at risk at \code{at}, measured from \code{at}. Its parameters are named
 \verb{<name>_tail_...}, so that they differ from those of the curve fitted to
 all the data; each group needs an event after \code{at}. Only for curves from
-\code{\link[=pex_fit_survival]{pex_fit_survival()}}, which keep their data.}
+\code{\link[=pex_fit_survival]{pex_fit_survival()}}, which keep their data. With \code{distribution = "average"}, each distribution is fitted again and the refitted curves
+averaged.}
+
+\item{weights}{With \code{distribution = "average"}, the weights of the curves
+in the average, as \code{\link[=pex_average_curves]{pex_average_curves()}} takes them: \code{"aic"} (the
+default), \code{"bic"}, \code{"best"} or numbers.}
 }
 \value{
 A \code{pex_survival_fit} object, as \code{\link[=pex_survival_fit]{pex_survival_fit()}} returns, with

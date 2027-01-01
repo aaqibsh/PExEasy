@@ -1709,13 +1709,18 @@
     # The average of the fitted curves (D253).
     if (!is.null(f) && isTRUE(input$fit_use %in% c("average_aic", "average_bic",
                                                     "average_best"))) {
-      if (nzchar(.pex_typed_text(input$fit_km_at))) {
-        return(list(error = paste("A Kaplan-Meier curve with a tail takes one fitted curve:",
-                                  "leave its time empty to add the average.")))
-      }
-      return(tryCatch(
-        list(curve = pex_average_curves(f, weights = sub("average_", "", input$fit_use))),
-        error = function(e) list(error = .pex_fit_message(conditionMessage(e)))))
+      w <- sub("average_", "", input$fit_use)
+      # After the data's Kaplan-Meier curve where a time is given (D415).
+      return(tryCatch({
+        if (nzchar(.pex_typed_text(input$fit_km_at))) {
+          at <- .pex_read_number(input$fit_km_at,
+                                 "the time up to which the curve follows the data")
+          list(curve = pex_km_tail(f, at, distribution = "average", weights = w,
+                                   fit = if (isTRUE(input$fit_km_after)) "after" else "all"))
+        } else {
+          list(curve = pex_average_curves(f, weights = w))
+        }
+      }, error = function(e) list(error = .pex_fit_message(conditionMessage(e)))))
     }
     if (is.null(f) || !chosen(input$fit_use) || !input$fit_use %in% names(f)) return(list())
     if (!nzchar(.pex_typed_text(input$fit_km_at))) return(list(curve = f[[input$fit_use]]))

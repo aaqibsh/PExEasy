@@ -1073,6 +1073,14 @@ Checked against 273 published values (one rounding tie), PExEasy's own UK
 and England sets, and India's paper. Tests: test-pex_utility_norms_f.R (8
 expectations) and test-pex_app_f.R (2), run once. Changed tests: none.
 
+Round 23, L15, L17 and L18, plan and done (D415): pex_km_tail() with an
+average as its tail (fit all or after; the fit page too), after a fix to
+pex_average_curves() (groups from a column named group only); pex_enbs()
+with log-normal study costs; rpoisgamma()'s count, time observed and
+repetitions checked. Tests: test-pex_fit_survival_tools_f.R (6),
+test-pex_evsi_f.R (7) and test-pex_des_f.R (3), run once; the existing
+average tests (16) and the draws' tests (41) pass. Changed tests: none.
+
 ## Changed tests (for the user's later review)
 
 Tests changed under the standing permission of 24 December 2026 (a

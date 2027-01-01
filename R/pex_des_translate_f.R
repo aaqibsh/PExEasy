@@ -1317,14 +1317,16 @@
 # values of a parameter for one draw, or recycle them over several draws, and
 # take TRUE as 1, without a word. rpoisgamma() mixes the values of a rate or
 # theta given for each patient (its number of times to draw comes from all of
-# them), so it takes one number each, as draw_tte()'s "poisgamma" does;
-# draw_tte()'s "mvnorm" takes vectors.
+# them), so it takes one number each, as draw_tte()'s "poisgamma" does, and
+# its count, time observed and repetitions too (L18, D415); draw_tte()'s
+# "mvnorm" takes vectors.
 .pex_des_draw_pars <- list(
   rexp = "rate", rweibull = c("shape", "scale"), rgamma = c("shape", "rate", "scale"),
   rlnorm = c("meanlog", "sdlog"), rnorm = c("mean", "sd"), runif = c("min", "max"),
   rbeta = c("shape1", "ncp", "shape2"), rbinom = c("size", "prob"), rpois = "lambda",
   rlogis = c("location", "scale"), rnbinom = c("size", "prob", "mu"),
-  draw_tte = c("coef1", "coef2", "coef3", "beta_tx"), rpoisgamma = c("rate", "theta"))
+  draw_tte = c("coef1", "coef2", "coef3", "beta_tx"),
+  rpoisgamma = c("n", "rate", "theta", "obs_time", "t_reps"))
 
 # The translated code `e` with each draw of .pex_des_draw_pars checked for the
 # first patient of each run (WARDEN's patient `i` is 1), or every time

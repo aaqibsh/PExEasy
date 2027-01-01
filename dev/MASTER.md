@@ -166,10 +166,10 @@ and 3; closed gaps are under Done.
 | L11 | Partitioned survival curves cannot use the time since entering a state |  | By design | Keep |
 | L12 | The builder's Markov models take no yes/no characteristics | Its simulations do. | By design | Keep; the builder's simulations take them |
 | L13 | The builder's repeated events: at most 52 a year; its step 8 runs up to 10,000 people |  | By design | Keep (D164) |
-| L15 | A Kaplan-Meier curve with a tail takes one fitted curve, not an average |  | By design | Keep (D253) |
+| L15 | A Kaplan-Meier curve with a tail took one fitted curve, not an average |  | Done | Done (round 23, D415): pex_km_tail(distribution = "average"), on the fit page too; a fix to pex_average_curves() on the way |
 | L16 | Random draws' parameters are checked on each run's first patient only | Faster; a value that goes wrong only for later patients is not checked by PExEasy. | By design | Keep (D126) |
-| L17 | A study's costs in the ENBS are normal, not log-normal |  | By design | Keep (D251) |
-| L18 | Text in some simulation helpers' arguments gives R's own messages | `rpoisgamma()` and `draw_tte()`, not PExEasy's plain words. | By design | Keep (D126) |
+| L17 | A study's costs in the ENBS were normal, not log-normal |  | Done | Done (round 23, D415): pex_enbs(costs = "lognormal") |
+| L18 | Text in some simulation helpers' arguments gave R's own messages | `rpoisgamma()`'s count, time observed and repetitions. | Done | Done (round 23, D415): plain words |
 | L19 | Links leave out patient data | Model files keep it. | By design | Keep (D73) |
 | L20 | The website's first visit downloads 52 to 62 MB, and simulations download their engine at the first run | Long runs are better in R on a computer. | By design | Keep; works offline after the first visit (item 61); D182 |
 | L21 | Several cores only on a computer | The website runs a simulation's PSA in up to 4 browser workers (item 87, D331), and other runs on one. | By design | Keep |

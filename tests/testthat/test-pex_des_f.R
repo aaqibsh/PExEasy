@@ -2726,6 +2726,16 @@ test_that("a random stream's number, a shared value's amount and adj_val()'s val
   expect_false(grepl(".pex_", script, fixed = TRUE))
 })
 
+test_that("rpoisgamma()'s count, time observed and repetitions as text stop in plain words (D415)", {
+  m <- pex_example("ssd_sim")
+  k <- which(m$items$name == "time_death")
+  for (x in c('rpoisgamma("a", 0.5, 1)', 'rpoisgamma(1, 0.5, 1, "o")',
+              'rpoisgamma(1, 0.5, 1, 1, "x")')) {
+    m$items$expression[k] <- x
+    expect_error(pex_run(m), "must be one number, not", fixed = TRUE)
+  }
+})
+
 test_that("the first patient's draws stop at parameters that are not one number for each draw", {
   m <- pex_test_des()
   row <- function(k, f) {
