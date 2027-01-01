@@ -6,7 +6,8 @@ cancelled, and what is done. Claude keeps it. Item numbers never change, so item
 picked by number; done and cancelled items keep theirs, as decisions and notes cite them.
 
 **Waiting on you:** the authors' names and the description (T18); your checks, trial and pilot (T11 to T14 and
-T16); your call to start the testing pass, once the work in section 1 is done.
+T16); the mails, all at once (T22, T26); R-universe's repository (T21, at the release); your call to start the
+testing pass, the work before it being done (1 January 2027).
 
 **The release waits on:** the testing pass (T1 to T7), the checks by hand (T8 to T10), your
 checks, trial and pilot (T11 to T16), the names and the description (T18), and the tutorial
@@ -18,7 +19,11 @@ feasible, with an alternative where PExEasy's method cannot be copied (30 Decemb
 testing once the website and its look are final, with a pilot just before the release; the
 testing pass starts only on your call, once the work before it is done (31 December 2026).
 
-Last change, 31 December 2026: what is done moved out of section 1, which now lists only what
+Last change, 1 January 2027: everything that can be done before the testing pass, at your word of that day:
+simulations' discount rates that change after some years (L8, D413), the EQ-5D-5L value sets of 42 more countries,
+India's among them (L39, D414), three small limits (L15, L17, L18, D415), and the release's readiness (T24 and T25
+found done, T26 drafted with the mails, T21's steps, the paper's draft, the survey's twelve new features). Before,
+31 December 2026: what is done moved out of section 1, which now lists only what
 is open (the choices you answered and the features built before the testing pass are in
 section 6, the gaps they closed under "Gaps closed"); round 9, the EQ-5D-3L to 5L mapping
 (L39), done (D401), the UK's columns of the DSU's tables shipped (your choice L49 (a)); round
@@ -89,7 +94,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T5 | The macOS check |  | Claude | Before release | To do |
 | T6 | A code review and a security review of everything changed since 11.9 | Then everything that fails is fixed. | Claude | Before release | To do |
 | T7 | The test gaps filled | The PSA edge cases of `run_sim_parallel()`, the DSA and PSA buttons in `testServer()`, tests of the browser code; tests that name the EVSI by moment matching, the noisy-OR and noisy-MAX nodes of `pex_network()` and `pex_plot_formula()` (found by the side chat, 30 December); the app test of the site's workflow, written before D379 ran the site's check on pull requests. | Claude | Before release | To do |
-| T30 | The tools survey's count made again (numbered T20 until 31 December 2026, a number the release already had) | The owner, 30 December: the homepage, the Why page and the videos keep the count of 26 December until the testing pass. The recount takes in everything built by then (the updates file ends on 27 December; K30, the live workbook, is now in full); E36's evidence names `pex_plot_survival_psa()`, which is not a function. The side chat then changes the pages, the videos and the narration in one go. | Claude | Done on 31 December 2026; anything built later added at the testing pass | Done: 434 Yes, 18 Partial, 23 No and 1 out of scope of 476 features (432, 18 and 25 on 27 December): K30 and K33 now Yes, K14 Partial, D19's and L33's notes, and E36's evidence (pex_psa_curves()) corrected (dev/surveys/tools-survey-2/results.md). The pages keep the count of 26 December until the testing pass, as you chose |
+| T30 | The tools survey's count made again (numbered T20 until 31 December 2026, a number the release already had) | The owner, 30 December: the homepage, the Why page and the videos keep the count of 26 December until the testing pass. The recount takes in everything built by then (the updates file ends on 27 December; K30, the live workbook, is now in full); E36's evidence names `pex_plot_survival_psa()`, which is not a function. The side chat then changes the pages, the videos and the narration in one go. | Claude | Done on 31 December 2026; anything built later added at the testing pass | Done: 434 Yes, 18 Partial, 23 No and 1 out of scope of 476 features (432, 18 and 25 on 27 December): K30 and K33 now Yes, K14 Partial, D19's and L33's notes, and E36's evidence (pex_psa_curves()) corrected (dev/surveys/tools-survey-2/results.md). The pages keep the count of 26 December until the testing pass, as you chose. On 1 January 2027 the twelve features of rounds 11 to 20 were added: 446 Yes, 7 Partial, 22 No and 1 out of scope |
 
 ### Checks by hand
 
@@ -112,12 +117,12 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T18 | The author's names (F2) and the marketing description (D174) |  | You | Before release | Waiting on you |
 | T19 | Each round merged into main through a pull request | The pull request's check builds the site and opens the app in a browser; each merge publishes the live site (D379). | Claude | Each round | Done |
 | T20 | Release v1.0.0 on GitHub with a DOI from Zenodo | Through your account. | Both | At release | To do |
-| T21 | R-universe | You create its small registry repository; Claude gives the steps (D153). | Both | At release | To do |
+| T21 | R-universe | You create its small registry repository; the steps are in dev/release-steps.md (D153). Its builds also cover Windows and macOS. | Both | At release | Steps written (1 January 2027); yours to create |
 | T22 | Reports to WARDEN's author and the other packages' authors | Claude drafts, you send (A2, A3; and hesim's partitioned survival vignette, whose medical costs take the states in alphabetical order, D333). Drafted on 31 December 2026: eight reports in dev/reports/ (WARDEN, dampack, rdecision, voi, flexsurv, heemod, hesim, the book's chemotherapy code), each checked against the notes; nothing sent. | Both | At release | Drafted; yours to send |
 | T23 | The check of the live site | `check_pexeasy_live.js docs` at each publication; every check by hand at a release (D157). | Claude | Each publication | To do |
-| T24 | Visitor counts (G3) | Waits for GoatCounter's code. | You | At release | Optional |
-| T25 | GitHub's "forked from WARDEN" label removed | GitHub's support removes it on request. | You | At release | Optional |
-| T26 | An email to NICE's Decision Support Unit about the utility norms | D226. | You | Before release | Optional |
+| T24 | Visitor counts (G3) | Cloudflare Web Analytics counts the visits (D161, 23 December 2026); the plan for GoatCounter was dropped then. | You | Done | Done |
+| T25 | GitHub's "forked from WARDEN" label removed | GitHub lists the repository as no fork (checked on 1 January 2027). | You | Done | Done |
+| T26 | An email to NICE's Decision Support Unit about the utility norms | D226: permission to include its EQ-5D-3L and 5L norms, whose spreadsheets state no licence. Drafted on 1 January 2027 (dev/reports/nice-dsu.md), to go with the reports of T22. | You | With the mails | Drafted; yours to send |
 | T27 | A tutorial and short videos (item 108) | Screen recordings of building and analysing a model, made after the pilot's feedback, just before the release (your choice, 26 December 2026). | Both | Just before release | To do |
 | T29 | main protected: pull requests only, the check `pkgdown` required | Set by you; seen on 31 December 2026: main protected, the check `pkgdown` required, admins may bypass (D379). | You | Done | Done |
 | T28 | CRAN | If ever: the maintainer's details, WARDEN's author's view of the corrected copy, `R CMD check --as-cran`. | Both | If ever | Optional |
@@ -130,7 +135,7 @@ interactive value dossiers (256) on 31 December 2026.
 
 | # | Feature | What users get | Value | Size | Status |
 |---|---|---|---|---|---|
-| 104 | A paper describing PExEasy | A software paper in a journal, citable; 8 of the surveyed tools have one (N22). Needs you as an author; right after the release, citing its DOI. | Med | M | After release |
+| 104 | A paper describing PExEasy | A software paper in a journal, citable; 8 of the surveyed tools have one (N22). Needs you as an author; right after the release, citing its DOI. Drafted on 1 January 2027 in the Journal of Open Source Software's form (dev/paper/paper.md), its validation numbers and names to fill in. | Med | M | Drafted; after release |
 | 143 | Runs on a server | Survey L35, L43. A hosted server that runs models for users, and saving to cloud drives through it; simulations already run on a cluster from R (item 241). It must stay apart from the free website, which keeps models in the browser. | Low | L | After release |
 | 150 | User code, outside programs, plug-ins and databases | Survey H37, L39, L40, D18. Against the formula sandbox that keeps strangers' model files safe (D21); in R, users can already write their own code around PExEasy. | Low | L | After release |
 | 151 | Several people editing one model, access control, approvals, hosted security | Survey M29 to M31, M33. They need accounts and a server. | Med | L | After release |

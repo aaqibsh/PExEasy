@@ -1081,6 +1081,16 @@ repetitions checked. Tests: test-pex_fit_survival_tools_f.R (6),
 test-pex_evsi_f.R (7) and test-pex_des_f.R (3), run once; the existing
 average tests (16) and the draws' tests (41) pass. Changed tests: none.
 
+Round 24, release readiness, done: T24 (Cloudflare counts visits, D161)
+and T25 (GitHub lists the repository as no fork) found done; T26 drafted
+(dev/reports/nice-dsu.md), with the mails of T22; T21's steps with the rest
+of the owner's steps at the release (dev/release-steps.md); the paper's
+draft (dev/paper/, the Journal of Open Source Software's form, references
+only from the validation article and the citation file); the survey's
+updates file and results with the twelve features of rounds 11 to 20 (446
+Yes, 7 Partial, 22 No, 1 out of scope); T7's tests left for the testing
+pass, as it is one of its tasks. No code changed.
+
 ## Changed tests (for the user's later review)
 
 Tests changed under the standing permission of 24 December 2026 (a

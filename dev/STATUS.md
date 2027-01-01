@@ -103,10 +103,11 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   change after some years, done (D413); round 22, L39, the EQ-5D-5L value
   sets of 42 more countries, India's among them, done (D414); round 23, the
   limits L15, L17 and L18 lifted and a fix to curve averages, done (D415);
-  next, round 24
-  (release readiness: T24, T25 found done, T26 drafted with the other
-  mails, T30's bookkeeping, T7's tests written, T21's steps, the paper's
-  draft). The testing pass starts on the owner's call. The owner, 31 December: the Lab of
+  round 24, the release's readiness, done (T24 and T25 found done, T26
+  drafted with the mails in dev/reports/, T21's steps in
+  dev/release-steps.md, the paper's draft in dev/paper/, the survey's
+  twelve new features: 446 Yes). Nothing before the testing pass is left.
+  The testing pass starts on the owner's call. The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every
