@@ -506,10 +506,26 @@
          if (length(def$args) != 1L) "s", " (", paste(def$args, collapse = ", "),
          "), given in that order without names.", call. = FALSE)
   }
+  # The size once written out, known before it is: a few levels of functions
+  # that repeat their arguments could make millions of parts and stop the app
+  # (D417). Names are counted, each argument once for each of its uses.
+  size <- length(all.names(def$body)) +
+    sum(vapply(seq_along(given), function(k) {
+      sum(all.names(def$body) == def$args[k]) * (length(all.names(given[[k]])) + 1)
+    }, 1))
+  if (size > .pex_max_expanded) {
+    stop(where, ": written out with the model's functions, the formula would have more than ",
+         format(.pex_max_expanded, big.mark = ","), " parts; call the functions fewer times ",
+         "within one another.", call. = FALSE)
+  }
   wrapped <- lapply(given, \(a) call("(", a))
   body <- do.call(substitute, list(def$body, stats::setNames(wrapped, def$args)))
   .pex_expand_functions(body, defs, where, depth + 1L)
 }
+
+# The most names a formula may have once its model's functions are written
+# out (D417).
+.pex_max_expanded <- 20000
 
 # The checks of the model's functions (item 99): names that are new and
 # valid, arguments that are names, and formulas that read when given their

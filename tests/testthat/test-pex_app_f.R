@@ -3630,6 +3630,16 @@ test_that("the headroom says when the model has changed since, and goes with ano
   })
 })
 
+test_that("the converter calls only a conversion it offers (D417)", {
+  skip_if_not_installed("shiny")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$setInputs(cv_kind = "rate_to_prob", cv_a = 0.1, cv_b = 1)
+    expect_match(output$cv_result$html, "0.0951626")
+    session$setInputs(cv_kind = "Sys.time")
+    expect_null(output$cv_result)
+  })
+})
+
 test_that("every plot can be downloaded as PNG, SVG or PDF (D257)", {
   ui <- as.character(.pex_plot_output("cv_plot", 300, readout = TRUE))
   expect_match(ui, "cv_plot_png", fixed = TRUE)

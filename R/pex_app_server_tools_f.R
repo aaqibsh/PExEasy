@@ -837,6 +837,11 @@
     })
     output$cv_result <- shiny::renderUI({
       kind <- input$cv_kind %||% "rate_to_prob"
+      # Only a conversion the box offers is called, whatever the browser
+      # sends (D417).
+      if (!is.character(kind) || length(kind) != 1L || !kind %in% names(cv_labels)) {
+        return(NULL)
+      }
       one_num <- \(v) if (is.numeric(v) && length(v) == 1L && is.finite(v)) v
       a <- one_num(input$cv_a)
       b <- one_num(input$cv_b)

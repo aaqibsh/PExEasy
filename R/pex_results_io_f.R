@@ -11,6 +11,10 @@
 # model (its parts that change results) is kept with them, and results whose
 # fingerprint differs from the opened model's are not shown.
 
+# The attributes a kept result's other attributes cannot set (D417).
+.pex_results_structural <- c("class", "dim", "dimnames", "names", "row.names", "levels", "tsp",
+                             "comment", "srcref")
+
 # The classes a kept result can carry.
 .pex_results_classes <- c("pex_psa", "pex_dsa", "pex_scenarios", "data.frame",
                           "pex_psa_scenarios", "pex_psa_subgroups", "pex_subgroups")
@@ -149,8 +153,12 @@
   }
   # Nothing carries attributes (a file kept before the encoder left a
   # function's out whole is still read).
+  # The attributes that give a value's structure or kind come from their own
+  # fields (class only from PExEasy's classes), never from the others (D417).
   if (!is.null(out)) {
-    for (a in names(x$a)) attr(out, a) <- .pex_results_decode(x$a[[a]], depth + 1L)
+    for (a in setdiff(names(x$a), .pex_results_structural)) {
+      attr(out, a) <- .pex_results_decode(x$a[[a]], depth + 1L)
+    }
   }
   cls <- intersect(text(x$c), .pex_results_classes)
   if (length(cls) > 0L) class(out) <- cls

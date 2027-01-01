@@ -1728,7 +1728,38 @@ surv_spline_normal <- function(time, gamma, knots) {
     stop(where, ": write exactly one formula (found ", length(exprs), ").",
          call. = FALSE)
   }
+  # The checks walk a formula by recursion, which a long chain of operators
+  # (p + p + ... + p) would overflow with an unclear message (D417).
+  if (.pex_expr_depth(exprs[[1L]]) > .pex_max_formula_depth) {
+    stop(where, ": the formula has more than ", .pex_max_formula_depth, " operations inside ",
+         "one another, such as a long sum; split it with calculations or use sum().",
+         call. = FALSE)
+  }
   exprs[[1L]]
+}
+
+.pex_max_formula_depth <- 200L
+
+# The depth of a formula, walked without recursion.
+.pex_expr_depth <- function(e) {
+  stack <- list(e)
+  depths <- 1L
+  best <- 0L
+  while (length(stack) > 0L) {
+    n <- length(stack)
+    x <- stack[[n]]
+    d <- depths[n]
+    stack[[n]] <- NULL
+    depths <- depths[-n]
+    best <- max(best, d)
+    if (is.call(x) && length(x) > 1L) {
+      kids <- as.list(x)[-1L]
+      kids <- kids[!vapply(kids, \(k) identical(k, quote(expr = )), logical(1))]
+      stack <- c(stack, kids)
+      depths <- c(depths, rep(d + 1L, length(kids)))
+    }
+  }
+  best
 }
 
 # Renames names in formulas. R's own reading of each formula finds the names,
