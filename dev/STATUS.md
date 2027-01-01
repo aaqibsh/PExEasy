@@ -114,11 +114,14 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   testing then, let me know"), the parts left out of rounds 14 and 16 to 20
   kept out (L54); its steps as dev/testing.md orders them, from T1 (D417).
   Step 1, all tests in two locales: 159 failures at first, thirteen faults
-  fixed, every test passing (pull request 66). Step 2, R CMD check on
-  Linux, Windows and macOS: three warnings and notes everywhere and six
-  faults on macOS and R-devel, fixed; the second run to confirm. Step 3,
-  the cross-check, running. Found: R 4.7's fixed rbinom() (L55), for the
-  owner. The owner, 31 December: the Lab of
+  fixed, every test passing. Step 2, R CMD check on Linux, Windows and
+  macOS: three warnings and notes everywhere and six faults on macOS and
+  R-devel, fixed; the second run Status OK on all five. Step 3, the
+  cross-check: 7,296 numbers, all agree, with the sections that need readxl
+  running again. Step 4, the browser check: the app did not start in Safari
+  since the offline cache (D327), fixed (WebKit passes every step); Firefox
+  logs an error of the worker, under study. Pull request 66. Found: R 4.7's
+  fixed rbinom() (L55), for the owner. The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every
