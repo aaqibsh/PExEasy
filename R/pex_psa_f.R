@@ -320,6 +320,10 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
   rng <- model$settings$psa_rng %||% "Mersenne-Twister"
   if (!identical(rng, RNGkind()[1L])) {
     old_kind <- RNGkind()
+    # Without a seed, the PSA's generator starts from a number drawn from the
+    # session's, which moves on, so that the next PSA draws other samples
+    # rather than the same again (D417).
+    if (is.null(seed)) seed <- sample.int(.Machine$integer.max, 1L)
     restore <- .pex_keep_random()
     on.exit({
       RNGkind(old_kind[1L], old_kind[2L], old_kind[3L])
@@ -758,9 +762,10 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL,
 # many for a Latin hypercube, and the draws of its sets of samples. A PSA's
 # `params` hold every parameter, fixed ones too, so that this counts at least
 # as many as it drew, and the draws that start past them are independent of
-# its samples.
+# its samples. A subset of a PSA (pex_psa_subset()) keeps the number it drew
+# (D417).
 .pex_psa_draws <- function(psa, model) {
-  n <- nrow(psa$params)
+  n <- psa$drawn %||% nrow(psa$params)
   switch(psa$sampling %||% "random", latin = 2 * n, antithetic = ceiling(n / 2), n) *
     ncol(psa$params) +
     .pex_samples_draws(model, n)
@@ -1014,13 +1019,26 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
 
 # The largest Monte Carlo standard error of a PSA's mean incremental net
 # monetary benefit, of each strategy against the comparator at the model's
-# threshold (of the net benefit, for a model of one strategy).
+# threshold (of the net benefit, for a model of one strategy). Antithetic
+# samples' error is that of their pairs' means (D417); Latin hypercube and
+# Sobol samples' is at most about that of independent samples.
 .pex_psa_inmb_se <- function(psa) {
   wtp <- psa$model$settings$wtp
   nmb <- wtp * psa$qaly - psa$cost
   comp <- match(.pex_comparator(psa$model), psa$strategies)
   inc <- if (ncol(nmb) > 1L) nmb[, -comp, drop = FALSE] - nmb[, comp] else nmb
-  max(apply(inc, 2L, stats::sd)) / sqrt(nrow(nmb))
+  if (identical(psa$sampling, "antithetic") && nrow(inc) >= 4L) {
+    inc <- apply(inc, 2L, .pex_pair_means)
+    inc <- matrix(inc, ncol = ncol(nmb) - (ncol(nmb) > 1L))
+  }
+  max(apply(inc, 2L, stats::sd)) / sqrt(nrow(inc))
+}
+
+# The means of the complete pairs of antithetic samples (rows 1 and 2, 3 and
+# 4, ...; .pex_psa_uniforms()).
+.pex_pair_means <- function(x) {
+  m <- length(x) %/% 2L
+  (x[2L * seq_len(m) - 1L] + x[2L * seq_len(m)]) / 2
 }
 
 # The model a PSA runs (.pex_psa_model()) after the checks and the base case's
@@ -1739,7 +1757,11 @@ pex_psa <- function(cost, effect, parameters = NULL, strategies = NULL, wtp = 20
 #' gives the mean incremental net monetary benefit (INMB) of the first 1, 2,
 #' ..., n samples with its 95% Monte Carlo interval: the mean plus or minus
 #' 1.96 times the standard deviation of those samples divided by the square
-#' root of their number. When the mean no longer drifts and the interval is
+#' root of their number (for antithetic samples, whose two of a pair are not
+#' independent, the standard deviation of the pairs' means divided by the
+#' square root of the number of pairs; for Latin hypercube and Sobol samples
+#' the interval is wider than their true precision, so it errs on the side of
+#' more samples). When the mean no longer drifts and the interval is
 #' narrow compared with it (or clearly on one side of 0), more samples would
 #' not change the conclusion. The interval describes the precision of the
 #' mean only, not the uncertainty in the parameters, which the
@@ -1781,15 +1803,29 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
   n <- seq_len(nrow(psa$cost))
   z <- stats::qnorm(0.975)
   nmb <- wtp * psa$qaly - psa$cost
+  anti <- identical(psa$sampling, "antithetic")
+  # The standard errors of the means of the first 1, 2, ... values of v.
+  # Sums of the values minus their overall mean keep the sums of squares
+  # accurate when the mean is large compared with the spread.
+  running_se <- function(v) {
+    k <- seq_along(v)
+    t1 <- cumsum(v - mean(v))
+    se <- sqrt(pmax(cumsum((v - mean(v))^2) - t1^2 / k, 0) / (k - 1) / k)
+    se[1L] <- NA
+    se
+  }
   parts <- lapply(setdiff(seq_along(psa$strategies), ic), function(k) {
     x <- nmb[, k] - nmb[, ic]
-    # Sums of the INMB minus its overall mean keep the sums of squares
-    # accurate when the mean is large compared with the spread.
     center <- mean(x)
     s1 <- cumsum(x - center)
-    s2 <- cumsum((x - center)^2)
-    se <- sqrt(pmax(s2 - s1^2 / n, 0) / (n - 1) / n)
-    se[1L] <- NA
+    se <- running_se(x)
+    if (anti) {
+      # The pairs' means are independent, their two samples not (D417): the
+      # first n samples' error is that of their complete pairs.
+      pairs <- floor(n / 2)
+      by_pair <- running_se(.pex_pair_means(x))
+      se <- ifelse(pairs >= 2L, by_pair[pmax(pairs, 1L)], NA_real_)
+    }
     inmb <- center + s1 / n
     data.frame(n = n, strategy = psa$strategies[k], inmb = inmb,
                lower = inmb - z * se, upper = inmb + z * se)
@@ -1970,8 +2006,19 @@ pex_structural_psa <- function(x, weights = NULL, wtp = NULL, seed = 12345L) {
   }
   drawn <- sample(rep(seq_along(weights), counts))
   out <- psas[[1L]]
+  shape <- function(v) if (is.data.frame(v)) c(nrow(v), ncol(v)) else dim(v) %||% length(v)
   for (f in names(out)) {
     v <- out[[f]]
+    by_sample <- (is.data.frame(v) && nrow(v) == n) ||
+      ((is.matrix(v) || is.array(v)) && dim(v)[1L] == n)
+    # A part of the samples some runs lack, or hold in another shape (a
+    # scenario with a shorter time horizon keeps fewer years), is left out
+    # rather than mixed (D417).
+    if (by_sample && !all(vapply(psas[-1L], \(p) !is.null(p[[f]]) &&
+                                   identical(shape(p[[f]]), shape(v)), logical(1)))) {
+      out[[f]] <- NULL
+      next
+    }
     if (is.data.frame(v) && nrow(v) == n) {
       for (k in seq_along(psas)[-1L]) {
         rows <- which(drawn == k)

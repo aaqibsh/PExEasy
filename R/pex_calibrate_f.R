@@ -665,8 +665,9 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
                })
     }
     todo <- which(ok)
-    for (from in seq.int(1L, length(todo), by = size)) {
-      if (length(todo) == 0L) break
+    # With no row within the bounds (every chain's proposal outside them, say),
+    # none is run: each has -Inf (D417).
+    for (from in seq_len(ceiling(length(todo) / size)) * size - size + 1L) {
       rows <- todo[from:min(length(todo), from + size - 1L)]
       part <- tryCatch(
         .pex_target_shares(traces_of(x[rows, , drop = FALSE], labels[rows]), cells, si, xi),
@@ -727,6 +728,9 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
       done <- 0L
       repeat {
         log_w <- ll_all + lp_all - log_q()
+        # A sample outside the bounds (a log prior of -Inf) weighs nothing,
+        # rather than -Inf - -Inf (D417).
+        log_w[!is.finite(lp_all) | is.na(log_w)] <- -Inf
         w <- exp(log_w - max(log_w))
         w <- w / sum(w)
         # Raftery and Bao's stop: the expected number of distinct samples

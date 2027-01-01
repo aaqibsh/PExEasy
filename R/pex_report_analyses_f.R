@@ -887,7 +887,10 @@
 # the report's population: its plot, and the largest value and where it is.
 .pex_report_evppi_curve <- function(curve, population, cur) {
   if (is.null(curve)) return(NULL)
+  # Scaled from the curve's population to the report's, which it then names
+  # (not the ratio of the two, D417).
   curve <- .pex_voi_population(curve, "evppi", population / attr(curve, "population"))
+  attr(curve, "population") <- population
   who <- if (population == 1) " per person" else
     paste0(" for a population of ", .pex_fmt(population, 0), " people")
   best <- which.max(curve$evppi)

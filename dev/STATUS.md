@@ -120,9 +120,12 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   Step 3, the cross-check: 7,394 numbers, all agree. Step 4, the browser
   check: the app did not start in Safari since the offline cache (D327),
   fixed and checked on the published site; Firefox works but reports an
-  error of the worker for R.wasm (the owner's call, T4). Then step 5, the
-  code and security reviews. Found: R 4.7's fixed rbinom() (L55), the
-  owner's call. The owner, 31 December: the Lab of
+  error of the worker for R.wasm, which the checks tolerate (the owner's
+  answer "a and later", D418; R 4.7's fixed rbinom() in the macro after the
+  release, L55). Step 5, the code and security reviews (T6): six reviews,
+  about 55 findings, each fixed with a test (pull requests 68 and the
+  next); then T7, the test gaps, and T10, the files opened in LibreOffice.
+  The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every

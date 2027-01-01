@@ -569,9 +569,9 @@
 
 **`R/pex_voi_f.R`** — Nested EVPPI, regression checks, individualised care (item 127; D352)
 - `pex_evppi_nested()` [L39–113] *(exported)*: EVPPI by nested Monte Carlo (outer draws of the chosen parameters, inner of the others)
-- `pex_psa_subset()` [L351–383] / `pex_psa_values()` [L387–408] *(exported)*: part of a PSA, and the samples of an output (item 178)
-- `pex_evppi_variance()` [L440–484] *(exported)*: the expected fall in an output's variance from learning inputs (item 172)
-- `pex_metamodel()` [L513–539] / `plot.pex_metamodel()` [L543–570] *(exported)*: net benefit against one or two inputs from the PSA's regressions (item 174)
+- `pex_psa_subset()` [L351–387] / `pex_psa_values()` [L391–412] *(exported)*: part of a PSA, and the samples of an output (item 178)
+- `pex_evppi_variance()` [L444–488] *(exported)*: the expected fall in an output's variance from learning inputs (item 172)
+- `pex_metamodel()` [L517–543] / `plot.pex_metamodel()` [L547–574] *(exported)*: net benefit against one or two inputs from the PSA's regressions (item 174)
 - `pex_voi_check()` [L145–199] / `plot.pex_voi_check()` [L202–227] *(exported)*: the EVPPI's or EVSI's regression: fitted values, residuals, R2, plots
 - `pex_evic()` [L253–297] / `print.pex_evic()` [L300–315] *(exported)*: expected value of individualised care across subgroups (Basu and Meltzer)
 
@@ -617,15 +617,15 @@
 - `.pex_mdp_runs()` [L222–229] / `print.pex_mdp()` [L232–246] / `plot.pex_mdp()` [L249–252] / `.pex_policy_map()` [L256–285]: runs of a strategy over the cycles as text; the values and each state's runs; the policy map with a readout per tile (NA tiles blank)
 
 **`R/pex_pomdp_f.R`** — Policies when the state is hidden and policies learned by simulation (item 262; D373)
-- `pex_pomdp()` [L114–173] *(exported)*: point-based value iteration over beliefs (states, grid, reached beliefs in two rounds), valued as plan plus gains, against the best policy if seen and each strategy
-- `pex_rl()` [L255–344] *(exported)*: epsilon-greedy simulation in batches, backward induction over the counts (batch Q-learning), same-choice rule, learning curve, regret and agreement against `pex_mdp()`
-- `.pex_policy_whole()` [L347–354] / `.pex_policy_observe()` [L359–424] / `.pex_read_observe_csv()` [L963–973]: whole-number arguments; what is seen per strategy (states x observations, dead states seen); the app's CSV of test results
-- `.pex_cum_rows()` [L427–427] / `.pex_draw_rows()` [L431–434] / `.pex_same_rows()` [L437–445]: cumulative rows; a draw per row; numbers of identical rows
-- `.pex_pomdp_hidden()` [L449–458] / `.pex_simplex_grid()` [L462–474] / `.pex_pomdp_some()` [L477–481] / `.pex_pomdp_reach()` [L486–510]: states observations confuse; a grid over them; distinct beliefs; beliefs reached by random or policy choices
-- `.pex_pomdp_backup()` [L520–581] / `.pex_pomdp_best()` [L584–589] / `.pex_pomdp_plan()` [L593–603] / `.pex_pomdp_act()` [L606–606]: plans per cycle (net benefit, cost, QALYs, next plans), the strategy-throughout plans kept; best column with default ties; best plan and its strategy at beliefs
-- `.pex_pomdp_follow()` [L618–716]: the policy's value as the plan at the start plus later gains, exact over merged beliefs then over drawn people, with a direct-sum check; shares and trace
-- `.pex_rl_simulate()` [L721–744] / `.pex_rl_solve()` [L752–785] / `.pex_same_moves()` [L789–795] / `.pex_rl_greedy()` [L800–822]: a batch's visits and moves; learned values backward and the same-choice flags; chi-squared homogeneity of next states; the learned or learning policy
-- `print.pex_pomdp()` [L825–852] / `plot.pex_pomdp()` [L855–910] / `print.pex_rl()` [L913–935] / `plot.pex_rl()` [L938–959]: values, value of seeing the state, shares by cycle; belief-cycle map or shares; learned values, regret, agreement, runs; learning curve or map
+- `pex_pomdp()` [L114–177] *(exported)*: point-based value iteration over beliefs (states, grid, reached beliefs in two rounds), valued as plan plus gains, against the best policy if seen and each strategy
+- `pex_rl()` [L259–352] *(exported)*: epsilon-greedy simulation in batches, backward induction over the counts (batch Q-learning), same-choice rule, learning curve, regret and agreement against `pex_mdp()`
+- `.pex_policy_whole()` [L355–362] / `.pex_policy_observe()` [L367–432] / `.pex_read_observe_csv()` [L971–981]: whole-number arguments; what is seen per strategy (states x observations, dead states seen); the app's CSV of test results
+- `.pex_cum_rows()` [L435–435] / `.pex_draw_rows()` [L439–442] / `.pex_same_rows()` [L445–453]: cumulative rows; a draw per row; numbers of identical rows
+- `.pex_pomdp_hidden()` [L457–466] / `.pex_simplex_grid()` [L470–482] / `.pex_pomdp_some()` [L485–489] / `.pex_pomdp_reach()` [L494–518]: states observations confuse; a grid over them; distinct beliefs; beliefs reached by random or policy choices
+- `.pex_pomdp_backup()` [L528–589] / `.pex_pomdp_best()` [L592–597] / `.pex_pomdp_plan()` [L601–611] / `.pex_pomdp_act()` [L614–614]: plans per cycle (net benefit, cost, QALYs, next plans), the strategy-throughout plans kept; best column with default ties; best plan and its strategy at beliefs
+- `.pex_pomdp_follow()` [L626–724]: the policy's value as the plan at the start plus later gains, exact over merged beliefs then over drawn people, with a direct-sum check; shares and trace
+- `.pex_rl_simulate()` [L729–752] / `.pex_rl_solve()` [L760–793] / `.pex_same_moves()` [L797–803] / `.pex_rl_greedy()` [L808–830]: a batch's visits and moves; learned values backward and the same-choice flags; chi-squared homogeneity of next states; the learned or learning policy
+- `print.pex_pomdp()` [L833–860] / `plot.pex_pomdp()` [L863–918] / `print.pex_rl()` [L921–943] / `plot.pex_rl()` [L946–967]: values, value of seeing the state, shares by cycle; belief-cycle map or shares; learned values, regret, agreement, runs; learning curve or map
 
 **`R/pex_optimize_f.R`** — A decision variable optimised (item 139; D357)
 - `pex_optimize()` [L55–208] / `print.pex_optimum()` [L218–235] / `plot.pex_optimum()` [L243–291] *(exported)*: the best values of one to three parameters for a strategy's NMB, QALYs or cost, within bounds and a budget (grid in one engine pass, then Brent or L-BFGS-B); `.pex_optimum_label()` [L211–215]; `psa` for the mean over samples, the grid's cost-QALY `frontier`, `plot(type = "tradeoff")` (item 181)
@@ -886,38 +886,39 @@
 - `pex_uptake()` [L1024–1042] *(exported)*: A new technology's market share each year, S-shaped, linear or at once (D268)
 
 **`R/pex_psa_f.R`** — Probabilistic sensitivity analysis: distributions, samples, runs, summaries
-- `pex_psa_drivers()` [L1835–1888] *(exported)*: Standardised regression of the PSA's results on the sampled parameters (D294); `calculations` as regressors (item 173)
-- `pex_structural_psa()` [L1930–2001] *(exported)*: Scenarios as weighted model structures mixed inside the PSA; the value of knowing the structure (D297)
+- `pex_psa_drivers()` [L1871–1924] *(exported)*: Standardised regression of the PSA's results on the sampled parameters (D294); `calculations` as regressors (item 173)
+- `pex_structural_psa()` [L1966–2048] *(exported)*: Scenarios as weighted model structures mixed inside the PSA; the value of knowing the structure (D297)
 - `.pex_qtrunc()` [L23–36] / `.pex_qtruncgamma()` [L46–51] / `.pex_qtrunclnorm()` [L52–55]: Quantiles of a distribution cut at two bounds, and of a truncated gamma and lognormal (D329)
 - `.pex_qtriangle()` / `.pex_qpert()` [L5–17] / `.pex_qtruncnorm()` [L42–45] / `.pex_quantile()` [L57–74]: Inverse CDFs for sampling (beta-PERT, D194; truncated normal, D209)
 - `pex_se_from_ci()` [L119–161] *(exported)*: Standard error of a normal, lognormal (log scale), beta or gamma parameter from a confidence interval (D60)
 - `.pex_se_fit()` [L170–183]: The beta or gamma standard error fitted to both limits (least squares of the two quantiles; a log grid, then `optimize()`; D60)
 - `.pex_check_n()` [L185–196]: Whole-number argument check
-- `pex_sample_parameters()` [L302–377] / `pex_run_psa()` [L930–970] *(exported)*: Seeded PSA in chunks (`cores` for a simulation's samples; `scenario`: the PSA of the scenario's model, with its new warnings, D92; `costs_by_year` of a budget table's years, D94; `sampling = "latin"`, D196); `target_se`: rounds of more samples until the INMB's Monte Carlo standard error is at most the target, item 100)
-- `.pex_apply_constraints()` [L385–408]: samples that break a constraint drawn again (rejection), the redraws counted (item 123)
-- `.pex_psa_only()` [L976–1013]: the model whose PSA samples only chosen parameters (item 124)
-- `.pex_psa_inmb_se()` [L1018–1024]: the largest Monte Carlo standard error of a PSA's mean INMB against the comparator (item 100
-- `.pex_psa_uniforms()` [L415–434] / `.pex_psa_draws()` [L762–767]: The PSA's uniform numbers, independent or a Latin hypercube, and the random numbers a PSA took, which the EVPPI's and EVSI's standard errors start past (D196); antithetic pairs (item 177)
-- `.pex_sobol()` [L442–477]: Randomly shifted Sobol points, n x k, up to 500 dimensions (D299)
-- `.pex_sobol_table` [L484–755]: Joe and Kuo's direction numbers for dimensions 2 to 500 (D299)
-- `.pex_samples_sizes()` [L773–781] / `.pex_samples_sets()` [L786–798] / `.pex_samples_rows()` [L805–809] / `.pex_samples_draws()` [L813–816]: The sets in the PSA (D127): each set's number of samples, its values by sample and parameter, the rows N samples take (in order; from a larger set without replacement, the first N of `order(runif(n))`; from a smaller one with replacement, `ceiling(n * runif(N))`), and the uniform numbers they draw, which the EVPPI's standard errors and the EVSI skip
-- `as.data.frame.pex_psa()` [L1213–1235] *(exported S3)*: a row per sample: parameters, then each strategy's discounted costs, QALYs, life years (none from `pex_psa()`; a parameter named as another column refused; the app's *Download samples*)
-- `summary.pex_psa()` [L1265–1308] / `print.pex_psa_summary()` [L1311–1361] (comparisons with the shares of samples in each quadrant, D201) / `.pex_quadrant_shares()` [L1242–1246] (shares by the deterministic comparison's rule) / `.pex_quadrant_words()` [L1250–1257] (a comparison's shares as words)
-- `.pex_psa_model()` [L1040–1076] / `.pex_psa_samples()` [L1080–1127]: `pex_run_psa()`'s two steps: the model the PSA runs with its warnings (a scenario's checked and run once), then the samples and results (D185); `.pex_psa_begin()`: the checks, the base case's run and `.pex_psa_model()`; `.pex_psa_start()` / `.pex_psa_end()`: the samples and prepared model, and the `pex_psa` object from the engine's parts (the website's workers run the middle, D331)
-- `pex_run_psa_scenarios()` [L1394–1437] *(exported)* / `summary.pex_psa_scenarios()` [L1445–1448] / `print.pex_psa_scenarios_summary()` [L1485–1489]: the PSA of the base case and every scenario with one seed; each scenario checked before the first sample; a table by scenario and strategy (means, INMB, P(optimal)) with warnings (D185)
-- `.pex_psa_runs_summary()` [L1454–1476] / `.pex_print_psa_runs()` [L1493–1513]: the summary and print of several PSAs named in a column, shared with the subgroups' (D187)
-- `pex_psa()` [L1598–1729] *(exported)*: a PSA made elsewhere, from tables of costs, effects and parameters (D137): columns taken in order, named by `strategies` or the columns; a `model` list, not a `pex_model`, of strategies, settings, parameters ("fixed" when constant) and no groups; no life years /
-- `.pex_psa_from_samples()` [L1732–1732]: whether a PSA was made by `pex_psa()` (refused by the report, the methods and the budget impact)
-- `pex_convergence()` [L1771–1804] *(exported)*: Running mean INMB of each strategy against the comparator after 1..n PSA samples with its 95% Monte Carlo interval, from cumulative sums of the centred INMB (D57)
-- `.pex_psa_begin()` [L1028–1033]: The model a PSA runs (.pex_psa_model()) after the checks and the base case's run, which stops on errors
-- `.pex_psa_start()` [L1131–1161]: The first part of a PSA (D331): its samples, the notes on sets with fewer samples than the PSA, and the prepared model of `run` (.pex_psa_model())
-- `.pex_psa_end()` [L1185–1209]: The PSA from its start (.pex_psa_start()) and the engine's results of its samples, in parts of consecutive samples
-- `.pex_nmb_best()` [L1237–1237]: The column of each row's highest net monetary benefit (the first on ties)
-- `print.pex_psa_scenarios()` [L1479–1482]: Print method: the summary of each scenario's PSA
-- `.pex_psa_user_draws()` [L1166–1181]: The samples `pm` as the user's function `draws` returns them (survey H37): a numeric matrix of the same rows and columns, of finite numbers, keeping the samples' attributes
+- `pex_sample_parameters()` [L302–381] / `pex_run_psa()` [L935–975] *(exported)*: Seeded PSA in chunks (`cores` for a simulation's samples; `scenario`: the PSA of the scenario's model, with its new warnings, D92; `costs_by_year` of a budget table's years, D94; `sampling = "latin"`, D196); `target_se`: rounds of more samples until the INMB's Monte Carlo standard error is at most the target, item 100)
+- `.pex_apply_constraints()` [L389–412]: samples that break a constraint drawn again (rejection), the redraws counted (item 123)
+- `.pex_psa_only()` [L981–1018]: the model whose PSA samples only chosen parameters (item 124)
+- `.pex_psa_inmb_se()` [L1025–1035]: the largest Monte Carlo standard error of a PSA's mean INMB against the comparator (item 100
+- `.pex_psa_uniforms()` [L419–438] / `.pex_psa_draws()` [L767–772]: The PSA's uniform numbers, independent or a Latin hypercube, and the random numbers a PSA took, which the EVPPI's and EVSI's standard errors start past (D196); antithetic pairs (item 177)
+- `.pex_sobol()` [L446–481]: Randomly shifted Sobol points, n x k, up to 500 dimensions (D299)
+- `.pex_sobol_table` [L488–759]: Joe and Kuo's direction numbers for dimensions 2 to 500 (D299)
+- `.pex_samples_sizes()` [L778–786] / `.pex_samples_sets()` [L791–803] / `.pex_samples_rows()` [L810–814] / `.pex_samples_draws()` [L818–821]: The sets in the PSA (D127): each set's number of samples, its values by sample and parameter, the rows N samples take (in order; from a larger set without replacement, the first N of `order(runif(n))`; from a smaller one with replacement, `ceiling(n * runif(N))`), and the uniform numbers they draw, which the EVPPI's standard errors and the EVSI skip
+- `as.data.frame.pex_psa()` [L1231–1253] *(exported S3)*: a row per sample: parameters, then each strategy's discounted costs, QALYs, life years (none from `pex_psa()`; a parameter named as another column refused; the app's *Download samples*)
+- `summary.pex_psa()` [L1283–1326] / `print.pex_psa_summary()` [L1329–1379] (comparisons with the shares of samples in each quadrant, D201) / `.pex_quadrant_shares()` [L1260–1264] (shares by the deterministic comparison's rule) / `.pex_quadrant_words()` [L1268–1275] (a comparison's shares as words)
+- `.pex_psa_model()` [L1058–1094] / `.pex_psa_samples()` [L1098–1145]: `pex_run_psa()`'s two steps: the model the PSA runs with its warnings (a scenario's checked and run once), then the samples and results (D185); `.pex_psa_begin()`: the checks, the base case's run and `.pex_psa_model()`; `.pex_psa_start()` / `.pex_psa_end()`: the samples and prepared model, and the `pex_psa` object from the engine's parts (the website's workers run the middle, D331)
+- `pex_run_psa_scenarios()` [L1412–1455] *(exported)* / `summary.pex_psa_scenarios()` [L1463–1466] / `print.pex_psa_scenarios_summary()` [L1503–1507]: the PSA of the base case and every scenario with one seed; each scenario checked before the first sample; a table by scenario and strategy (means, INMB, P(optimal)) with warnings (D185)
+- `.pex_psa_runs_summary()` [L1472–1494] / `.pex_print_psa_runs()` [L1511–1531]: the summary and print of several PSAs named in a column, shared with the subgroups' (D187)
+- `pex_psa()` [L1616–1747] *(exported)*: a PSA made elsewhere, from tables of costs, effects and parameters (D137): columns taken in order, named by `strategies` or the columns; a `model` list, not a `pex_model`, of strategies, settings, parameters ("fixed" when constant) and no groups; no life years /
+- `.pex_psa_from_samples()` [L1750–1750]: whether a PSA was made by `pex_psa()` (refused by the report, the methods and the budget impact)
+- `pex_convergence()` [L1793–1840] *(exported)*: Running mean INMB of each strategy against the comparator after 1..n PSA samples with its 95% Monte Carlo interval, from cumulative sums of the centred INMB (D57)
+- `.pex_psa_begin()` [L1046–1051]: The model a PSA runs (.pex_psa_model()) after the checks and the base case's run, which stops on errors
+- `.pex_psa_start()` [L1149–1179]: The first part of a PSA (D331): its samples, the notes on sets with fewer samples than the PSA, and the prepared model of `run` (.pex_psa_model())
+- `.pex_psa_end()` [L1203–1227]: The PSA from its start (.pex_psa_start()) and the engine's results of its samples, in parts of consecutive samples
+- `.pex_nmb_best()` [L1255–1255]: The column of each row's highest net monetary benefit (the first on ties)
+- `print.pex_psa_scenarios()` [L1497–1500]: Print method: the summary of each scenario's PSA
+- `.pex_psa_user_draws()` [L1184–1199]: The samples `pm` as the user's function `draws` returns them (survey H37): a numeric matrix of the same rows and columns, of finite numbers, keeping the samples' attributes
+- `.pex_pair_means()` [L1039–1042]: The means of the complete pairs of antithetic samples (rows 1 and 2, 3 and 4, ...
 
 **`R/pex_evpi_f.R`** — The value of information: CEAC, expected loss, EVPI and EVPPI
-- `pex_voi_by()` [L709–732] *(exported)*: EVPI and EVPPI of each scenario or subgroup PSA (D295)
+- `pex_voi_by()` [L710–733] *(exported)*: EVPI and EVPPI of each scenario or subgroup PSA (D295)
 - `pex_ceac()` [L22–43] (by scenario for `pex_psa_scenarios`, by subgroup for `pex_psa_subgroups`) / `pex_evpi()` [L65–78] *(exported)*
 - `pex_expected_loss()` [L107–126] *(exported)*: expected loss of each strategy per WTP (mean of each sample's best NMB minus its NMB, the EVPI's arithmetic, so the optimal strategy's loss is the EVPI; D66)
 - `.pex_assert_psa()` [L225–229] / `.pex_check_seed()` [L232–239]: a `seed` that is NULL or a whole number in R's range (D108) /
@@ -926,30 +927,30 @@
 - `pex_population()` [L172–197] *(exported)*: People a decision affects, discounted yearly from year 1 undiscounted (Rothery et al. 2020, D56), or continuously as voi's `pop_voi()` (`continuous`, D213)
 - `.pex_check_population()` [L199–204] / `.pex_voi_population()` [L209–223]: multiply per-person EVPI/EVPPI (and the `evpi`/`evppi` attributes of an EVPPI or EVSI) by `population` (also a `se` column) and set the attribute (also used by the app)
 - `pex_evppi()` [L413–554] *(exported)*: EVPPI of each parameter, and of groups given as list elements, by regression on the PSA samples (Strong et al. 2014, D50, D69; five or more by Gaussian process, D93), per person or times `population`; `n_parameters` column; `se = TRUE` adds each estimate's standard error from 1,000 posterior draws after the PSA's uniforms, RNG state restored, NA for a Gaussian process; the seed checked only when given or used (D108); `method` linear or binning (item 171) and calculations as inputs (item 173)
-- `.pex_psa_calculations()` [L617–646] / `.pex_linear_fit()` [L650–655] / `.pex_binned_fit()` [L660–668]: calculations' values per PSA sample (constant over the cycles), the linear and binned EVPPI fits (items 171, 173)
+- `.pex_psa_calculations()` [L617–646] / `.pex_linear_fit()` [L650–655] / `.pex_binned_fit()` [L660–669]: calculations' values per PSA sample (constant over the cycles), the linear and binned EVPPI fits (items 171, 173)
 - `pex_evppi_curve()` [L587–611] *(exported)*: the EVPPI of each parameter or group at each threshold of a range, by `pex_evppi()`, with the EVPI as an attribute (D246)
-- `.pex_evppi_targets()` [L680–689]: Default targets of `pex_evppi()`: every parameter with a distribution, then the model's usable groups the PSA has enough samples for; `left_out` lists groups needing more
-- `.pex_evppi_varying()` [L673–675]: The parameters of a group whose PSA samples vary, which `pex_evppi()` regresses on and the report and methods count to name the method (11.9)
+- `.pex_evppi_targets()` [L681–690]: Default targets of `pex_evppi()`: every parameter with a distribution, then the model's usable groups the PSA has enough samples for; `left_out` lists groups needing more
+- `.pex_evppi_varying()` [L674–676]: The parameters of a group whose PSA samples vary, which `pex_evppi()` regresses on and the report and methods count to name the method (11.9)
 
 **`R/pex_evsi_f.R`** — The expected value of sample information and of sampling (EVSI, ENBS)
-- `pex_evsi()` [L172–365] *(exported)*: EVSI of a study (voi's designs "binary", "trial_binary", "normal_known") for several sizes by regressing the INB on simulated statistics with the EVPPI's fits (Strong et al. 2015, D106); inverse-CDF uniforms after the PSA's own in its seeded stream, RNG state restored; a trial count with < 5 values by level; `se = TRUE`: standard errors from posterior draws after the study's uniforms, the by-level fits sharing one residual variance (D108); attributes `wtp`, `evpi`, `evppi`, `design`, `parameters`, `sd`, `followup`, `rate`, `seed`; designs `survival` and `trial_survival` (D296)
-- `.pex_evsi_groups` [L371–372]: the designs of `pex_evsi()` and their parameters; `.pex_evsi_arms`, their groups of people; `.pex_evsi_sd_designs`, those with a standard deviation (D247); `.pex_evsi_followup_designs` (D296)
-- `.pex_evsi_own_statistic()` [L378–398]: the summary of a study of one's own design for a size, checked (item 233)
-- `.pex_evsi_own_fit()` [L402–418]: the regression of the net benefits on the summary of a study of one's own design
-- `.pex_evsi_labels` [L642–650]: the designs in words, for the card and the methods (D247)
-- `.pex_evsi_design_ok()` [L654–660]: whether an EVSI or ENBS has the standard deviation and follow-up its design needs (D247)
-- `.pex_evsi_statistic()` [L425–446] / `.pex_evsi_fit()` [L452–503]: a study's statistic for a size from the uniforms; the regression on it (trial_binary's by-level fits) (item 142 refactor)
-- `.pex_evsi_loglik()` [L509–531] / `.pex_evsi_importance()` [L537–550] / `.pex_evsi_gaussian()` [L559–580]: the studies' log-likelihoods under each sample; importance sampling; the Gaussian approximation (item 142)
-- `.pex_evsi_mm_setup()` [L588–595] / `.pex_evsi_mm()` [L606–638]: moment matching: datasets, prior draws, SIR posteriors, model runs, rescaled regression (item 142)
-- `pex_enbs()` [L808–934] *(exported)*: Expected net benefit of sampling of each size of a `pex_evsi()` result, or of an EVSI estimated elsewhere (D221; a data frame `n`, `evsi` per person, `se`; `wtp`, voi's `k` rows; `groups`): population EVSI (the EVSI's population or one given, rescaled) minus a setup cost and a cost per person (2n for a trial); class `pex_enbs` with the best size, its ENBS and the sizes within 5%, the EVSI's EVPI (for the population) and seed, its standard errors times the population if it has them (D107, D108); `smooth` adds `enbs_smooth` and the `smooth` curve, the best size read off it (D213); with a 95% interval of either cost, `cost_sd`, `enbs_sd` and `p_worth` (normal; width / 3.92; D109)
-- `.pex_given_evsi()` [L941–987]: an EVSI estimated elsewhere checked and put in `pex_evsi()`'s form for a population of 1, design `"given"`, its `groups`, no EVPI or EVPPI
-- `.pex_study_groups()` [L992–995]: groups of n people in the study (2 in a trial, the given number, else 1)
-- `.pex_enbs_best()` [L1000–1004]: the best size (smallest of ties), its ENBS and the range within 5% of it, a size at the bound included
-- `.pex_enbs_smooth()` [L1012–1043] / `.pex_enbs_smooth_at()` [L1046–1048] / `.pex_enbs_smooth_best()` [L1054–1059]: `smooth = TRUE` (D213): a penalised cr spline of the ENBS on log(n), min(6, sizes - 1) knots, GCV, kept as knots and values; its value at sizes; the best whole number from the smallest size to the largest
-- `print.pex_enbs()` [L1130–1143]: header, study, population and costs, the report's table and best-size text (a changed result prints as a data frame)
-- `.pex_is_enbs()` [L1073–1127]: a whole result (finite columns, sizes of at least 1, valid attributes for print and plot: one or two parameters, single finite threshold and population above 0, costs of 0 or more, sd above 0, standard errors NA or 0 or more; the three columns of uncertain costs together, with a valid interval)
-- `.pex_cost_range_ok()` [L1063–1066]: an interval of two finite numbers of 0 or more that holds its cost
-- `[.pex_enbs` [L1148–1156]: rows or columns of a result are a plain data frame without its attributes
+- `pex_evsi()` [L172–369] *(exported)*: EVSI of a study (voi's designs "binary", "trial_binary", "normal_known") for several sizes by regressing the INB on simulated statistics with the EVPPI's fits (Strong et al. 2015, D106); inverse-CDF uniforms after the PSA's own in its seeded stream, RNG state restored; a trial count with < 5 values by level; `se = TRUE`: standard errors from posterior draws after the study's uniforms, the by-level fits sharing one residual variance (D108); attributes `wtp`, `evpi`, `evppi`, `design`, `parameters`, `sd`, `followup`, `rate`, `seed`; designs `survival` and `trial_survival` (D296)
+- `.pex_evsi_groups` [L375–376]: the designs of `pex_evsi()` and their parameters; `.pex_evsi_arms`, their groups of people; `.pex_evsi_sd_designs`, those with a standard deviation (D247); `.pex_evsi_followup_designs` (D296)
+- `.pex_evsi_own_statistic()` [L382–402]: the summary of a study of one's own design for a size, checked (item 233)
+- `.pex_evsi_own_fit()` [L406–422]: the regression of the net benefits on the summary of a study of one's own design
+- `.pex_evsi_labels` [L646–654]: the designs in words, for the card and the methods (D247)
+- `.pex_evsi_design_ok()` [L658–664]: whether an EVSI or ENBS has the standard deviation and follow-up its design needs (D247)
+- `.pex_evsi_statistic()` [L429–450] / `.pex_evsi_fit()` [L456–507]: a study's statistic for a size from the uniforms; the regression on it (trial_binary's by-level fits) (item 142 refactor)
+- `.pex_evsi_loglik()` [L513–535] / `.pex_evsi_importance()` [L541–554] / `.pex_evsi_gaussian()` [L563–584]: the studies' log-likelihoods under each sample; importance sampling; the Gaussian approximation (item 142)
+- `.pex_evsi_mm_setup()` [L592–599] / `.pex_evsi_mm()` [L610–642]: moment matching: datasets, prior draws, SIR posteriors, model runs, rescaled regression (item 142)
+- `pex_enbs()` [L812–938] *(exported)*: Expected net benefit of sampling of each size of a `pex_evsi()` result, or of an EVSI estimated elsewhere (D221; a data frame `n`, `evsi` per person, `se`; `wtp`, voi's `k` rows; `groups`): population EVSI (the EVSI's population or one given, rescaled) minus a setup cost and a cost per person (2n for a trial); class `pex_enbs` with the best size, its ENBS and the sizes within 5%, the EVSI's EVPI (for the population) and seed, its standard errors times the population if it has them (D107, D108); `smooth` adds `enbs_smooth` and the `smooth` curve, the best size read off it (D213); with a 95% interval of either cost, `cost_sd`, `enbs_sd` and `p_worth` (normal; width / 3.92; D109)
+- `.pex_given_evsi()` [L945–991]: an EVSI estimated elsewhere checked and put in `pex_evsi()`'s form for a population of 1, design `"given"`, its `groups`, no EVPI or EVPPI
+- `.pex_study_groups()` [L996–999]: groups of n people in the study (2 in a trial, the given number, else 1)
+- `.pex_enbs_best()` [L1004–1008]: the best size (smallest of ties), its ENBS and the range within 5% of it, a size at the bound included
+- `.pex_enbs_smooth()` [L1016–1047] / `.pex_enbs_smooth_at()` [L1050–1052] / `.pex_enbs_smooth_best()` [L1058–1063]: `smooth = TRUE` (D213): a penalised cr spline of the ENBS on log(n), min(6, sizes - 1) knots, GCV, kept as knots and values; its value at sizes; the best whole number from the smallest size to the largest
+- `print.pex_enbs()` [L1134–1147]: header, study, population and costs, the report's table and best-size text (a changed result prints as a data frame)
+- `.pex_is_enbs()` [L1077–1131]: a whole result (finite columns, sizes of at least 1, valid attributes for print and plot: one or two parameters, single finite threshold and population above 0, costs of 0 or more, sd above 0, standard errors NA or 0 or more; the three columns of uncertain costs together, with a valid interval)
+- `.pex_cost_range_ok()` [L1067–1070]: an interval of two finite numbers of 0 or more that holds its cost
+- `[.pex_enbs` [L1152–1160]: rows or columns of a result are a plain data frame without its attributes
 
 **`R/pex_dsa_f.R`** — Deterministic analyses: DSA, tornado, threshold, one-way, two-way, scenarios
 - `pex_run_dsa()` [L48–184] / `pex_tornado()` [L212–275] / `pex_dsa_fill_ranges()` [L317–346] *(exported)*
@@ -973,31 +974,31 @@
 
 **`R/pex_calibrate_f.R`** — Calibration of parameters to targets (D101)
 - `pex_calibrate()` [L212–538] *(exported)*: Checks the parameters, method (Brent for one, else Nelder-Mead), bounds (Brent: DSA range, either order), targets and starts; runs only the strategies with targets; each evaluation is one engine run with `keep_trace` (shares joined by straight lines between boundaries); `feasible_shares()`: a point outside the bounds, not allowed by a distribution or where the model stops is infinite (Brent: the largest number, as `optimize()` would) and counted as infeasible; `stats::optim()` per start; warnings for searches that fail or do not converge, for Brent meeting infeasible values, and for values at or near a bound or the edge of the feasible values; `method = "SIR"` goes to `.pex_calibrate_sir()` (D205)
-- `.pex_calibrate_sir()` [L552–882]: Bayesian calibration by SIR (D205; targets' `low`/`high` and `prior` kept, D207), IMIS or MCMC (D298; priors' densities with the Gaussian copula; `sir` or `mcmc` diagnostics): `control` n_sim, n_post, seed (IMIS n_round, rounds; MCMC chains); refuses fixed, set and Dirichlet parameters; prior samples from `pex_sample_parameters()`, outside the bounds weigh 0; runs in chunks (a stopped chunk again one sample at a time); normal likelihood with precision = weight; resamples the posterior; warns when every weight is 1 or the effective sample size is below 100
-- `.pex_trunc_cdf()` [L925–930]: The distribution function of a truncated distribution before its cut (D329)
+- `.pex_calibrate_sir()` [L552–886]: Bayesian calibration by SIR (D205; targets' `low`/`high` and `prior` kept, D207), IMIS or MCMC (D298; priors' densities with the Gaussian copula; `sir` or `mcmc` diagnostics): `control` n_sim, n_post, seed (IMIS n_round, rounds; MCMC chains); refuses fixed, set and Dirichlet parameters; prior samples from `pex_sample_parameters()`, outside the bounds weigh 0; runs in chunks (a stopped chunk again one sample at a time); normal likelihood with precision = weight; resamples the posterior; warns when every weight is 1 or the effective sample size is below 100
+- `.pex_trunc_cdf()` [L929–934]: The distribution function of a truncated distribution before its cut (D329)
 
-- `.pex_log_density()` [L934–978]: Log density of a parameter's distribution, as `.pex_quantile()` draws it (D298)
-- `.pex_cdf()` [L886–921]: Distribution function of a parameter's distribution (D298)
-- `.pex_target_shares()` [L999–1007]: The shares at the targets of every run (runs x targets) from the engine's traces
-- `.pex_des_target_shares()` [L985–997]: a simulation's shares at the targets from its state trace (D326)
-- `.pex_posterior_in()` [L1012–1026] / `.pex_use_calibration()` [L1032–1049]: The set of a model that holds a Bayesian calibration's posterior (or NA); the model with the calibrated values and, for SIR, the posterior as a set ("Calibration", or the first such name not taken)
-- `.pex_by_parameter()` [L1053–1066]: A value per parameter from NULL, a vector in their order, or one named by some of them
-- `.pex_start_values()` [L1069–1100]: The starts as a matrix with a row per search
-- `.pex_calibration_fit()` [L1109–1129]: a calibration's measure of fit: weighted squared differences, binomial deviances for counts (D250)
-- `.pex_calibration_targets()` [L1133–1153]: Checks the targets (strategy, state, time within the horizon, share 0 to 1, weight >= 0 with one above 0), row messages
-- `.pex_value_fits()` [L1343–1359]: TRUE where a value passes its distribution's value checks that stop the model (beta strictly in (0, 1) with SE^2 < v(1 - v), gamma/lognormal > 0, triangular within min/max)
-- `.pex_convergence_text()` [L1362–1370]: Why `optim()` stopped without converging
-- `print.pex_calibration()` [L1373–1413]: Parameters, targets with the shares at the start and calibrated, the sum and evaluations, a table of the searches when there are several
-- `.pex_model_targets()` [L1156–1164] / `.pex_usable_targets()` [L1168–1176] / `.pex_target_problems()` [L1187–1218] / `.pex_row_problems()` [L1179–1181] / `.pex_join_problems()` [L1222–1227]: The model's targets for `pex_calibrate()` (a blank weight is 1), each row's problem, row messages; a matrix of problems (a column per kind) joined per row
-- `.pex_parse_starts()` [L1232–1239] / `.pex_calibration_parameters()` [L1245–1287] / `.pex_section_starts()` [L1292–1298]: Starts as numbers (blank: none; NULL when not numbers); the parameters to calibrate with each row's problem, problems by kind (parameter, bounds, starts, outside, count: arguments of `pex_calibrate()` replace the last four) and starts; the starts as a matrix (a row per search, one start repeated)
+- `.pex_log_density()` [L938–982]: Log density of a parameter's distribution, as `.pex_quantile()` draws it (D298)
+- `.pex_cdf()` [L890–925]: Distribution function of a parameter's distribution (D298)
+- `.pex_target_shares()` [L1003–1011]: The shares at the targets of every run (runs x targets) from the engine's traces
+- `.pex_des_target_shares()` [L989–1001]: a simulation's shares at the targets from its state trace (D326)
+- `.pex_posterior_in()` [L1016–1030] / `.pex_use_calibration()` [L1036–1053]: The set of a model that holds a Bayesian calibration's posterior (or NA); the model with the calibrated values and, for SIR, the posterior as a set ("Calibration", or the first such name not taken)
+- `.pex_by_parameter()` [L1057–1070]: A value per parameter from NULL, a vector in their order, or one named by some of them
+- `.pex_start_values()` [L1073–1104]: The starts as a matrix with a row per search
+- `.pex_calibration_fit()` [L1113–1133]: a calibration's measure of fit: weighted squared differences, binomial deviances for counts (D250)
+- `.pex_calibration_targets()` [L1137–1157]: Checks the targets (strategy, state, time within the horizon, share 0 to 1, weight >= 0 with one above 0), row messages
+- `.pex_value_fits()` [L1347–1363]: TRUE where a value passes its distribution's value checks that stop the model (beta strictly in (0, 1) with SE^2 < v(1 - v), gamma/lognormal > 0, triangular within min/max)
+- `.pex_convergence_text()` [L1366–1374]: Why `optim()` stopped without converging
+- `print.pex_calibration()` [L1377–1417]: Parameters, targets with the shares at the start and calibrated, the sum and evaluations, a table of the searches when there are several
+- `.pex_model_targets()` [L1160–1168] / `.pex_usable_targets()` [L1172–1180] / `.pex_target_problems()` [L1191–1222] / `.pex_row_problems()` [L1183–1185] / `.pex_join_problems()` [L1226–1231]: The model's targets for `pex_calibrate()` (a blank weight is 1), each row's problem, row messages; a matrix of problems (a column per kind) joined per row
+- `.pex_parse_starts()` [L1236–1243] / `.pex_calibration_parameters()` [L1249–1291] / `.pex_section_starts()` [L1296–1302]: Starts as numbers (blank: none; NULL when not numbers); the parameters to calibrate with each row's problem, problems by kind (parameter, bounds, starts, outside, count: arguments of `pex_calibrate()` replace the last four) and starts; the starts as a matrix (a row per search, one start repeated)
 - `.pex_calibration_sections`: the sections of the calibration's warnings, which scenario, scenario PSA and subgroup runs leave out
-- `.pex_check_calibration()` [L1306–1323] / `.pex_target_cells()` [L1328–1336]: `pex_validate()`'s warnings about calibration rows and about no target weighing above 0 (cohort models); the cycle boundaries and weights joining a target's share
-- `.pex_calibration_tables()` [L1419–1456] / `.pex_calibration_align()` [L1460–1463] / `.pex_calibration_sentence()` [L1467–1526]: A calibration's tables (parameters, targets, searches; infinite bounds "none") and sentence, shared by print, the app, the report and the methods
-- `.pex_calibration_matches()` [L1532–1549] / `.pex_uses_calibration()` [L1552–1556] / `.pex_calibration_use_sentence()` [L1558–1574]: A calibration of this version of the model, the calibrated values aside and both calibration sections unchanged; whether the base case uses them exactly
-- `.pex_targets_table()` [L1578–1587] / `.pex_targets_sum()` [L1589–1593] / `.pex_targets_note`: The comparison with the targets as the app and the report show it
-- `.pex_fit_words()` [L1598–1602]: the name of the measure of fit, with binomial deviances when a target is a count (D250)
-- `pex_compare_targets()` [L1633–1664] / `pex_plot_calibration()` [L1743–1872] *(exported)*: The base case's shares at the model's usable targets; a panel per state with targets (lines per strategy, dashed at the start of a calibration, targets as ringed points; a Bayesian calibration's 95% posterior predictive intervals as bars; `show = "parameters"` hands over to `.pex_plot_posteriors()`, D207); `show = "trace"`/`"autocorrelation"` of MCMC chains via `.pex_plot_chains()` [L1669–1704] (item 180)
-- `.pex_plot_posteriors()` [L1877–1922]: a Bayesian calibration's parameters: a panel each with the prior (grey) and posterior densities on common bins and the posterior mean; returns each one's prior and posterior mean and percentiles (D207)
+- `.pex_check_calibration()` [L1310–1327] / `.pex_target_cells()` [L1332–1340]: `pex_validate()`'s warnings about calibration rows and about no target weighing above 0 (cohort models); the cycle boundaries and weights joining a target's share
+- `.pex_calibration_tables()` [L1423–1460] / `.pex_calibration_align()` [L1464–1467] / `.pex_calibration_sentence()` [L1471–1530]: A calibration's tables (parameters, targets, searches; infinite bounds "none") and sentence, shared by print, the app, the report and the methods
+- `.pex_calibration_matches()` [L1536–1553] / `.pex_uses_calibration()` [L1556–1560] / `.pex_calibration_use_sentence()` [L1562–1578]: A calibration of this version of the model, the calibrated values aside and both calibration sections unchanged; whether the base case uses them exactly
+- `.pex_targets_table()` [L1582–1591] / `.pex_targets_sum()` [L1593–1597] / `.pex_targets_note`: The comparison with the targets as the app and the report show it
+- `.pex_fit_words()` [L1602–1606]: the name of the measure of fit, with binomial deviances when a target is a count (D250)
+- `pex_compare_targets()` [L1637–1668] / `pex_plot_calibration()` [L1747–1876] *(exported)*: The base case's shares at the model's usable targets; a panel per state with targets (lines per strategy, dashed at the start of a calibration, targets as ringed points; a Bayesian calibration's 95% posterior predictive intervals as bars; `show = "parameters"` hands over to `.pex_plot_posteriors()`, D207); `show = "trace"`/`"autocorrelation"` of MCMC chains via `.pex_plot_chains()` [L1673–1708] (item 180)
+- `.pex_plot_posteriors()` [L1881–1926]: a Bayesian calibration's parameters: a panel each with the prior (grey) and posterior densities on common bins and the posterior mean; returns each one's prior and posterior mean and percentiles (D207)
 
 **`R/pex_data_tools_f.R`** — Transitions from patient records and forecasts (items 192-194; D362)
 - `.pex_safe_id()` [L5–9], `.pex_add_rows()` [L13–36], `.pex_replace_transitions()` [L39–44]: names for parameters from states; parameters and calculations added; a state's transitions replaced
@@ -1030,19 +1031,19 @@
 - `pex_outcomes()` [L47–114] *(exported)*: Each strategy's total of each outcome and the incremental analysis of `pex_icer()` with the outcome (sign changed when fewer are better) as the effect; from a PSA, means and 95% intervals of the totals and their differences from the comparator
 - `.pex_cost_consequence_table()` [L154–175] / `.pex_outcome_table()` [L179–190] / `.pex_outcome_caption()` [L194–203]: The cost-consequence table (costs by category when several, QALYs, life years, each outcome) and one outcome's table, formatted, with its caption
 - `.pex_report_outcomes()` [L207–234]: The report's (and the app's) section of the outcomes: the cost-consequence table, then each outcome's incremental analysis
-- `pex_nnt()` [L273–319] *(exported)*: Absolute risk reduction and number needed to treat at chosen years (D263)
-- `.pex_nnt_rows()` [L324–336]: Each strategy's risk, the comparator's, the ARR and the NNT
-- `.pex_nnt_table()` [L340–351]: The NNT's table in per cent with the number to treat or harm
-- `.pex_report_nnt()` [L356–370]: The report's section of the NNT for dying (D263)
-- `pex_implementation()` [L406–454] *(exported)*: Value of perfect implementation beside the EVPI (D266)
-- `pex_health_displaced()` [L485–510] *(exported)*: QALYs displaced by the budget impact and NICE's test (D267)
-- `.pex_displaced_table()` / `.pex_displaced_text()` [L514–530]: The health displaced's table and sentence
-- `pex_input_map()` [L554–645] *(exported)*: The formulas that use each input, directly or through calculations; unused inputs (D271)
-- `pex_add_dalys()` [L674–713] *(exported)*: DALYs as an outcome counted in its own units (D279)
-- `pex_cost_benefit()` [L742–798] *(exported)*: Investment, savings, net benefit, benefit-cost ratio, return and payback year (D280)
-- `pex_by_year()` [L823–850] *(exported)*: Per-cycle results added up by year, with the trace at year ends (D291)
-- `.pex_date_at()` [L854–862]: the dates some years after a start date, whole years by the calendar (item 221)
-- `pex_patient_spread()` [L879–905] *(exported)*: Percentiles of each patient's costs, QALYs and life years in a simulation or microsimulation (D305)
+- `pex_nnt()` [L274–323] *(exported)*: Absolute risk reduction and number needed to treat at chosen years (D263)
+- `.pex_nnt_rows()` [L329–342]: Each strategy's risk, the comparator's, the ARR and the NNT
+- `.pex_nnt_table()` [L346–360]: The NNT's table in per cent with the number to treat or harm
+- `.pex_report_nnt()` [L365–379]: The report's section of the NNT for dying (D263)
+- `pex_implementation()` [L415–463] *(exported)*: Value of perfect implementation beside the EVPI (D266)
+- `pex_health_displaced()` [L494–519] *(exported)*: QALYs displaced by the budget impact and NICE's test (D267)
+- `.pex_displaced_table()` / `.pex_displaced_text()` [L523–539]: The health displaced's table and sentence
+- `pex_input_map()` [L563–654] *(exported)*: The formulas that use each input, directly or through calculations; unused inputs (D271)
+- `pex_add_dalys()` [L683–722] *(exported)*: DALYs as an outcome counted in its own units (D279)
+- `pex_cost_benefit()` [L751–807] *(exported)*: Investment, savings, net benefit, benefit-cost ratio, return and payback year (D280)
+- `pex_by_year()` [L832–859] *(exported)*: Per-cycle results added up by year, with the trace at year ends (D291)
+- `.pex_date_at()` [L863–871]: the dates some years after a start date, whole years by the calendar (item 221)
+- `pex_patient_spread()` [L888–914] *(exported)*: Percentiles of each patient's costs, QALYs and life years in a simulation or microsimulation (D305)
 - `.pex_counted_outcomes()` [L141–149]: Each run's totals of the outcomes counted in their own units, as they are counted (D255
 - `.pex_natural_list()` [L121–134]: The outcomes that a model counts in their own units, with whether fewer or more of each are better (D255, L34): those of a Markov or partitioned survival model or a tree (`natural_outcomes`), or a ..
 
@@ -1259,13 +1260,13 @@
 **`R/pex_docx_f.R`** — Word documents of the report and the methods, with base R only (D212)
 - `.pex_doc_format()` [L17–35]: A document's format from `format` or its file's extension (.html/.htm, .docx), else the default; refused formats named
 - `.pex_html_entities` / `.pex_html_decode()` [L39–77]: Named and numeric character references to characters (unknown ones, and code points XML cannot hold, kept as written)
-- `.pex_docx_text()` [L81–84] / `.pex_docx_run()` [L88–105] / `.pex_docx_par()` [L107–111]: Escaped text without XML's forbidden control characters; a run (link, code font, bold, italic, sub/superscript); a paragraph of a style
-- `.pex_docx_table()` [L118–163]: A table across the page, rows kept whole, header rows repeated, columns at least as wide as their longest word; a paragraph after it
-- `.pex_docx_picture()` [L167–183] / `.pex_png_size()` [L186–189]: An inline image paragraph (EMU sizes); a PNG's size from its IHDR
-- `.pex_docx()` [L195–389]: HTML of the report or methods (headings, p classes meta/eq/empty, lists, tables, links, data-URI PNGs, inline SVG) to the parts of a .docx, zipped
-- `.pex_docx_style()` [L391–396] / `.pex_docx_styles` / `.pex_docx_numbering`: Styles (Title, headings 1–3, Caption, Note, Equation, Table Text, List Bullet, Hyperlink) and the bullet list
-- `.pex_zip_raw()` [L455–492]: Files to a zip archive, each deflated by R's gzip connection (deflate data and CRC-32 from the gzip stream); a part may be a list of pieces (D227); 2 GB or more refused
-- `.pex_svg_png()` [L498–597] / `.pex_svg_path()` [L602–634]: A diagram's SVG (rect, circle, line, path of M/L/Q/C/Z, text; class styles) drawn with base graphics into a PNG
+- `.pex_docx_text()` [L84–86] / `.pex_docx_run()` [L90–107] / `.pex_docx_par()` [L109–113]: Escaped text without XML's forbidden control characters; a run (link, code font, bold, italic, sub/superscript); a paragraph of a style
+- `.pex_docx_table()` [L120–165]: A table across the page, rows kept whole, header rows repeated, columns at least as wide as their longest word; a paragraph after it
+- `.pex_docx_picture()` [L169–185] / `.pex_png_size()` [L188–191]: An inline image paragraph (EMU sizes); a PNG's size from its IHDR
+- `.pex_docx()` [L197–391]: HTML of the report or methods (headings, p classes meta/eq/empty, lists, tables, links, data-URI PNGs, inline SVG) to the parts of a .docx, zipped
+- `.pex_docx_style()` [L393–398] / `.pex_docx_styles` / `.pex_docx_numbering`: Styles (Title, headings 1–3, Caption, Note, Equation, Table Text, List Bullet, Hyperlink) and the bullet list
+- `.pex_zip_raw()` [L457–494]: Files to a zip archive, each deflated by R's gzip connection (deflate data and CRC-32 from the gzip stream); a part may be a list of pieces (D227); 2 GB or more refused
+- `.pex_svg_png()` [L500–599] / `.pex_svg_path()` [L604–636]: A diagram's SVG (rect, circle, line, path of M/L/Q/C/Z, text; class styles) drawn with base graphics into a PNG
 
 **`R/pex_xlsx_f.R`** — Excel workbooks of a model and its results, base R only (D227)
 - `pex_write_xlsx()` [L279–379] *(exported)*: checks `file` and the analyses, runs the model, writes the workbook
@@ -1799,8 +1800,8 @@
 
 **`R/pex_fit_survival_tools_f.R`** — Fitted curves' methods, averages, piecewise curves, the PH test, the selection report, bootstrap and RPSFTM
 - `pex_bootstrap_fit()` [L1176–1252] / `print.pex_bootstrap()` [L1255–1261] *(exported)*: A curve refitted to resamples of the patients within groups; samples for the PSA and SEs beside the normal approximation (D303); `also` refits other endpoints on the same resamples (item 179)
-- `pex_rpsftm()` [L1309–1395] / `print.pex_rpsftm()` [L1398–1407] *(exported)*: RPSFTM adjustment for treatment switching: psi by log-rank g-estimation, interval, recensoring, adjusted times (D304)
-- `.pex_logrank_z()` [L1412–1423]: Base-R log-rank statistic of a group (D304)
+- `pex_rpsftm()` [L1309–1401] / `print.pex_rpsftm()` [L1404–1418] *(exported)*: RPSFTM adjustment for treatment switching: psi by log-rank g-estimation, interval, recensoring, adjusted times (D304)
+- `.pex_logrank_z()` [L1423–1434]: Base-R log-rank statistic of a group (D304)
 - `pex_average_curves()` [L464–561] *(exported)*: one curve whose survival is the weighted mean of fitted curves, AIC or BIC weights (D253)
 - `pex_add_curve_scenarios()` [L595–641] *(exported)*: a scenario for each curve of an average, that curve alone (D254), or every combination of several averages (item 167)
 - `.pex_pw_split()` [L648–653]: Each interval's events and time at risk
@@ -1836,17 +1837,17 @@
 - `pex_plot_frame()` [L554–570] *(exported)*: a title and axis ranges of one's own for the plots drawn afterwards (option `pexeasy.plot_frame`, read by `.pex_frame()`, L45)
 
 **`R/pex_report_analyses_f.R`** — The report's results and analyses sections
-- `.pex_report_replicate()` [L6] (Monte Carlo error: table and ICER plots) / `.pex_report_results()` [L32] / `.pex_report_by_state()` [L83] (the discounted tables with shares, then the undiscounted life years as clinical outcomes, D199) / `.pex_report_survival()` [L171] / `.pex_report_horizon()` [L519] / `.pex_report_dsa()` [L531] / `.pex_report_threshold()` [L565] / `.pex_report_twoway()` [L613] (after a two-way PSA, the probability map of the base case's optimal strategy, D203) / `.pex_report_oneway()` [L587] (sentences, bars, every strategy's NMB for parameters that change the optimal strategy; D198) / `.pex_report_scenarios()` [L643] / `.pex_report_psa()` [L769] (`.pex_report_psa_scenario()` [L1038]: the scenario's changes and warnings; `.pex_report_psa_sets()` [L1028]: how the sets of samples were drawn and which repeated samples, D127) / `.pex_report_convergence()` [L1321]: Report sections (`.pex_survival_table()` and `.pex_survival_note` are shared with the app; the PSA section ranks parameters by EVPPI, per person or for a population, and ends with the convergence plot and Monte Carlo standard errors) / `.pex_by_state_text()` [L113] (a table of `pex_by_state()` as text for the app and the report, the shares to one decimal, D197)
+- `.pex_report_replicate()` [L6] (Monte Carlo error: table and ICER plots) / `.pex_report_results()` [L32] / `.pex_report_by_state()` [L83] (the discounted tables with shares, then the undiscounted life years as clinical outcomes, D199) / `.pex_report_survival()` [L171] / `.pex_report_horizon()` [L519] / `.pex_report_dsa()` [L531] / `.pex_report_threshold()` [L565] / `.pex_report_twoway()` [L613] (after a two-way PSA, the probability map of the base case's optimal strategy, D203) / `.pex_report_oneway()` [L587] (sentences, bars, every strategy's NMB for parameters that change the optimal strategy; D198) / `.pex_report_scenarios()` [L643] / `.pex_report_psa()` [L769] (`.pex_report_psa_scenario()` [L1041]: the scenario's changes and warnings; `.pex_report_psa_sets()` [L1031]: how the sets of samples were drawn and which repeated samples, D127) / `.pex_report_convergence()` [L1324]: Report sections (`.pex_survival_table()` and `.pex_survival_note` are shared with the app; the PSA section ranks parameters by EVPPI, per person or for a population, and ends with the convergence plot and Monte Carlo standard errors) / `.pex_by_state_text()` [L113] (a table of `pex_by_state()` as text for the app and the report, the shares to one decimal, D197)
 - `.pex_observed_table()` [L154–159] / `.pex_observed_note`: The comparison with observed survival as shown in the app and the report
 - `.pex_report_targets()` [L193–205] / `.pex_calibration_plot_height()` [L209–212] / `.pex_report_calibration()` [L214–246]: The comparison with the targets in the results; plot height by states; the Calibration section (sentence, use, warnings, tables, plot)
 - `.pex_budget_table()` / `.pex_budget_strategy_table()` / `.pex_budget_category_table()` [L250–271] / `.pex_budget_note`: Budget impact tables as shown in the app and the report; `.pex_budget_outcomes_table()` / `.pex_budget_states_table()` [L276–296]: life years and QALYs of each year, people in each state at each year's end (D206); `.pex_report_budget()` [L397–456]: report section (or why the budget impact cannot be shown); `.pex_report_severity()` [L63–78]: the severity section when `general_qalys` is set (D223); `.pex_budget_psa_table()` [L316–327] / `.pex_budget_psa_note`: the budget impact of a PSA's samples as a table; `.pex_analysis_budget()` [L365–374]: the budget impact of a PSA or a scenario analysis with the model's current budget table (or the sentence that says why not); `.pex_report_psa_budget()` [L379–395]: its part of the report's PSA section; `.pex_budget_scenarios_table()` [L338–345] / `.pex_budget_scenarios_notes()` [L348–352] / `.pex_budget_scenarios_note`: the budget impact of each scenario as a table, the runs not computed, the note (app and report); `.pex_report_scenarios_budget()` [L694–713]: its part of the report's scenario section (D95); `.pex_scenario_checks_shown()` [L686–689]: the scenarios' warnings without the budget table's, which may be stale (report and app)
 - `.pex_budget_problem()` [L502–517]: Why the budget impact cannot be computed (`see`: where the checks are, "Checks" in the report), or NULL; `.pex_price_changes_table()` [L481–486]: the price changes as a table; `.pex_price_changes_note`, `.pex_budget_table_scenarios_note`: their notes (D214); `.pex_budget_prevalent_rows_table()` [L461–465] / `.pex_budget_prevalent_table()` [L467–472] / `.pex_budget_prevalent_note`: the people already in a state at the start as a table, their yearly costs, the note (D222)
-- `.pex_evppi_note()` [L1062–1104]: Note under the EVPPI: groups left out for want of samples, estimates more than 1% above the EVPI and groups more than 1% below one of their parameters
-- `.pex_report_evsi()` [L911–952]: The report's value of a study (or of studies) part of the PSA section, after the EVPPI: each study rescaled to the report's population, its plot and table; `.pex_study_groups_text()` [L1143–1147]: " (two groups of each size)" or as many as the study has, "" for one group; `.pex_evsi_study()` [L1107–1139] / `.pex_evsi_note()` [L1154–1193] / `.pex_evsi_table()` [L1212–1225]: the study in words, the note (EVPPI of 0, estimates more than 1% above the EVPPI or below a smaller study's; none for a population of 0) and the table (people, EVSI, a standard error if given, share of the EVPPI), shared with the app; `.pex_evppi_table()` [L1198–1207]: the EVPPI table of the report and the app (parameter or group, description, per person or population, a standard error if given)
+- `.pex_evppi_note()` [L1065–1107]: Note under the EVPPI: groups left out for want of samples, estimates more than 1% above the EVPI and groups more than 1% below one of their parameters
+- `.pex_report_evsi()` [L914–955]: The report's value of a study (or of studies) part of the PSA section, after the EVPPI: each study rescaled to the report's population, its plot and table; `.pex_study_groups_text()` [L1146–1150]: " (two groups of each size)" or as many as the study has, "" for one group; `.pex_evsi_study()` [L1110–1142] / `.pex_evsi_note()` [L1157–1196] / `.pex_evsi_table()` [L1215–1228]: the study in words, the note (EVPPI of 0, estimates more than 1% above the EVPPI or below a smaller study's; none for a population of 0) and the table (people, EVSI, a standard error if given, share of the EVPPI), shared with the app; `.pex_evppi_table()` [L1201–1210]: the EVPPI table of the report and the app (parameter or group, description, per person or population, a standard error if given)
 - `.pex_report_subgroups()` [L718–762]: the report's Subgroups section (subgroups, changes, each strategy's plot and table, or the results per person with one strategy, warnings)
 - `.pex_survival_table()` [L127–137]: The survival summary as shown in the app and the report
-- `.pex_report_enbs()` [L956–1024]: The report's net benefit of a study (or of studies) after the value of a study: each study, its costs, best size or none worth its cost, the EVSI note, plot and table; `.pex_cost_text()` [L1228–1228] / `.pex_enbs_costs_text()` [L1255–1260] / `.pex_enbs_best_text()` [L1267–1298] / `.pex_enbs_table()` [L1301–1313]: a cost in money (pence unless whole), the costs sentence (both groups of a trial), the best size with the sizes nearly as good or none worth its cost, and the table (people, population EVSI, study cost, ENBS, a standard error if given, the ENBS's standard deviation and the probability worth its cost with intervals), shared with the app and `print.pex_enbs()`; `.pex_enbs_cost()` [L1245–1251]: a cost with its 95% interval; `.pex_pct()` [L1234–1241]: whole percents, ">99%"/"<1%" unless exactly certain; `.pex_se_ok()` [L1317–1319]: no standard errors, or numbers each NA or finite and 0 or more
-- `.pex_report_evppi_curve()` [L888–908]: The EVPPI across a range of thresholds from pex_evppi_curve() (D246), for the report's population: its plot, and the largest value and where it is
+- `.pex_report_enbs()` [L959–1027]: The report's net benefit of a study (or of studies) after the value of a study: each study, its costs, best size or none worth its cost, the EVSI note, plot and table; `.pex_cost_text()` [L1231–1231] / `.pex_enbs_costs_text()` [L1258–1263] / `.pex_enbs_best_text()` [L1270–1301] / `.pex_enbs_table()` [L1304–1316]: a cost in money (pence unless whole), the costs sentence (both groups of a trial), the best size with the sizes nearly as good or none worth its cost, and the table (people, population EVSI, study cost, ENBS, a standard error if given, the ENBS's standard deviation and the probability worth its cost with intervals), shared with the app and `print.pex_enbs()`; `.pex_enbs_cost()` [L1248–1254]: a cost with its 95% interval; `.pex_pct()` [L1237–1244]: whole percents, ">99%"/"<1%" unless exactly certain; `.pex_se_ok()` [L1320–1322]: no standard errors, or numbers each NA or finite and 0 or more
+- `.pex_report_evppi_curve()` [L888–911]: The EVPPI across a range of thresholds from pex_evppi_curve() (D246), for the report's population: its plot, and the largest value and where it is
 
 **`R/pex_des_curve_f.R`** — Draws from fitted curves in simulations, `qcurve()` and `hcurve()` (L42, L48)
 - `.pex_curve_cumhaz()` [L85–92]: The cumulative hazard H(t) of a curve with its cure fraction (mixture or not)

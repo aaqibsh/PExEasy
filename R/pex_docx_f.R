@@ -78,9 +78,11 @@
 
 # Text for the XML of a Word document: escaped, without the characters that
 # XML 1.0 cannot hold (the control characters, and U+FFFE and U+FFFF, D417).
+# The two are written as characters, which marks the pattern as UTF-8, so that
+# it reads in UTF-8 whatever the text (\\x{FFFE} does not read for text in
+# ASCII).
 .pex_docx_text <- function(x) {
-  .pex_xml(gsub("[\\x01-\\x08\\x0B\\x0C\\x0E-\\x1F\\x{FFFE}\\x{FFFF}]", "", enc2utf8(x),
-                perl = TRUE))
+  .pex_xml(gsub("[\\x01-\\x08\\x0B\\x0C\\x0E-\\x1F\uFFFE\uFFFF]", "", enc2utf8(x), perl = TRUE))
 }
 
 # A run of text with the formatting `fmt` (counts of open b, i, sub, sup

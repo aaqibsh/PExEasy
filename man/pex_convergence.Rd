@@ -29,7 +29,11 @@ samples are drawn. For each strategy other than the comparator, this
 gives the mean incremental net monetary benefit (INMB) of the first 1, 2,
 ..., n samples with its 95\% Monte Carlo interval: the mean plus or minus
 1.96 times the standard deviation of those samples divided by the square
-root of their number. When the mean no longer drifts and the interval is
+root of their number (for antithetic samples, whose two of a pair are not
+independent, the standard deviation of the pairs' means divided by the
+square root of the number of pairs; for Latin hypercube and Sobol samples
+the interval is wider than their true precision, so it errs on the side of
+more samples). When the mean no longer drifts and the interval is
 narrow compared with it (or clearly on one side of 0), more samples would
 not change the conclusion. The interval describes the precision of the
 mean only, not the uncertainty in the parameters, which the

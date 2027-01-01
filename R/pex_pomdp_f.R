@@ -126,9 +126,13 @@ pex_pomdp <- function(model, observe, wtp = NULL, strategies = NULL, default = N
   ob <- .pex_policy_observe(observe, states, prep$dead, st$strategies,
                             st$model$strategies$name, fn)
   Ob <- ob$matrices
-  restore <- .pex_keep_random()
-  on.exit(restore(), add = TRUE)
-  if (!is.null(seed)) set.seed(seed)
+  # The session's random numbers are kept only when a seed replaces them:
+  # without one, they go on, so that the next run draws others (D417).
+  if (!is.null(seed)) {
+    restore <- .pex_keep_random()
+    on.exit(restore(), add = TRUE)
+    set.seed(seed)
+  }
   rw <- st$rw
   wtp <- st$wtp
   m0 <- st$m0
@@ -287,9 +291,13 @@ pex_rl <- function(model, wtp = NULL, episodes = 20000, batch = 1000, explore = 
     ev <- .pex_mdp_evaluate(rw, m0, t(pol), states)
     wtp * ev$qaly - ev$cost
   }
-  restore <- .pex_keep_random()
-  on.exit(restore(), add = TRUE)
-  if (!is.null(seed)) set.seed(seed)
+  # The session's random numbers are kept only when a seed replaces them:
+  # without one, they go on, so that the next run draws others (D417).
+  if (!is.null(seed)) {
+    restore <- .pex_keep_random()
+    on.exit(restore(), add = TRUE)
+    set.seed(seed)
+  }
   # Visits by cycle, state and strategy, and moves to the next state.
   cnt <- matrix(0, N, S * A)
   tr <- matrix(0, N, S * A * S)

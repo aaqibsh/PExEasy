@@ -440,3 +440,18 @@ test_that("an MCMC calibration keeps its chains for trace and autocorrelation pl
   expect_equal(ac[[1L]]$autocorrelation[1L], 1)
   expect_error(pex_plot_calibration(pex_run(m), show = "trace"), "MCMC")
 })
+
+test_that("IMIS and MCMC run with bounds that leave out some of the prior (D417)", {
+  m <- pex_example("thr")
+  m$calibration_targets$weight <- 1 / 0.0005^2
+  p <- m$parameters[m$parameters$name %in% m$calibration_parameters$name, ]
+  lo <- stats::setNames(vapply(seq_len(nrow(p)), \(k) .pex_quantile(p[k, ], 0.05), 0), p$name)
+  hi <- stats::setNames(vapply(seq_len(nrow(p)), \(k) .pex_quantile(p[k, ], 0.95), 0), p$name)
+  control <- list(IMIS = list(n_sim = 400, n_round = 100, n_post = 100),
+                  MCMC = list(n_sim = 400, chains = 4, n_post = 100))
+  for (method in c("IMIS", "MCMC")) {
+    x <- suppressWarnings(pex_calibrate(m, method = method, lower = lo, upper = hi,
+                                        control = control[[method]]))
+    expect_true(all(x$parameters$calibrated >= lo & x$parameters$calibrated <= hi))
+  }
+})

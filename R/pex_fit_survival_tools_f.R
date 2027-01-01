@@ -1379,7 +1379,13 @@ pex_rpsftm <- function(data, time, event, arm, experimental, treated_time,
     refuse("no value of psi from ", interval[1L], " to ", interval[2L], " balances the arms: ",
            "widen 'interval', or check the times on treatment.")
   }
-  bounds <- sort(c(crossing(1.959964), crossing(-1.959964)), na.last = TRUE)
+  # Each end by its side of psi, so that an end outside the interval is NA
+  # where it belongs rather than the other end taking its place (D417).
+  ends <- c(crossing(1.959964), crossing(-1.959964))
+  below <- ends[!is.na(ends) & ends < psi]
+  above <- ends[!is.na(ends) & ends > psi]
+  bounds <- c(if (length(below) > 0L) min(below) else NA_real_,
+              if (length(above) > 0L) max(above) else NA_real_)
   x <- counterfactual(psi)
   out <- data
   out$adjusted_time <- ifelse(treated, t, x$u)
@@ -1396,8 +1402,13 @@ pex_rpsftm <- function(data, time, event, arm, experimental, treated_time,
 
 #' @export
 print.pex_rpsftm <- function(x, ...) {
+  # An end outside the interval searched is said to be beyond it (D417).
+  iv <- x$args$interval
+  end <- function(v, k) {
+    if (is.na(v)) paste(c("below", "above")[k], format(signif(iv[k], 4))) else format(signif(v, 4))
+  }
   cat("RPSFTM: psi ", format(signif(x$psi, 4)), " (95% interval ",
-      format(signif(x$lower, 4)), " to ", format(signif(x$upper, 4)), "), acceleration factor ",
+      end(x$lower, 1L), " to ", end(x$upper, 2L), "), acceleration factor ",
       format(signif(x$acceleration, 4)), "; ", x$switchers, " control patients switched",
       if (!x$recensored) "; not recensored", "\n", sep = "")
   cat("Hazard ratio of the experimental arm against the control arm without switching: ",

@@ -1105,4 +1105,5 @@ test_that("the report escapes every name and hides confidential DSA values (D417
   expect_true(grepl("&lt;img src=x&gt;", h, fixed = TRUE))
   expect_false(grepl("1,800.777|1800.777|2,300.999|2300.999", h))
   expect_identical(.pex_docx_text("a\uFFFEb\uFFFFc\u0001d"), "abcd")
+  expect_identical(.pex_docx_text("plain\u0001 & text"), "plain &amp; text")
 })

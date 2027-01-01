@@ -18,3 +18,12 @@ test_that("pex_enbs() takes log-normal study costs (D415)", {
   expect_error(do.call(pex_enbs, c(utils::modifyList(args, list(setup_cost_range = c(0, 4e5))),
                                    costs = "lognormal")), "interval above 0")
 })
+
+test_that("the moment matching's value at a size does not depend on the other sizes (D417)", {
+  psa <- pex_run_psa(pex_example("thr"), 300, seed = 1)
+  run <- \(n) pex_evsi(psa, "u_successP", "normal_known", sd = 0.2, wtp = 2200, n = n,
+                       method = "moment_matching", q = 10, n_inner = 100)$evsi
+  both <- run(c(5, 50))
+  expect_gt(both[2], 0)
+  expect_identical(both[2], run(50))
+})

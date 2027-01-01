@@ -68,3 +68,15 @@ test_that("PSA subsets, output values, variance VOI and metamodels (items 172, 1
   on.exit(grDevices::dev.off())
   expect_silent(plot(mm2))
 })
+
+test_that("a study on a PSA's subset draws past every random number the PSA drew (D417)", {
+  psa <- pex_run_psa(pex_example("hiv"), 200, seed = 1)
+  sub <- pex_psa_subset(psa, 1:100)
+  expect_identical(.pex_psa_draws(sub, sub$model), .pex_psa_draws(psa, psa$model))
+  expect_identical(pex_psa_subset(sub, 1:50)$drawn, 200L)
+})
+
+test_that("the binning EVPPI of a parameter that does not vary is 0 (D417)", {
+  psa <- pex_run_psa(pex_example("hiv"), 200, seed = 1)
+  expect_identical(pex_evppi(psa, 20000, "c_zido", method = "binning")$evppi, 0)
+})

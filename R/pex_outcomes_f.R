@@ -261,10 +261,11 @@ pex_outcomes <- function(x, comparator = NULL) {
 #' @param comparator The strategy compared with; by default the model's.
 #'
 #' @return A data frame with `strategy`, `compared_to`, `year` (`NA` for an
-#'   outcome), `risk`, `risk_comparator`, `arr`, `nnt` (\eqn{1 / |ARR|},
-#'   `Inf` when the risks are equal) and `effect` (`"treat"` where the risk
-#'   falls, `"harm"` where it rises, `"none"`), for each strategy but the
-#'   comparator.
+#'   outcome), `risk`, `risk_comparator`, `arr` (the comparator's risk less
+#'   the strategy's; for an outcome of which more are better, the strategy's
+#'   less the comparator's), `nnt` (\eqn{1 / |ARR|}, `Inf` when the risks are
+#'   equal) and `effect` (`"treat"` where the strategy does better, `"harm"`
+#'   where it does worse, `"none"`), for each strategy but the comparator.
 #' @seealso [pex_outcomes()]
 #' @export
 #'
@@ -289,7 +290,10 @@ pex_nnt <- function(x, years = NULL, states = NULL, outcome = NULL, comparator =
     }
     t_o <- tab[tab$outcome == outcome, , drop = FALSE]
     risk <- stats::setNames(t_o$value_undisc, t_o$strategy)
-    return(.pex_nnt_rows(others, comp, NA_real_, rbind(risk)))
+    # An outcome of which more are better gains where the others lose (D417).
+    no <- .pex_natural_list(model)
+    more <- identical(no$better[match(outcome, no$name)], "more")
+    return(.pex_nnt_rows(others, comp, NA_real_, rbind(risk), more))
   }
   if (model$type %in% c("des", "decision_tree") || is.null(x$trace)) {
     stop(fn, "(): a decision tree or simulation has no cohort trace; give an 'outcome' ",
@@ -320,10 +324,11 @@ pex_nnt <- function(x, years = NULL, states = NULL, outcome = NULL, comparator =
 
 # The rows of pex_nnt(): for each strategy and year (a row of `risk`, a
 # matrix of years x strategies), its risk, the comparator's, the ARR and the
-# NNT or NNH.
-.pex_nnt_rows <- function(others, comp, years, risk) {
+# NNT or NNH. `more`: more of the outcome is better, so the difference is the
+# other way round.
+.pex_nnt_rows <- function(others, comp, years, risk, more = FALSE) {
   out <- do.call(rbind, lapply(others, function(s) {
-    arr <- risk[, comp] - risk[, s]
+    arr <- (risk[, comp] - risk[, s]) * (if (more) -1 else 1)
     data.frame(strategy = s, compared_to = comp, year = years, risk = unname(risk[, s]),
                risk_comparator = unname(risk[, comp]), arr = unname(arr),
                nnt = 1 / abs(unname(arr)),
@@ -332,6 +337,7 @@ pex_nnt <- function(x, years = NULL, states = NULL, outcome = NULL, comparator =
   }))
   out$nnt[out$effect == "none"] <- Inf
   rownames(out) <- NULL
+  if (more) attr(out, "more") <- TRUE
   out
 }
 
@@ -347,7 +353,10 @@ pex_nnt <- function(x, years = NULL, states = NULL, outcome = NULL, comparator =
              `Number needed` = ifelse(tab$effect == "none", "",
                                       paste(ifelse(tab$effect == "treat", "to treat:",
                                                    "to harm:"), n)),
-             check.names = FALSE)
+             check.names = FALSE) |>
+    stats::setNames(c("Strategy", "Year", "Risk", "Risk of the comparator",
+                      if (isTRUE(attr(tab, "more"))) "Absolute increase" else
+                        "Absolute risk reduction", "Number needed"))
 }
 
 # The report's section of the number needed to treat to avoid being in the
