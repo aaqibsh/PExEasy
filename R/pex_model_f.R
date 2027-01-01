@@ -1004,8 +1004,11 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 .pex_decimal_text <- function(x, mark = ".") {
   if (!identical(mark, ",") || !is.character(x)) return(x)
   both <- grepl(",", x, fixed = TRUE) & grepl(".", x, fixed = TRUE)
+  # A point between groups of three digits, as in 1.500, may be a thousands
+  # separator with a decimal comma: no number, rather than 1.5 (D417).
+  grouped <- grepl("^[-+]?[1-9][0-9]{0,2}([.][0-9]{3})+$", trimws(x))
   out <- sub(",", ".", x, fixed = TRUE)
-  out[both] <- "not a number"
+  out[both | grouped] <- "not a number"
   out
 }
 

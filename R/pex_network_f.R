@@ -36,8 +36,9 @@
 #' `"<="`, `"<"`, or `"Age = 40..64"` (both ends included), so that each
 #' probability is written once, as in an algebraic decision diagram (survey
 #' A18). Of the rows that hold for the parents' states, those naming the
-#' most parents win, and of those the row covering the fewest of their
-#' states, so that a row can make an exception to a wider one. The
+#' most parents win, and of those the row whose states lie within the
+#' others', so that a row can make an exception to a wider one; rows that
+#' overlap otherwise, such as rows of different parents, are refused. The
 #' probabilities of a node add up to 1 for each combination of its
 #' parents' states. For a `"noisy_or"` node, whose states are absent and
 #' present (in that order), a row gives the chance of the second state from
@@ -316,8 +317,9 @@ pex_network <- function(nodes, probabilities = NULL, values = NULL, restrictions
 # For each combination of the parents' states (in the order of an array, the
 # first parent's states changing fastest), the rows that hold for it: the
 # group of rows naming the same states of the most parents, and of those the
-# fewest combinations of their states (survey A18), so that a row can make
-# an exception to a wider one.
+# row whose states lie within each other's (survey A18), so that a row can
+# make an exception to a wider one; rows that overlap otherwise, such as rows
+# of different parents, are refused (D417).
 .pex_net_resolve <- function(x, parents, states, rows, fn, what) {
   pst <- states[parents]
   configs <- if (length(parents)) {
@@ -335,7 +337,12 @@ pex_network <- function(nodes, probabilities = NULL, values = NULL, restrictions
     paste(nm, vapply(nm, \(n) paste(cf[[n]], collapse = "|"), ""), sep = "=", collapse = ",")
   }, "")
   spec <- lengths(conf)
-  span <- vapply(conf, \(cf) prod(lengths(cf)), numeric(1))
+  # Whether row r's combinations of states lie within row q's.
+  inside <- function(r, q) {
+    all(vapply(union(names(conf[[r]]), names(conf[[q]])), function(p) {
+      all((conf[[r]][[p]] %||% pst[[p]]) %in% (conf[[q]][[p]] %||% pst[[p]]))
+    }, logical(1)))
+  }
   lapply(seq_len(nrow(configs)), function(j) {
     here <- if (length(parents)) {
       stats::setNames(vapply(configs, \(col) col[j], ""), parents)
@@ -350,7 +357,12 @@ pex_network <- function(nodes, probabilities = NULL, values = NULL, restrictions
            .pex_net_text(here), ".", call. = FALSE)
     }
     best <- which(match_row & spec == max(spec[match_row]))
-    best <- best[span[best] == min(span[best])]
+    if (length(unique(key[best])) > 1L) {
+      within <- vapply(best, function(r) {
+        all(vapply(best[key[best] != key[r]], \(q) inside(r, q), logical(1)))
+      }, logical(1))
+      if (any(within)) best <- best[within]
+    }
     if (length(unique(key[best])) > 1L) {
       stop(fn, "(): the ", what, " of ", .pex_q(x), " for ", .pex_q(rows$parents[best[1L]]),
            " and for ", .pex_q(rows$parents[best[best != best[1L] &

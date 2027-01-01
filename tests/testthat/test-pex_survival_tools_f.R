@@ -19,12 +19,17 @@ test_that("pex_hazard_table gives each interval's constant hazard (item 164)", {
   expect_equal(h$probability, c(0.2, 1 - 0.5 / 0.8))
   sm <- pex_hazard_table(c(0, 1, 2, 3), c(1, 0.8, 0.7, 0.4), smooth = 3)
   expect_equal(sm$hazard[2], mean(-log(c(0.8, 0.7 / 0.8, 0.4 / 0.7))))
+  to_zero <- pex_hazard_table(c(0, 1, 2, 3), c(1, 0.5, 0.25, 0), smooth = 3)
+  expect_equal(to_zero$probability, c(0.5, 0.5, 1))
   expect_error(pex_hazard_table(c(0, 1), c(1, 1.2)), "never rising")
 })
 
 test_that("pex_simulate_survival draws data that refit to the curve (item 166)", {
   curve <- pex_survival_curve("os", "weibull", shape = 1.2, scale = 6)
+  set.seed(99)
+  before <- .Random.seed
   d <- pex_simulate_survival(curve, n = 4000, follow_up = 40, seed = 1)
+  expect_identical(.Random.seed, before)
   fit <- pex_fit_survival(d, "time", "event", "os", distributions = "weibull")$weibull
   expect_equal(fit$parameters$value, c(1.2, 6), tolerance = 0.05)
   cured <- pex_survival_curve("os", "weibull", shape = 1.2, scale = 6, cure = "mixture",

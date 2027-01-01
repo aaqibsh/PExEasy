@@ -116,3 +116,18 @@ test_that("network rows name several states and number ranges, the most specific
   bad$parents[15:16] <- "Sev = mild|bad"
   expect_error(pex_network(nodes, bad), "'bad' is not a state of 'Sev'")
 })
+
+test_that("network rows that overlap without one inside the other are refused (D417)", {
+  nodes <- data.frame(name = c("A", "B", "C"), kind = "chance",
+                      states = c("a1, a2", "b1, b2, b3", "no, yes"), parents = c("", "", "A, B"))
+  pr <- data.frame(
+    node = c("A", "A", "B", "B", "B", rep("C", 6)),
+    parents = c(rep("", 5), "A = a1", "A = a1", "B = b1|b2", "B = b1|b2", "", ""),
+    state = c("a1", "a2", "b1", "b2", "b3", "no", "yes", "no", "yes", "no", "yes"),
+    probability = c(0.5, 0.5, 1 / 3, 1 / 3, 1 / 3, 0.1, 0.9, 0.8, 0.2, 0.5, 0.5))
+  expect_error(pex_network(nodes, pr), "'A = a1' and for 'B = b1|b2' both hold", fixed = TRUE)
+  pr$parents[pr$parents == "B = b1|b2"] <- "A = a1, B = b1|b2"
+  net <- pex_network(nodes, pr)
+  expect_equal(pex_network_query(net, evidence = list(A = "a1", B = "b1"), nodes = "C")$posterior,
+               c(0.8, 0.2))
+})

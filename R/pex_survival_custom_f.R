@@ -123,6 +123,15 @@ pex_survival_distribution <- function(name, cumhaz, start, positive = names(star
     refuse("at the starting values the cumulative hazard must be finite and rise with t; ",
            "check 'cumhaz' and 'start'.")
   }
+  # Survival is 1 at time 0, so the cumulative hazard is 0 there: a form such
+  # as a Gompertz written without its "- 1" is refused (D417). A form that
+  # cannot be computed at 0 itself is left to the checks above.
+  h0 <- tryCatch(.pex_custom_values(dist, as.list(start), 0, at = integer(0))$H,
+                 error = function(e) NA_real_)
+  if (is.finite(h0) && abs(h0) > 1e-9) {
+    refuse("the cumulative hazard must be 0 at t = 0, where survival is 1, but at the ",
+           "starting values it is ", format(h0, digits = 4), "; check 'cumhaz'.")
+  }
   dist
 }
 

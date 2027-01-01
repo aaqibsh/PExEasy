@@ -401,7 +401,7 @@
                                  all_rows))
   }
   nb_rng <- paste0(L(min(nb_c)), all_rows, ":", L(max(nb_c)), all_rows)
-  names_q <- paste(.pex_vb_str(strategies), collapse = ",")
+  names_q <- paste(.pex_xl_str(strategies), collapse = ",")
   .pex_xl_put(sh, all_rows, best_c, txt = strategies[max.col(nb, ties.method = "first")],
               formula = paste0("CHOOSE(MATCH(MAX(", nb_rng, "),", nb_rng, ",0),", names_q, ")"))
   for (q in seq_along(others)) {

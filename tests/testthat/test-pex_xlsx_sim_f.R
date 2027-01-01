@@ -415,6 +415,27 @@ test_that("the Random numbers sheet keeps where each patient's stream goes on (D
   expect_length(.pex_sim_record(bm)$streams, 6L)
 })
 
+test_that("no text of a model can add code to the macro (D417)", {
+  expect_identical(.pex_vb_str(c("noint", "a\"b", "x\ny", "est\u00e1", "", "\U0001F600")),
+                   c("\"noint\"", "\"a\"\"b\"", "\"x\" & ChrW(10) & \"y\"",
+                     "\"est\" & ChrW(225)", "\"\"", "ChrW(55357) & ChrW(56832)"))
+  m <- pex_example("ssd_sim")
+  m$settings$patients <- 5L
+  bad <- "x\nShell Chr(99)\n'"
+  m$strategies$name[m$strategies$name == "noint"] <- bad
+  m$settings$comparator <- bad
+  for (sec in c("items", "reactions", "outcomes")) {
+    if ("strategy" %in% names(m[[sec]])) m[[sec]]$strategy[m[[sec]]$strategy == "noint"] <- bad
+  }
+  m$items <- rbind(m$items, .pex_df(data.frame(
+    name = "zz", level = "patient", expression = 'if (patient > 1e9) "a\\nMsgBox 1\\n\'" else 0'),
+    "items"))
+  lines <- unlist(strsplit(unlist(.pex_xlsx_live(m, "About", .pex_xlsx_settings(m))$vba), "\r?\n"))
+  expect_false(any(grepl("^\\s*(Shell|MsgBox)\\b", lines)))
+  expect_false(any(grepl("[\x01-\x08\x0B-\x1F]", lines, perl = TRUE)))
+  expect_true(any(grepl('PexStrategyName = "x" & ChrW(10) & "Shell Chr(99)"', lines, fixed = TRUE)))
+})
+
 test_that("the recording keeps each draw's part, R's states before draws and seeds (D396)", {
   m <- pex_example("cancer_sim")
   m$settings$patients <- 10L

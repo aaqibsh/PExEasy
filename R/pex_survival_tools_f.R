@@ -83,7 +83,8 @@ pex_general_survival <- function(country, age, times = seq(0, 50, by = 0.5),
 #' times (item 164): the constant hazard that takes the survival from one
 #' time to the next, `-log(S(t[i + 1]) / S(t[i])) / (t[i + 1] - t[i])`, or
 #' those hazards smoothed with a moving average of `smooth` intervals,
-#' weighted by their lengths.
+#' weighted by their lengths; an interval in which the survival reaches 0
+#' keeps its infinite hazard.
 #'
 #' @param time Times, increasing, the first usually 0.
 #' @param survival The survival at each time, from 1 down, never rising.
@@ -125,6 +126,9 @@ pex_hazard_table <- function(time, survival, smooth = 1L) {
       ok <- j[is.finite(raw[j])]
       if (length(ok) == 0L) NA_real_ else sum(raw[ok] * width[ok]) / sum(width[ok])
     }, numeric(1))
+    # An interval in which the survival reaches 0 keeps its infinite hazard,
+    # the event certain in it (D417).
+    hazard[is.infinite(raw)] <- Inf
   }
   data.frame(start = time[-n], end = time[-1L], survival = survival[-n], hazard = hazard,
              probability = -expm1(-hazard * width))
@@ -190,7 +194,12 @@ pex_simulate_survival <- function(curve, n, follow_up, accrual = 0, censor_rate 
   }
   labels <- setdiff(names(forms), c("survival", "probability", "cure_fraction"))
   grid <- c(0, exp(seq(log(max_time * 1e-6), log(max_time), length.out = 4000L)))
-  set.seed(seed)
+  # The session's random numbers are put back afterwards (D417).
+  if (!is.null(seed)) {
+    restore <- .pex_keep_random()
+    on.exit(restore(), add = TRUE)
+    set.seed(seed)
+  }
   out <- lapply(rows, function(r) {
     s <- pmin(pmax(.pex_fit_survival_values(curve, r, grid), 0), 1)
     s <- cummin(s)

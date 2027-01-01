@@ -2132,4 +2132,6 @@ test_that("the decimal mark of the tables", {
   expect_equal(.pex_decimal_text(c("0,5", "1.5", "2", "1.234,5", ""), ","),
                c("0.5", "1.5", "2", "not a number", ""))
   expect_equal(.pex_decimal_text(c("0,5"), "."), "0,5")
+  expect_equal(.pex_decimal_text(c("1.500", "-12.345.678", "0.125", "1.5e3"), ","),
+               c("not a number", "not a number", "0.125", "1.5e3"))
 })

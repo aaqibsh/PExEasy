@@ -240,7 +240,7 @@
       for (i in seq_len(A)) {
         .pex_xl_put(sh, rr[i], fcols, num = if (region[i] == nm) flow[i, ] else rep(0, Fn),
                     style = st[["value"]],
-                    formula = paste0("IF(", P("E", ar[i]), "=", .pex_vb_str(nm), ",",
+                    formula = paste0("IF(", P("E", ar[i]), "=", .pex_xl_str(nm), ",",
                                      L(fcols), frr[i], ",0)"))
       }
       flows <- list(rows = rr, all = rng(rr))
@@ -274,8 +274,8 @@
               txt = c("Region", "People", "Served", "Mean minutes", "90th percentile (minutes)",
                       "Share within the threshold", "Without a facility"))
   rows_of <- function(r) {
-    list(people = paste0("SUMPRODUCT((", reg_rng, "=", .pex_vb_str(regs[r - 1L]), ")*", ppl, ")"),
-         col = function(col) paste0("SUMPRODUCT((", reg_rng, "=", .pex_vb_str(regs[r - 1L]),
+    list(people = paste0("SUMPRODUCT((", reg_rng, "=", .pex_xl_str(regs[r - 1L]), ")*", ppl, ")"),
+         col = function(col) paste0("SUMPRODUCT((", reg_rng, "=", .pex_xl_str(regs[r - 1L]),
                                     ")*", col_rng(col, frr), ")"))
   }
   summ <- rbind(cbind(region = "Overall", a$overall, stringsAsFactors = FALSE),
