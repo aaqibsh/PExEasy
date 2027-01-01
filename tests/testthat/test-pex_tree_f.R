@@ -113,7 +113,8 @@ test_that("a decision tree has its sections, normalised as the other tables", {
   expect_identical(nv$expression[nv$strategy == "New" & nv$node == "Side effect" &
                                    nv$value == "probability"], "p_se")
   x <- unclass(m)
-  x$nodes <- rbind(x$nodes, data.frame(name = "", description = "", parent = ""))
+  x$nodes <- rbind(x$nodes, data.frame(name = "", description = "", parent = "", link = "",
+                                       kind = ""))
   x$nodes$name[2] <- " Respond "
   x$node_values <- rbind(x$node_values, data.frame(strategy = "Old", node = "Home",
                                                    value = "hospital", expression = ""))
@@ -749,7 +750,7 @@ test_that("a decision inside a tree makes one strategy per choice (D346)", {
   m <- pex_example("diet_tree")
   x <- unclass(m)
   x$nodes <- rbind(x$nodes, data.frame(name = c("Stent", "Bypass"), description = "",
-                                       parent = "Failure"))
+                                       parent = "Failure", link = "", kind = ""))
   x$node_values <- rbind(x$node_values, data.frame(
     strategy = c("Diet", "Exercise"), node = "Bypass", value = "cost", expression = "5000"))
   p <- pex_tree_policies(.pex_as_model(x), "Failure")
@@ -790,23 +791,23 @@ test_that("a linked node takes the branches of its template, kept in step", {
   expect_equal(e$nodes$parent[e$nodes$name == "Relief in ER (Recurrence)"], "Recurrence")
   # A change to the template changes the copy.
   nv <- ml$node_values
-  k <- which(nv$node == "Hospitalisation" & nv$value == "cost")
+  k <- which(nv$node == "Hospitalisation" & nv$value == "hospital")
   r1 <- pex_run(ml)
   ml2 <- ml
   ml2$node_values$expression[k] <- paste0("(", nv$expression[k], ") * 2")
   e2 <- .pex_tree_expand(ml2)
   expect_equal(e2$node_values$expression[e2$node_values$node == "Hospitalisation (Recurrence)" &
-                                           e2$node_values$value == "cost"],
+                                           e2$node_values$value == "hospital"],
                ml2$node_values$expression[k])
   # A local value replaces the template's in the copy only.
-  loc <- nv[k, ]
+  loc <- nv[k[1L], ]
   loc$node <- "Hospitalisation (Recurrence)"
   loc$expression <- "0"
   ml3 <- ml
   ml3$node_values <- rbind(ml3$node_values, loc)
   e3 <- .pex_tree_expand(ml3)
   got <- e3$node_values$expression[e3$node_values$node == "Hospitalisation (Recurrence)" &
-                                     e3$node_values$value == "cost" &
+                                     e3$node_values$value == "hospital" &
                                      e3$node_values$strategy == loc$strategy]
   expect_equal(got, "0")
   expect_false(isTRUE(all.equal(pex_run(ml3)$summary$cost, r1$summary$cost)))

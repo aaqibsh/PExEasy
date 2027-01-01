@@ -67,7 +67,7 @@ test_that("Aalen-Johansen estimates check a multi-state model (item 169)", {
   aj <- pex_aalen_johansen(ms, "from", "to", "start", "stop", "status")
   near3 <- which.min(abs(aj$time - 3))
   expect_equal(aj$Well[near3], exp(-0.4 * aj$time[near3]), tolerance = 0.05)
-  expect_equal(rowSums(aj[c("Well", "Ill", "Dead")]), rep(1, nrow(aj)))
+  expect_equal(unname(rowSums(aj[c("Well", "Ill", "Dead")])), rep(1, nrow(aj)))
   fits <- pex_fit_multistate(ms, "from", "to", "start", "stop", "status",
                              distributions = "exponential", clock = "forward")
   check <- pex_check_multistate(pex_multistate_model(fits), aj)

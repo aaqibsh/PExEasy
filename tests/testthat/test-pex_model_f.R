@@ -27,7 +27,8 @@ test_that("pex_analysis_settings stores the app's defaults and rejects bad types
                     "twoway_x_low", "twoway_x_high", "twoway_y", "twoway_y_low",
                     "twoway_y_high", "twoway_grid", "population_people", "population_years",
                     "population_discount", "budget_categories", "replicate_runs",
-                    "replicate_patients", "psa_scenario", "psa_sampling"))
+                    "replicate_patients", "psa_scenario", "psa_sampling", "general_qalys",
+                    "psa_target_se", "decimal_mark"))
   expect_identical(a[c("psa_samples", "psa_seed", "wtp_max", "twoway_grid", "population_years")],
                    list(psa_samples = 1000L, psa_seed = 12345L, wtp_max = 1e5,
                         twoway_grid = 31L, population_years = 10L))
@@ -1403,7 +1404,8 @@ test_that("pex_model keeps calibration targets and parameters and drops blank ro
                             upper = c(1, NA, NA), start = c("0.5 0.8", "", "")))
   expect_equal(m$calibration_targets,
                data.frame(strategy = c("Old", "New"), state = c("Dead", "Sick"),
-                          time = c(5, 2.5), share = c(0.3, 0.2), weight = c(NA, 2)))
+                          time = c(5, 2.5), share = c(0.3, 0.2), weight = c(NA, 2),
+                          n = c(NA_real_, NA_real_)))
   expect_equal(m$calibration_parameters,
                data.frame(parameter = c("hr_new", "p_SD"), lower = c(0.1, NA),
                           upper = c(1, NA), start = c("0.5 0.8", "")))
@@ -1417,7 +1419,7 @@ test_that("pex_model keeps calibration targets and parameters and drops blank ro
   expect_identical(direct$calibration_targets, m$calibration_targets)
   expect_identical(direct$calibration_parameters, m$calibration_parameters)
   none <- pex_test_three_state()
-  expect_named(none$calibration_targets, c("strategy", "state", "time", "share", "weight"))
+  expect_named(none$calibration_targets, c("strategy", "state", "time", "share", "weight", "n"))
   expect_named(none$calibration_parameters, c("parameter", "lower", "upper", "start"))
   expect_equal(nrow(none$calibration_targets), 0)
   expect_equal(nrow(none$calibration_parameters), 0)
@@ -1704,7 +1706,9 @@ test_that("pex_validate checks the sets of samples and the parameters drawn from
   t <- m
   t$parameters$dist[1] <- "weibull"
   expect_match(problems(t), paste0("Use one of: fixed, normal, beta, gamma, lognormal, ",
-                                   "uniform, triangular, pert, dirichlet, samples."), fixed = TRUE)
+                                   "uniform, triangular, pert, truncnormal, truncgamma, ",
+                                   "trunclognormal, shiftedgamma, shiftedlognormal, dirichlet, ",
+                                   "samples."), fixed = TRUE)
   for (ex in c("migraine_tree", "ssd_sim")) {
     t <- pex_example(ex)
     t$parameters$dist[1] <- "samples"
@@ -1720,7 +1724,9 @@ test_that("Dirichlet groups are checked", {
     chk$message[chk$severity == severity]
   }
   expect_length(problems(m), 0L)
-  expect_length(problems(m, "warning"), 0L)
+  # The model keeps 10.9% alive at the end, which the horizon's check warns of.
+  expect_length(grep("still alive at the end of the time horizon", problems(m, "warning"),
+                     value = TRUE, invert = TRUE, fixed = TRUE), 0L)
   has <- function(model, msg, severity = "error") {
     expect_true(msg %in% problems(model, severity), info = msg)
   }

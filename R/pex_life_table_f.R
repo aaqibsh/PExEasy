@@ -177,7 +177,9 @@ pex_add_life_table <- function(model, country, sex = c("both", "male", "female")
   lt <- pex_life_table(country, sex, male_share, start_age, cause_share)
   x <- unclass(model)
   tables <- x$tables[x$tables$name != name, , drop = FALSE]
-  x$tables <- rbind(tables, data.frame(name = name, x = as.numeric(lt$age), y = lt$q))
+  # Through the section's columns, the second key included (D393).
+  x$tables <- rbind(tables, .pex_df(data.frame(name = name, x = as.numeric(lt$age), y = lt$q),
+                                    "tables"))
   rownames(x$tables) <- NULL
   .pex_as_model(x)
 }

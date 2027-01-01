@@ -1310,9 +1310,12 @@ test_that("the risk of death is at least the general population's (D225)", {
   r <- pex_run(m)
   expect_equal(unname(r$trace$Base[, "Alive"]), s)
   expect_equal(r$summary$ly_undisc, sum((s[-1] + s[-31]) / 2))
-  expect_equal(pex_run(floor_model(pex_test_two_state("0.5", n_cycles = 30)))$trace$Base[2, 1],
-               0.5)
-  rates <- floor_model(pex_test_two_state("0.01", n_cycles = 30, transitions = "rates"))
+  half <- pex_run(floor_model(pex_test_two_state("0.5", n_cycles = 30)))
+  expect_equal(unname(half$trace$Base[2, 1]), 0.5)
+  # With yearly rates, a state's move to itself is C (D186).
+  two <- pex_test_two_state("0.01", n_cycles = 30, transitions = "rates")
+  two$transitions$expression[3] <- "C"
+  rates <- floor_model(two)
   expect_equal(unname(pex_run(rates)$trace$Base[1:11, "Alive"]), 0.95^(0:10))
   psm <- floor_model(pex_test_psm(pex_settings(n_cycles = 20, discount_costs = 0,
                                                discount_effects = 0)), "55")

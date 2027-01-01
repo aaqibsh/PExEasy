@@ -329,7 +329,10 @@
 #'   `rescale_competing()`, its share over the period `from`.
 #' @param ... For `competing_prob()`, the probabilities of the other ways
 #'   out alone; for `rescale_competing()`, their shares over the period
-#'   `from`. In any order.
+#'   `from`. In any order. For `pick_value()`, the values to pick from.
+#' @param i For `pick_value()`, the position of the value to pick: a whole
+#'   number of at least 1 (past the last value, the last one), or a vector of
+#'   them, such as the cycle of each row.
 #' @param odds Non-negative odds (`Inf` gives 1).
 #' @param time Length of the period the probability or rate refers to.
 #' @param from,to Length of the original and the target period.
@@ -551,12 +554,24 @@ pick_value <- function(i, ...) {
   if (length(values) == 0L) {
     stop("pick_value() needs a position and one or more values.", call. = FALSE)
   }
-  i <- .pex_check_num(i, "position", "pick_value", lower = 1)
+  # The checks are written out, not left to PExEasy's internal helpers, so
+  # that the copy of this function a simulation's R script holds runs on its
+  # own, with WARDEN too.
+  if (!is.numeric(i) || anyNA(i)) {
+    stop("pick_value(): 'position' must be a number.", call. = FALSE)
+  }
+  i[i < 1 & i >= 1 - 1e-9] <- 1
+  if (any(i < 1)) {
+    stop("pick_value(): 'position' must be in [1, Inf], but ",
+         format(i[which(i < 1)[1L]], digits = 15), " was given.", call. = FALSE)
+  }
   if (any(i != round(i))) {
     stop("pick_value(): the position must be a whole number of at least 1.", call. = FALSE)
   }
   for (k in seq_along(values)) {
-    values[[k]] <- .pex_check_num(values[[k]], paste("value", k), "pick_value")
+    if (!is.numeric(values[[k]]) || anyNA(values[[k]])) {
+      stop("pick_value(): 'value ", k, "' must be a number.", call. = FALSE)
+    }
   }
   n <- max(length(i), lengths(values))
   at <- pmin(rep_len(i, n), length(values))
@@ -882,7 +897,12 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #' @param meanlog,sdlog Mean and standard deviation (above 0) of the logarithm
 #'   of the time.
 #' @param mu,sigma,Q Location, scale (above 0) and shape of the generalised
-#'   gamma.
+#'   gamma and the generalised F.
+#' @param P The generalised F's second shape (above 0).
+#' @param p,period For `tp_weibull_prob()`, the probability of the event
+#'   (above 0 and below 1) over a period of `period` years (above 0).
+#' @param shape1,scale1,shape2,scale2 The shapes and scales (above 0) of the
+#'   poly-Weibull's two Weibull hazards.
 #' @param gamma Coefficients of a spline curve, `gamma0`, `gamma1` (above 0)
 #'   and one more per internal knot: a vector, or a matrix with one row per
 #'   value of `time`.

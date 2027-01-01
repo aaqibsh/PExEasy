@@ -97,7 +97,7 @@ test_that("strategies grid renames, copies new strategies and updates comparator
   g <- .pex_grid_get(m, "strategies")
   rows <- g$rows
   rows$name[1] <- "Usual care"
-  rows <- rbind(rows, data.frame(.id = "n1", name = "Newer", description = ""))
+  rows <- rbind(rows, data.frame(.id = "n1", name = "Newer", description = "", excluded = FALSE))
   m2 <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(g))$model
   expect_equal(m2$strategies$name, c("Usual care", "New", "Newer"))
   expect_equal(m2$settings$comparator, "Usual care")
@@ -113,7 +113,7 @@ test_that("a strategy added in the strategies grid starts with the shares of the
   m <- pex_add_initial_shares(pex_test_three_state(), data.frame(
     strategy = "Old", state = c("Healthy", "Sick"), expression = c("C", "0.3")))
   g <- .pex_grid_get(m, "strategies")
-  rows <- rbind(g$rows, data.frame(.id = "n1", name = "Newer", description = ""))
+  rows <- rbind(g$rows, data.frame(.id = "n1", name = "Newer", description = "", excluded = FALSE))
   m2 <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(g))$model
   expect_equal(m2$strategies$name, c("Old", "New", "Newer"))
   expect_equal(m2$initial_shares$strategy, c("Old", "Old"))
@@ -551,7 +551,8 @@ test_that("values at the start grid round trips one strategy and follows edits o
   expect_equal(.pex_grid_set(m, "strategies", gt$rows[1, ],
                              ids = grid_ids(gt))$model$start_values$strategy, "Old")
   added <- .pex_grid_set(m, "strategies",
-                         rbind(gt$rows, data.frame(.id = "n1", name = "Third", description = "")),
+                         rbind(gt$rows, data.frame(.id = "n1", name = "Third", description = "",
+                                                   excluded = FALSE)),
                          ids = grid_ids(gt))$model
   expect_false("Third" %in% added$start_values$strategy)
   expect_equal(sum(added$transitions$strategy == "Third"), sum(added$transitions$strategy == "Old"))
@@ -617,7 +618,7 @@ test_that("observed survival grid offers the curves and follows renames and dele
   gk <- .pex_grid_get(m, "strategies")
   rows <- gk$rows
   rows$name[2] <- "New"
-  rows <- rbind(rows, data.frame(.id = "n1", name = "Newer", description = ""))
+  rows <- rbind(rows, data.frame(.id = "n1", name = "Newer", description = "", excluded = FALSE))
   m4 <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(gk))$model
   expect_equal(m4$observed$strategy, c("A", "A", "New"))
   m5 <- .pex_grid_set(m, "strategies", gk$rows[2, ], ids = grid_ids(gk))$model
@@ -950,9 +951,10 @@ test_that("the resources grid has its columns, and the reactions grid offers the
   m <- grid_beds()
   g <- .pex_grid_get(m, "resources")
   expect_equal(vapply(g$columns, `[[`, "", "key"),
-               c("name", "description", "kind", "expression", "schedule"))
+               c("name", "description", "kind", "expression", "schedule", "cost_per_use",
+                 "cost_in_use", "cost_per_unit", "preempt"))
   expect_equal(grid_col(g, "kind")$options, .pex_des_resource_kinds)
-  expect_length(grid_col(g, "kind")$labels, 2L)
+  expect_length(grid_col(g, "kind")$labels, length(.pex_des_resource_kinds))
   expect_equal(grid_col(g, "expression")$type, "formula")
   expect_equal(g$rows$.id, c("r1", "r2"))
   expect_equal(g$rows[-1], m$resources)
@@ -1034,8 +1036,10 @@ test_that("renaming an event or a parameter reaches the resources, and a deleted
 test_that("the nodes grid offers the saved nodes as parents", {
   m <- pex_example("migraine_tree")
   g <- .pex_grid_get(m, "nodes")
-  expect_equal(vapply(g$columns, `[[`, "", "key"), c("name", "parent", "description"))
-  expect_equal(vapply(g$columns, `[[`, "", "label"), c("Node", "Branches from", "Description"))
+  expect_equal(vapply(g$columns, `[[`, "", "key"),
+               c("name", "parent", "link", "kind", "description"))
+  expect_equal(vapply(g$columns, `[[`, "", "label"),
+               c("Node", "Branches from", "Takes the branches of", "Kind", "Description"))
   parent <- g$columns[[2]]
   expect_equal(parent$type, "select")
   expect_equal(parent$options, c("", m$nodes$name))
@@ -1159,7 +1163,7 @@ test_that("the values grid of a tree has a row per node and edits only its value
 test_that("strategies and cost categories carry the node values of a tree", {
   m <- pex_example("migraine_tree")
   g <- .pex_grid_get(m, "strategies")
-  rows <- rbind(g$rows, data.frame(.id = "n1", name = "Placebo", description = ""))
+  rows <- rbind(g$rows, data.frame(.id = "n1", name = "Placebo", description = "", excluded = FALSE))
   rows$name[1] <- "Triptan"
   nv <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(g))$model$node_values
   expect_false("Sumatriptan" %in% nv$strategy)

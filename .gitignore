@@ -11,3 +11,6 @@ inst/doc
 /tests/testthat/testthat-problems.rds
 /dev/master/index.html
 .claude/settings.local.json
+
+# A plot a test draws on R's default device
+tests/testthat/Rplots.pdf

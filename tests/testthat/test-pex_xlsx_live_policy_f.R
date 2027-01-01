@@ -7,8 +7,10 @@ test_that("a policy learned by simulation is learned again by the macro PEX_RunR
   x <- .pex_xlsx_live(m, names(sheets), sheets$Settings, mdp = rl)
   expect_identical(tail(names(x$sheets), 2L), c("Live MDP", "Live RL"))
   code <- x$vba$PExEasyPolicy
+  # R's qchisq(0.95, 1), whose last digit differs between systems (D417).
   expect_true(all(c("Public Sub PEX_RunRL()", "Private Sub PexSetSeed(ByVal seed As Double)",
-                    "        Case 1: PexChiCrit = 3.841458820694124") %in% code))
+                    paste0("        Case 1: PexChiCrit = ", sprintf("%.17g", qchisq(0.95, 1))))
+                  %in% code))
   d <- do.call(rbind, lapply(x$sheets[["Live MDP"]]$parts, as.data.frame))
   expect_true(any(grepl("CHOOSE('Live RL'!", d$formula, fixed = TRUE)))
   old <- rl

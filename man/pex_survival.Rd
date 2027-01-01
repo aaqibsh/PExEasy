@@ -116,7 +116,15 @@ more; a time within 1e-9 below 0, a rounding step, counts as 0).}
 of the time.}
 
 \item{mu, sigma, Q}{Location, scale (above 0) and shape of the generalised
-gamma.}
+gamma and the generalised F.}
+
+\item{P}{The generalised F's second shape (above 0).}
+
+\item{p, period}{For \code{tp_weibull_prob()}, the probability of the event
+(above 0 and below 1) over a period of \code{period} years (above 0).}
+
+\item{shape1, scale1, shape2, scale2}{The shapes and scales (above 0) of the
+poly-Weibull's two Weibull hazards.}
 
 \item{gamma}{Coefficients of a spline curve, \code{gamma0}, \code{gamma1} (above 0)
 and one more per internal knot: a vector, or a matrix with one row per

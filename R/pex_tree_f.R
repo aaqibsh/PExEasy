@@ -1755,7 +1755,9 @@ pex_risk_profile <- function(model, outcome = "qaly") {
 #' @export
 plot.pex_risk_profile <- function(x, ...) {
   strategies <- unique(x$strategy)
-  op <- .pex_par(c(4.3, 4.5, 2.5, 1))
+  # The legend goes under the axis title, as in PExEasy's other plots.
+  lg <- .pex_legend_grid(strategies)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 4.5, 2.5, 1))
   on.exit(graphics::par(op))
   xr <- range(x$value)
   if (diff(xr) == 0) xr <- xr + c(-1, 1) * max(abs(xr[1L]) * 0.1, 0.1)
@@ -1766,8 +1768,8 @@ plot.pex_risk_profile <- function(x, ...) {
     graphics::lines(c(xr[1L], d$value, xr[2L]), c(0, d$cumulative, 1), type = "s",
                     col = .pex_series_col(k), lwd = 2)
   }
-  .pex_legend("bottomright", strategies, col = vapply(seq_along(strategies), .pex_series_col,
-                                                      ""), lwd = 2)
+  .pex_legend(legend = strategies, col = vapply(seq_along(strategies), .pex_series_col, ""),
+              lwd = 2, ncol = lg$ncol)
   invisible(x)
 }
 

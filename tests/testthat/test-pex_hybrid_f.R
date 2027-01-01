@@ -8,9 +8,9 @@ test_that("a cohort model hands its survivors to a simulation", {
   first <- pex_run(short)
   expect_equal(h$summary$cost_cohort, first$summary$cost)
   tr <- first$trace$SoC
-  expect_equal(h$summary$alive[1], 1 - tr[nrow(tr), "Dead"])
+  expect_equal(h$summary$alive[1], unname(1 - tr[nrow(tr), "Dead"]))
   expect_equal(h$summary$cost, h$summary$cost_cohort + h$summary$cost_sim)
-  expect_equal(unname(tapply(h$shares$share, h$shares$strategy, sum)), rep(1, 4))
+  expect_equal(as.vector(tapply(h$shares$share, h$shares$strategy, sum)), rep(1, 4))
   expect_s3_class(h, "pex_hybrid")
   expect_output(print(h), "Against SoC")
 })

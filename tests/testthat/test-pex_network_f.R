@@ -79,10 +79,9 @@ test_that("learning scores as bnlearn does", {
   expect_setequal(c(links$from, links$to), c("a", "b"))
   skip_if_not_installed("bnlearn")
   dd <- as.data.frame(lapply(d, factor))
-  g <- bnlearn::empty.graph(names(dd))
-  bnlearn::arcs(g) <- as.matrix(links)
-  expect_equal(attr(net, "learning")$value, bnlearn::score(g, dd, type = "bic"),
-               tolerance = 1e-8)
+  bn <- \(f) getExportedValue("bnlearn", f)
+  g <- bn("arcs<-")(bn("empty.graph")(names(dd)), value = as.matrix(links))
+  expect_equal(attr(net, "learning")$value, bn("score")(g, dd, type = "bic"), tolerance = 1e-8)
 })
 
 test_that("network rows name several states and number ranges, the most specific wins (A18)", {

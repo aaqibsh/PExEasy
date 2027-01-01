@@ -23,7 +23,7 @@ event over the interval.
 Turns a survival table, such as a Kaplan-Meier curve read off a figure or
 a published life table, into the hazard of each interval between its
 times (item 164): the constant hazard that takes the survival from one
-time to the next, -log(S(t\link{i + 1}) / S(t\link{i})) / (t\link{i + 1} - t\link{i}), or
+time to the next, \code{-log(S(t[i + 1]) / S(t[i])) / (t[i + 1] - t[i])}, or
 those hazards smoothed with a moving average of \code{smooth} intervals,
 weighted by their lengths.
 }

@@ -58,6 +58,24 @@ only: the years each person is followed, a number above 0; 1 by default.}
 
 \item{rate}{For \code{"trial_survival"} only: the event rate per year in the
 comparator's group, a number above 0.}
+
+\item{method}{How the EVSI is estimated (item 142): \code{"regression"} (Strong
+and others' nonparametric regression, the default), \code{"importance"}
+(Menzies' importance sampling, each dataset's net benefits the PSA's
+weighted by the study's likelihood), \code{"gaussian"} (Jalal and
+Alarid-Escudero's Gaussian approximation, the regression read at each
+sample shrunk towards the mean) or \code{"moment_matching"} (Heath, Manolopoulou
+and Baio's, which runs the model again for prior draws of each dataset,
+so it needs the PSA of a cohort model from \code{\link[=pex_run_psa]{pex_run_psa()}}). Only the
+regression takes \code{se = TRUE} and a design of one's own; the Gaussian
+approximation takes the designs of one parameter.}
+
+\item{n_datasets}{For \code{"importance"} only: the number of the PSA's first
+samples whose studies are simulated, a whole number of at least 1.}
+
+\item{q, n_inner}{For \code{"moment_matching"} only: the number of datasets,
+spread evenly over the first parameter's samples, and the number of prior
+draws of every parameter run for each, whole numbers of at least 1.}
 }
 \value{
 A data frame with \code{n} (the distinct numbers of people, in

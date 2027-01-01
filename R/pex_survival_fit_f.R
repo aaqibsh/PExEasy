@@ -80,11 +80,11 @@
 }
 
 .pex_fit_supported <- paste0("flexsurvreg() fits with distribution \"exp\", \"weibull\", ",
-                             "\"weibullPH\", \"gompertz\", \"llogis\", \"lnorm\", \"gamma\" ",
-                             "or \"gengamma\", and flexsurvspline() fits")
+                             "\"weibullPH\", \"gompertz\", \"llogis\", \"lnorm\", \"gamma\", ",
+                             "\"gengamma\" or \"genf\", and flexsurvspline() fits")
 .pex_fit_supported_cure <- paste0("cure models of flexsurvcure() with distribution \"exp\", ",
                                   "\"weibull\", \"weibullPH\", \"gompertz\", \"llogis\", ",
-                                  "\"lnorm\", \"gamma\" or \"gengamma\"")
+                                  "\"lnorm\", \"gamma\", \"gengamma\" or \"genf\"")
 
 # flexsurvcure's links of the cure fraction theta (D110): the name's prefix of
 # its parameter, its scale and its link in descriptions, its inverse in
@@ -1077,7 +1077,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
     value = ifelse(on_log, exp(estimates), estimates),
     dist = ifelse(fixed, "fixed", ifelse(on_log, "lognormal", "normal")),
     se = se, min = NA_real_, max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_,
-    source = "", unit = ""
+    source = "", unit = "", confidential = FALSE
   )
   correlations <- data.frame(parameter_1 = character(0), parameter_2 = character(0),
                              correlation = numeric(0))
@@ -1658,7 +1658,8 @@ pex_km_tail <- function(x, at, distribution = NULL, data = NULL, fit = "all",
       refuse("the data", of_group, " have no events after 'at' (", format(at), "), so no ",
              "curve can be fitted to them: join the curves at an earlier time.")
     }
-    tables[[k]] <- data.frame(name = km_names[k], x = c(0, km$time), y = c(1, km$survival))
+    tables[[k]] <- data.frame(name = km_names[k], x = c(0, km$time), y = c(1, km$survival),
+                              by = NA_real_)
   }
   if (after) {
     # The same distribution fitted again to the people still at risk at `at`,

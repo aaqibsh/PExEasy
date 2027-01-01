@@ -7,7 +7,8 @@ test_that("a stock that empties at a constant rate matches its closed form", {
   r <- pex_sd_run(m)
   expect_equal(r$summary$c, 1000 * (1 - exp(-3.35)) / 0.335, tolerance = 1e-7)
   s <- r$trajectory[r$trajectory$name == "S", ]
-  expect_equal(s$value[nrow(s)], 1000 * exp(-3), tolerance = 1e-8)
+  # Runge-Kutta's error at the default step is about 5e-8 here.
+  expect_equal(s$value[nrow(s)], 1000 * exp(-3), tolerance = 1e-6)
 })
 
 test_that("delays and smoothing of a step match their exact forms", {

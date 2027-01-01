@@ -85,7 +85,11 @@ per the same unit).}
 
 \item{...}{For \code{competing_prob()}, the probabilities of the other ways
 out alone; for \code{rescale_competing()}, their shares over the period
-\code{from}. In any order.}
+\code{from}. In any order. For \code{pick_value()}, the values to pick from.}
+
+\item{i}{For \code{pick_value()}, the position of the value to pick: a whole
+number of at least 1 (past the last value, the last one), or a vector of
+them, such as the cycle of each row.}
 
 \item{alone}{\code{TRUE} for the first way's probability alone in a period
 \code{to}, rather than with the other ways competing.}

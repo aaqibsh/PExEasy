@@ -99,12 +99,20 @@
   tr <- if (!psm) model$transitions else data.frame(strategy = character(0), from = character(0),
                                                      to = character(0), expression = character(0))
   applies <- function(x, s) is.na(x$strategy) | x$strategy == s
-  move_at <- function(s, from, to, time_in_state) {
+  move_at <- function(s, from, to, time_in_state, own = FALSE) {
     k <- which(applies(tr, s) & tr$from == from & tr$to == to)
-    if (length(k)) value(tr$expression[k[1L]], set$cycle_length, time_in_state) else 0
+    if (length(k) == 0L) return(0)
+    e <- tr$expression[k[1L]]
+    if (own) e <- deparse1(.pex_wizard_own_chance(.pex_parse(e, "Review")))
+    value(e, set$cycle_length, time_in_state)
   }
-  # The larger of a move's sizes in the first year in its state and after it.
-  move <- function(s, from, to) max(move_at(s, from, to, 0), move_at(s, from, to, 1))
+  # The larger of a move's sizes in the first year in its state and after it,
+  # as its own chance: a strategy that makes one move rarer leaves more
+  # people to take the moves that compete with it, but does not make them
+  # more common.
+  move <- function(s, from, to) {
+    max(move_at(s, from, to, 0, own = TRUE), move_at(s, from, to, 1, own = TRUE))
+  }
   sv <- model$state_values
   yearly <- function(s, state, what) {
     k <- which(applies(sv, s) & sv$state == state & sv$value == what)

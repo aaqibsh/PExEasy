@@ -158,13 +158,18 @@
 # normal values and rejection for sample(), R's defaults) is where R would
 # draw what an input adds, which the macro draws as R does.
 .pex_sim_event_stages <- c("Error in setup:initiate_evt", "Error in engine:event reaction")
+# Whether a state of R's generator (.Random.seed) is L'Ecuyer-CMRG's with
+# inversion for normal values and rejection for sample(), as the macro draws:
+# its first element 10407, plus 100,000 times the kind of binomial draws that
+# R 4.7 adds (rbinom()'s BTPE algorithm fixed, 110407 by default).
+.pex_sim_lecuyer <- function(seed) length(seed) == 7L && isTRUE(seed[1L] %% 100000L == 10407L)
 .pex_sim_stream_state <- function(rec, key) {
   ctx <- dynGet(".warden_ctx", ifnotfound = NULL)
   if (!is.environment(ctx) || !isTRUE(ctx$last$stage %in% .pex_sim_event_stages)) {
     return(invisible())
   }
   seed <- get0(".Random.seed", envir = globalenv())
-  if (length(seed) == 7L && identical(seed[1L], 10407L)) {
+  if (.pex_sim_lecuyer(seed)) {
     # Kept for each part of the events (D397): the patient, its strategy and
     # the part, apart.
     assign(paste(key$patient, key$strategy, .pex_sim_part(), sep = "\037"), seed[-1L],
@@ -490,7 +495,7 @@
     # makes itself).
     st <- a$.state
     if ((pp$name %in% .pex_sim_before_names || isTRUE(a$.nodraw)) && is.null(a$seed) &&
-        length(st) == 7L && identical(st[1L], 10407L)) {
+        .pex_sim_lecuyer(st)) {
       before_row <- c(before_row, r + 1L)
       before_state[[length(before_state) + 1L]] <- .pex_sim_unsigned(st[-1L])
     }
@@ -776,15 +781,15 @@
              unlist(lapply(p, `[[`, "pre"), use.names = FALSE))
     # One row, known here: nrow = 1, or ncol the count of c()'s numbers and
     # single values.
-    one <- \(x) is.numeric(x) && length(x) == 1L ||
+    single <- \(x) is.numeric(x) && length(x) == 1L ||
       is.name(x) && .pex_vb_symbol(as.character(x), cx)$shape == "s"
     data <- m$data
     r$rows1 <- identical(m$nrow, 1) ||
       is.call(m$nrow) && identical(m$nrow[[1L]], as.name("length")) && length(m$nrow) == 2L &&
-        one(m$nrow[[2L]]) ||
+        single(m$nrow[[2L]]) ||
       is.null(m$nrow) && is.numeric(m$ncol) &&
       is.call(data) && identical(data[[1L]], as.name("c")) && length(data) - 1L == m$ncol &&
-      all(vapply(as.list(data)[-1L], one, TRUE))
+      all(vapply(as.list(data)[-1L], single, TRUE))
     return(r)
   }
   if (f == "[" && length(args) == 3L) {
@@ -1623,6 +1628,11 @@
   # The clock's units per year, written as .pex_unit_per_year computes them.
   clock <- c(years = "1.0", months = "12.0", weeks = "(365.25 / 7.0)",
              days = "365.25")[[model$settings$time_unit %||% "years"]]
+  # A yearly rate per unit of the clock, the rate itself in years, as
+  # .pex_clock_rate() gives it.
+  per_clock <- function(cell) {
+    if (clock == "1.0") cell else paste0("(1 + ", cell, ") ^ (1 / gClock) - 1")
+  }
   read_inputs <- c(
     unlist(lapply(par, function(nm) paste0(cx$var[[nm]], " = ",
                                            setting_cell(layout$par_cells[[nm]])))),
@@ -1630,8 +1640,8 @@
                                             setting_cell(layout$calc_cells[[nm]])))),
     "' The discount rates per year, as the engine takes them per unit of its clock.",
     paste0("gClock = ", clock),
-    paste0("gDrc = (1 + ", setting_cell(layout$rate_c), ") ^ (1 / gClock) - 1"),
-    paste0("gDrq = (1 + ", setting_cell(layout$rate_e), ") ^ (1 / gClock) - 1"),
+    paste0("gDrc = ", per_clock(setting_cell(layout$rate_c))),
+    paste0("gDrq = ", per_clock(setting_cell(layout$rate_e))),
     # Rates that change after some years (D413), read from their cells.
     paste0("gDrN = ", length(layout$disc_after)),
     if (length(layout$disc_after)) c(
@@ -1641,8 +1651,8 @@
       unlist(lapply(seq_along(layout$disc_after), function(k) {
         d <- layout$disc_after[[k]]
         c(paste0("gDrB(", k, ") = ", setting_cell(d$at), " * gClock"),
-          paste0("gDrcA(", k, ") = (1 + ", setting_cell(d$costs), ") ^ (1 / gClock) - 1"),
-          paste0("gDrqA(", k, ") = (1 + ", setting_cell(d$effects), ") ^ (1 / gClock) - 1"))
+          paste0("gDrcA(", k, ") = ", per_clock(setting_cell(d$costs))),
+          paste0("gDrqA(", k, ") = ", per_clock(setting_cell(d$effects))))
       }))))
   n_out <- nrow(oc)
   info <- c(paste0("ReDim gOutKind(1 To ", n_out + 1L, ")"),

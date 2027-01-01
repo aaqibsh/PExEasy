@@ -110,7 +110,18 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   calls need them, done (every other EQ-5D value set of the published
   tables, D416; the EVPPI across thresholds in the app, report and methods,
   D246; stale records corrected). Nothing before the testing pass is left.
-  The testing pass starts on the owner's call. The owner, 31 December: the Lab of
+  The testing pass started on 1 January 2027 at the owner's word ("Start
+  testing then, let me know"), the parts left out of rounds 14 and 16 to 20
+  kept out (L54); its steps as dev/testing.md orders them, from T1 (D417).
+  Step 1, all tests in two locales: 159 failures at first, thirteen faults
+  fixed, every test passing. Step 2, R CMD check on Linux, Windows and
+  macOS: three warnings and notes everywhere and six faults on macOS and
+  R-devel, fixed; the second run Status OK on all five. Step 3, the
+  cross-check: 7,296 numbers, all agree, with the sections that need readxl
+  running again. Step 4, the browser check: the app did not start in Safari
+  since the offline cache (D327), fixed (WebKit passes every step); Firefox
+  logs an error of the worker, under study. Pull request 66. Found: R 4.7's
+  fixed rbinom() (L55), for the owner. The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
   Stages 1 to 6d (29 December): every
@@ -192,8 +203,8 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   Cancelled, Done. Its private page comes from `Rscript dev/master/build.R`.
 - Before the testing pass: the owner's answers of 31 December and on L50
   (MASTER.md, section 6), all built; the parts left out of rounds 14 and 16
-  to 20 are listed as L54, kept out as Claude advises unless the owner says
-  otherwise. The testing pass starts on the owner's call.
+  to 20 are listed as L54, kept out (the owner, 1 January 2027: "Start
+  testing then"). The testing pass started on 1 January 2027.
   After the release: 143, 150 to 153, 253, 257, 261. GitHub Issues collect
   others' bugs and ideas; an item gets an issue only if others could help
   (D379 9C).

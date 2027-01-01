@@ -19,7 +19,8 @@ test_that("a formula's PSA interval and the curves' come from the samples (item 
   expect_true(all(f$lower <= f$upper))
   cv <- pex_psa_curves(psa)
   alive <- cv[cv$strategy == "Standard care" & cv$curve == "Alive", ]
-  expect_equal(alive$base[-1L][seq_len(nrow(f))], f$value, tolerance = 1e-10)
+  # Both start at time 0, the start of the first cycle.
+  expect_equal(alive$base[seq_len(nrow(f))], f$value, tolerance = 1e-10)
   expect_equal(alive$lower[1L], 1)
   expect_error(pex_psa_curves(list()), "pex_run_psa")
   expect_error(pex_plot_psa_curves(cv, "Nowhere"), "'which'")

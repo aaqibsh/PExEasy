@@ -581,7 +581,11 @@ pex_forecast <- function(years, values, future,
   z <- stats::qnorm(1 - (1 - level) / 2)
   if (method == "smoothing") {
     p <- tryCatch({
-      fit <- stats::HoltWinters(stats::ts(y), gamma = FALSE)
+      # R's optimiser can stop at a bound with a warning from its default
+      # start and reach the same fit without one from another, so a fit
+      # that warns is made again from a second start.
+      fit <- tryCatch(stats::HoltWinters(stats::ts(y), gamma = FALSE), warning = \(w) NULL) %||%
+        stats::HoltWinters(stats::ts(y), gamma = FALSE, optim.start = c(alpha = 0.5, beta = 0.1))
       stats::predict(fit, n.ahead = h, prediction.interval = TRUE, level = level)
     }, error = function(e) {
       refuse("exponential smoothing cannot be fitted to these years (", conditionMessage(e),

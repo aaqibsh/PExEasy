@@ -1112,12 +1112,228 @@ resources the patients share...", "the methods describe the resources the
 patients share"), and "pex_methods writes the methods of the HIV model in
 Markdown" expects 11 headings where there are 12.
 
+The testing pass, step 1 (1 January 2027, D417): every test in two
+locales, each file in its own R process against the installed package.
+The first run, in the UTF-8 locale: 133 files, 2,071 blocks, 15,180
+expectations; 159 failed and 28 blocks with errors, in 27 files. Thirteen
+faults in the code fixed (D417 lists them): simulations' discount rate on a
+clock in years, the draws' check of a run's first patient (rbeta()'s
+algorithm and rgamma()'s scale), pick_value() in scripts,
+pex_add_life_table(), the risk profiles' legend, pex_changes()' labels,
+the fits' columns and message, results kept with a function, the guided
+builder's review of competing moves, pex_forecast()'s smoothing warning,
+the app's accordion ids, the help of tp_fp() and surv_fp(), and the new
+model's template. Every example's base case before and after: the 14
+cohort models and trees identical, the 21 simulations identical or within
+1.6e-15 of their results before (the discount rate). The other failures were tests that recorded decisions
+had changed, or the tests' own mistakes from before their first run, each
+listed below. Found for the code review (step 5): the report's and
+methods' words for resources in a model that is not constrained are
+unreachable since D392. The second run: all files passed in both locales,
+once the eight (UTF-8) and four (C) files fixed after it had run again.
+
+The testing pass, step 2 (1 January 2027, D417): R CMD check by the
+workflows on Linux (R release, R-devel, R 4.5), Windows and macOS. The
+tests passed on Linux release, R 4.5 and Windows (15,341 and 15,323
+expectations); each system gave three warnings (twelve arguments without
+help, a link made of brackets, tests naming packages not listed) and a note
+(object.size(), cover_threshold(), two local functions named one), and
+R-devel a note on native routines; macOS had six failures and R-devel two,
+six faults in all (D417 lists them), all fixed. Here: R CMD check without
+the tests gives one note, the installed size (libraries not stripped); the
+changed test files pass. The cross-check stopped at the beds model not
+constrained (D392); it compares the article's run with a bed for each
+patient, whose numbers are identical.
+
 ## Changed tests (for the user's later review)
 
 Tests changed under the standing permission of 24 December 2026 (a
 recorded decision changes the expected result, or a rename or wording;
 never to make broken code pass), and under D143's answers for D37 and
 D142, which allowed these tests to change.
+
+The testing pass, step 1 (1 January 2027, D417): a recorded decision changed
+the expected result, or the test's own mistake from before its first run
+(what it checks unchanged):
+
+- test-pex_des_f.R, "built-in names become WARDEN's": the patient is pat_i
+  (D324), not i.
+- test-pex_des_f.R, "the web version stops at the simulation engine, naming no
+  package": the message since simulations run in the browser once the engine
+  is installed (D181), still naming no other package.
+- test-pex_des_f.R, "flexsurv's quantiles can be used in simulation formulas
+  and are flexsurv's": the engine's own qllogis() and the other curves (D180),
+  no flexsurv:: prefix; the values still flexsurv's.
+- test-pex_des_f.R, "a simulation's resources and its constrained setting are
+  normalised and saved": the resources' columns since (schedule D347, costs
+  D355, preempt D371).
+- test-pex_des_f.R, "resources need constrained, and draws in reactions or a
+  missing release warn": its added resource through the section's columns.
+- test-pex_des_f.R, "WARDEN's constrained article is reproduced exactly,
+  constrained or not" and "the two beds' life years count from each patient's
+  first event": resources in a model that is not constrained are refused
+  (D392); the roomy constrained run compared with WARDEN's run that is not
+  constrained.
+- test-pex_app_grid_f.R, five tests that add a strategy ("strategies grid
+  renames...", "a strategy added in the strategies grid...", "values at the
+  start grid round trips...", "observed survival grid offers the curves...",
+  "strategies and cost categories carry the node values of a tree"): the row
+  has the strategies' column excluded (D351).
+- test-pex_app_grid_f.R, "the resources grid has its columns...": the
+  resources' columns and kinds since (costs D355, preempt D371, batches D407,
+  stocks D408).
+- test-pex_app_grid_f.R, "the nodes grid offers the saved nodes as parents":
+  the nodes' columns link (D354) and kind (D346).
+- test-pex_tree_f.R, "a decision tree has its sections, normalised as the
+  other tables" and "a decision inside a tree makes one strategy per choice
+  (D346)": the added nodes have the columns link (D354) and kind (D346).
+- test-pex_tree_f.R, "a linked node takes the branches of its template, kept
+  in step": the migraine example's costs are in categories since, so the test
+  changes the hospital cost, not a value named cost.
+- test-pex_changes_f.R, "pex_compare_versions puts two versions' results side
+  by side (D307)": its misspelt setting discount_cost (the test's own mistake,
+  which changed nothing and warned) is discount_costs, so the two versions
+  differ as the test means.
+- test-pex_model_f.R, "pex_analysis_settings stores the app's defaults and
+  rejects bad types": the settings added since, general_qalys (D223),
+  psa_target_se (item 100) and decimal_mark (D353).
+- test-pex_model_f.R, "pex_model keeps calibration targets and parameters and
+  drops blank rows": the targets' column n, people observed (D250).
+- test-pex_model_f.R, "pex_validate checks the sets of samples and the
+  parameters drawn from them": the distributions added since, truncated and
+  shifted (D209 and after), in the message.
+- test-pex_model_f.R, "Dirichlet groups are checked": the test's own mistake;
+  its model keeps 10.9% alive at the end, which the horizon's check (there
+  since 11 December) warns of, so the test now looks for no other warning.
+- test-pex_survival_fit_f.R, "pex_survival_fit gives the fit's log-likelihood,
+  AIC and BIC": the statistics' list with bic_events, which the test checks on
+  its own line (D75, 11.44).
+- test-pex_survival_fit_f.R, "pex_survival_fit refuses fits and names it
+  cannot use" and "... refuses cure models it cannot read": the generalised F
+  and its cure model are read since D400, so the unknown distributions are
+  flexsurv's gengamma.orig and gengamma.orig_mix.
+- test-pex_calibrate_f.R, "pex_calibrate explains what it cannot do" and
+  "pex_compare_targets compares the base case with the model's targets":
+  simulations are calibrated since D326, to the states their patients are in,
+  so a simulation asks for its state item and a simulation without targets
+  compares none; the targets' column n (D250).
+- test-pex_engine_f.R, "the risk of death is at least the general population's
+  (D225)": two of the test's own mistakes, from before it first ran: it
+  compared a share that keeps its column name with a bare number, and its
+  model in yearly rates kept Dead to Dead at 1, which D186 (the day before)
+  had made C; the values are unchanged.
+- test-pex_hybrid_f.R, "a cohort model hands its survivors to a simulation",
+  and test-pex_multistate_f.R, "Aalen-Johansen estimates check a multi-state
+  model (item 169)": the tests' own mistakes, comparisons that differed only
+  in names or dimensions (a share that kept its column's name, a tapply()
+  result that kept its dimension, row sums that kept row names); the values
+  are unchanged.
+- test-pex_io_f.R, "sets of samples survive JSON, links and the R script, and
+  older files open": the sections added since (constraints D351, expected
+  results D353) come between the correlations and the samples, so the test
+  checks their order, not that they are next to each other.
+- test-pex_io_f.R, "the R script runs the PSA of every scenario and subgroup
+  and a DCEA": the script's DCEA line gives the patients treated when the
+  model has no population (D353).
+- test-pex_report_f.R, "the report lists the resources the patients share and
+  whether they are constrained", test-pex_methods_f.R, "the methods describe
+  the resources the patients share", and test-pex_des_resources_f.R, "a
+  resource's units change at set times without taking units in use (D347)":
+  resources in a model that is not constrained are refused (D392), so their
+  last runs expect the refusal.
+- test-pex_methods_f.R, "pex_methods writes the methods of the HIV model in
+  Markdown": the methods end with the CHEERS 2022 checklist before the
+  software (D189).
+- test-pex_survival_tools_f.R, "pex_multistate_data and pex_pfs_os_data
+  reshape both ways (item 162)": the test's own mistake; by the function's
+  documented rules (unchanged since the test was written) its four people give
+  9 rows and 4 events (3, 2, 2 and 2 rows; 2, 1, 0 and 1 events), not 7 and 3.
+- test-pex_formula_time_f.R, "a formula's PSA interval and the curves' come
+  from the samples (item 118)": the test's own mistake; the formula's values
+  and the PSA curves both start at time 0 (as the function did when the test
+  was written), so the curve is not shifted by a cycle.
+- test-pex_xlsx_sim_f.R, "qcurve() and hcurve() reach the macro with R's
+  defaults (L42)": the macro's curve functions take the parameters of D400's
+  curves (c, d, cure, mixture) since, at their defaults.
+- test-pex_analysis_f.R, "Archimedean and t copulas, shifted distributions,
+  the generator (items 227, 230, 232)": the test's own mistake; its tolerance
+  for the t copula's Kendall's tau was under three standard errors of 4,000
+  samples, and seed 1 gives 0.435 (seeds 1 to 8: 0.404 to 0.435, mean 0.415;
+  20,000 samples 0.412; the expected 0.410), so the tolerance is about four
+  standard errors, as the cross-check takes (D151).
+- test-pex_sd_f.R, "a stock that empties at a constant rate matches its closed
+  form": the test's own mistake, noted in dev/STATUS.md since stage 4c; its
+  tolerance of 1e-8 was below the Runge-Kutta solver's error at its step (5e-8
+  here), now 1e-6.
+- test-pex_sim_step_f.R, "a saved run is plain data and a damaged file is
+  refused": the test's own mistake; its search for the words function and
+  environment matched the model's section "functions" (text formulas, item 99,
+  older than the test), so the search leaves that section's name aside; a
+  saved run holds no R function or environment.
+- test-pex_fit_survival_f.R, "pex_fit_survival refuses unknown spline curves
+  and spline curves with a cure model": pex_fit_survival() fits the
+  generalised F and the poly-Weibull since D400, which its message names.
+- test-pex_app_guided_f.R, "the expert-only elements are the listed options
+  and hold their inputs": the expert option cycle_after, cycles whose length
+  changes (D353).
+- test-pex_data_tools_f.R, "pex_forecast() projects past years (item 193)" and
+  "pex_forecast() smooths and fits ARIMA models (item 229)": the tests' own
+  mistakes; each put a diff() and the forecasts, one value apart in length, in
+  one condition, which R recycled with a warning; the conditions are checked
+  apart.
+- test-pex_spatial_f.R, "site choice by swaps finds the best set on a large
+  problem": the test's own mistake; its 24 sites give 10,626 sets of 4, which
+  are all tried (the limit is 20,000, set with the test), so the swaps never
+  ran; 28 sites (20,475 sets) run them, and they find the best set.
+- test-pex_app_f.R, "the website's workflow checks the built app in Chromium
+  before it publishes from main, and in three engines only when asked (D157)":
+  every pull request into main runs the website's check since D379 (T7 named
+  this test).
+- test-pex_app_f.R, "the System dynamics page runs a model and its PSA (item
+  145)": the test's own mistake; it read result(), which is the page's own
+  (.pex_sd_server(), written with the test), so it now reads the page's
+  summary table, which shows the same costs.
+- test-pex_app_f.R, "the tree page makes a strategy of each choice at a
+  decision node (D346)" and "server applies edits of a tree's nodes,
+  probabilities and values": the added nodes have the columns link (D354) and
+  kind (D346).
+- test-pex_des_f.R, "the first patient's draws stop at parameters that are not
+  one number for each draw": the check's function takes exactly the arguments
+  given, without the draw's defaults (D417).
+- test-pex_survival_fit_f.R, "pex_km_tail follows the Kaplan-Meier curve up to
+  a time and the fitted curve after it": the Kaplan-Meier table has the
+  tables' second key (D393, D417).
+- test-pex_tree_f.R, "a linked node takes the branches of its template, kept
+  in step", again: the hospital cost has a row for each strategy, so the local
+  value is the first strategy's.
+- test-pex_app_f.R, "the page gives each element its own id and the server
+  makes each output once": the page's HTML by as.character(), the same text as
+  htmltools' renderTags(), so the tests name no package the DESCRIPTION does
+  not list (R CMD check; step 2, D417).
+- test-pex_fit_survival_f.R, "pex_fit_survival fits relative survival as
+  flexsurv's bhazard (D302)" and "cure fractions take other links and
+  covariates as flexsurvcure's (E16)": flexsurvcure's function reached by
+  getExportedValue() (R CMD check; step 2).
+- test-pex_network_f.R, "learning scores as bnlearn does": bnlearn's
+  functions reached by getExportedValue() (R CMD check; step 2).
+- test-pex_app_engine_f.R, "the web version offers its engine, and the
+  computer when it cannot install it": webR's package looked for by its
+  folder, not by requireNamespace() (R CMD check; step 2).
+- test-pex_xlsx_f.R, "pex_write_xlsx() writes the inputs, results and analyses
+  of a model": the workbook's number compared as the text the file holds, as
+  R's as.numeric() does not read 17 digits back exactly on macOS on Apple's
+  processors (step 2).
+- test-pex_xlsx_live_policy_f.R, "a policy learned by simulation is learned
+  again by the macro PEX_RunRL (D384, 10b)": the critical value is R's
+  qchisq(0.95, 1), whose last digit differs between systems, not Linux's
+  written in (step 2).
+- test-pex_xlsx_sim_f.R, "the recording keeps each draw's part, R's states
+  before draws and seeds (D396)": puts back every kind of R's generator, which
+  R 4.7 makes four (step 2).
+- test-pex_app_f.R, "every plot can be downloaded as PNG, SVG or PDF (D257)":
+  SVG is tried where .pex_cairo() says cairo graphics load, as the app now
+  decides, in place of capabilities("cairo"), which is TRUE on macOS without
+  XQuartz; new expectations for the downloads without cairo (step 2).
 
 Every other EQ-5D value set (1 January 2027, D416; the owner's word of that
 day changes the expected result): tests/testthat/test-pex_utility_norms_f.R,

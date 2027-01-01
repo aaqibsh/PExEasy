@@ -1516,7 +1516,10 @@ checks$warden_colon <- rbind(
 # analysis with 100 patients, 1,000 beds and run_sim()'s discount rates of
 # 3%, and its "simple PSA": 10 runs of 100 patients with 65 beds and the
 # inputs fixed, which pex_replicate() repeats. The article's code is the
-# tests' helper pex_constrained_vignette().
+# tests' helper pex_constrained_vignette(). A model that is not constrained
+# refuses resources (D392), so the article's run not constrained is compared
+# with the constrained model given a bed for each patient, for which no one
+# waits: the same runs, the same numbers.
 pex_constrained_vignette <- read_helper("pex_constrained_vignette")
 cons_source <- function(n) {
   paste0("WARDEN's article example_ssd_constrained, its own code, ",
@@ -1551,7 +1554,7 @@ queue_rows <- function(label, res, ref) {
 cons_base <- pex_run(cons)
 cons_base_ref <- pex_constrained_vignette(cons_n, cons_beds_n)[[1]][[1]]
 cons_open <- cons
-cons_open$settings$constrained <- FALSE
+cons_open$resources$expression[cons_beds] <- as.character(cons_n)
 cons_open_res <- pex_run(cons_open)$summary
 cons_open_ref <- pex_constrained_vignette(cons_n, cons_beds_n, constrained = FALSE)[[1]][[1]]
 cons_roomy <- cons
@@ -1576,8 +1579,8 @@ checks$warden_constrained <- rbind(
   ssd_rows("example_ssd_constrained, base case", cons_base$summary$strategy, cons_base$summary,
            cons_base_ref, ssd_all, cons_source(cons_n)),
   queue_rows("example_ssd_constrained, base case", cons_base, cons_base_ref),
-  ssd_rows("example_ssd_constrained, not constrained", cons_open_res$strategy, cons_open_res,
-           cons_open_ref, ssd_all, cons_source(cons_n)),
+  ssd_rows("example_ssd_constrained, a bed for each patient, against not constrained",
+           cons_open_res$strategy, cons_open_res, cons_open_ref, ssd_all, cons_source(cons_n)),
   ssd_rows("example_ssd_constrained, 1,000 beds", cons_roomy_res$strategy, cons_roomy_res,
            cons_roomy_ref, ssd_all, cons_source(cons_n)),
   do.call(rbind, lapply(seq_along(cons_dsa_ref), function(k) {
@@ -2688,7 +2691,7 @@ if (has("heemod")) {
   # (D99), and the statistics of two PSAs with their standard errors.
   binomial_table <- function(name, prob, size) {
     key <- stats::pbinom(seq(-1, size - 1), size, prob)
-    data.frame(name = name, x = key[key < 1], y = (0:size)[key < 1] / size)
+    .pex_df(data.frame(name = name, x = key[key < 1], y = (0:size)[key < 1] / size), "tables")
   }
   # Each statistic of two PSAs with its standard error: the strategies' mean
   # costs and effects, the standard deviations of the differences (by the
@@ -2756,10 +2759,11 @@ if (has("heemod")) {
     prob$name <- "HIV, heemod's probabilistic analysis vignette"
     prob$parameters <- rbind(
       prob$parameters[!prob$parameters$name %in% c("p_AB", "p_AC", "p_AD", "p_CD"), ],
-      data.frame(name = c(names(prob_counts), "u_CD"), description = "",
-                 value = c(prob_counts, 0.5), dist = c(rep("gamma", 4), "uniform"),
-                 se = c(sqrt(prob_counts), NA), min = c(rep(NA, 4), 0),
-                 max = c(rep(NA, 4), 1), dsa_low = NA, dsa_high = NA))
+      .pex_df(data.frame(name = c(names(prob_counts), "u_CD"), description = "",
+                         value = c(prob_counts, 0.5), dist = c(rep("gamma", 4), "uniform"),
+                         se = c(sqrt(prob_counts), NA), min = c(rep(NA, 4), 0),
+                         max = c(rep(NA, 4), 1), dsa_low = NA, dsa_high = NA),
+              "parameters"))
     prob_total <- " / (n_AA + n_AB + n_AC + n_AD)"
     prob$calculations <- data.frame(
       name = c("p_AB", "p_AC", "p_AD", "p_CD"), description = "",
@@ -2919,8 +2923,9 @@ if (has("heemod")) {
     tab_psa <- tab
     tab_psa$parameters <- rbind(
       tab_psa$parameters,
-      data.frame(name = "u_rr", description = "", value = 0.5, dist = "uniform", se = NA,
-                 min = 0, max = 1, dsa_low = NA, dsa_high = NA))
+      .pex_df(data.frame(name = "u_rr", description = "", value = 0.5, dist = "uniform",
+                         se = NA, min = 0, max = 1, dsa_low = NA, dsa_high = NA),
+              "parameters"))
     tab_psa$parameters[match(c("lngamma", "agecoef"), tab_psa$parameters$name),
                        c("value", "dist", "se")] <- list(c(0.27, -0.04), "normal", 0.001)
     tab_psa$calculations$expression[tab_psa$calculations$name == "rr"] <- "lookup(binom_rr, u_rr)"
@@ -6618,11 +6623,11 @@ if (has("dampack")) {
   gen_dist_model <- dsa_model
   gen_dist_model$parameters <- rbind(
     dsa_model$parameters[!dsa_model$parameters$name %in% gen_names, ],
-    data.frame(name = gen_names, description = "",
-               value = vapply(gen_dists, `[[`, 0, "value"),
-               dist = vapply(gen_dists, `[[`, "", "dist"),
-               se = vapply(gen_dists, `[[`, 0, "se"), min = NA, max = NA, dsa_low = NA,
-               dsa_high = NA))
+    .pex_df(data.frame(name = gen_names, description = "",
+                       value = vapply(gen_dists, `[[`, 0, "value"),
+                       dist = vapply(gen_dists, `[[`, "", "dist"),
+                       se = vapply(gen_dists, `[[`, 0, "se"), min = NA, max = NA,
+                       dsa_low = NA, dsa_high = NA), "parameters"))
   gen_filled <- pex_dsa_fill_ranges(gen_dist_model, overwrite = TRUE)$parameters
   gen_filled <- gen_filled[match(gen_names, gen_filled$name), ]
   gen_dist_text <- paste0(gen_env$my_dists[gen_i], " (",

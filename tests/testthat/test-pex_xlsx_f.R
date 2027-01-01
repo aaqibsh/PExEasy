@@ -5,8 +5,11 @@ xlsx_part <- function(file, part) {
   paste(readLines(file.path(dir, part), encoding = "UTF-8", warn = FALSE), collapse = "")
 }
 
-xlsx_values <- function(xml) {
-  as.numeric(regmatches(xml, gregexpr("(?<=<v>)[^<]+(?=</v>)", xml, perl = TRUE))[[1]])
+# A sheet's numbers as the file holds them, decimal text that spreadsheets
+# read as the same number (R's as.numeric() does not on every system, such as
+# macOS on Apple's processors, D417).
+xlsx_numbers <- function(xml) {
+  regmatches(xml, gregexpr("(?<=<v>)[^<]+(?=</v>)", xml, perl = TRUE))[[1]]
 }
 
 test_that(".pex_xlsx_columns() names columns as spreadsheets do", {
@@ -62,7 +65,7 @@ test_that("pex_write_xlsx() writes the inputs, results and analyses of a model",
                     "PSA samples") %in% sheets))
   expect_false("DSA" %in% sheets)
   results <- xlsx_part(file, paste0("xl/worksheets/sheet", match("Results", sheets), ".xml"))
-  expect_identical(xlsx_values(results)[1], pex_run(m)$summary$cost[1])
+  expect_identical(xlsx_numbers(results)[1], sprintf("%.17g", pex_run(m)$summary$cost[1]))
 })
 
 test_that("pex_write_xlsx() checks its arguments", {

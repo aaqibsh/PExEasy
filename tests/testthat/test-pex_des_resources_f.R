@@ -66,6 +66,7 @@ test_that("a resource's units change at set times without taking units in use (D
   u$settings$constrained <- FALSE
   v <- pex_validate(.pex_as_model(u))
   expect_true(any(grepl("need the patients to share", v$message[v$severity == "error"])))
+  # Without a schedule too, resources need the patients to share them (D392).
   u$resources$schedule <- ""
-  expect_null(pex_run(.pex_as_model(u))$resources)
+  expect_error(pex_run(.pex_as_model(u)), "the model is not constrained")
 })
