@@ -105,7 +105,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T10 | The workbook and the Word files opened in LibreOffice |  | Claude | Before release | To do |
 | T11 | One workbook opened in Excel and one report in Word | Claude has neither. The live workbook matters most, as the pages lead with it: a Markov example (change an input, then F9 on Live DSA and Live PSA) and a simulation's .xlsm (allow macros, run the macro); a file Excel offers to repair is Claude's to fix. | You | Before release | Waiting on you |
 | T12 | Your trial of the preview | After the testing pass. | You | Before release | Waiting on you |
-| T13 | The changed tests and Claude's calls reviewed | `dev/progress.md` "Changed tests" (38) and `dev/calls.md`. | You | Before release | Waiting on you |
+| T13 | The changed tests and Claude's calls reviewed | `dev/progress.md` "Changed tests" (39) and `dev/calls.md`. | You | Before release | Waiting on you |
 | T14 | The site tried on a phone | The About page then says whether a computer works better. | You | At release | Waiting on you |
 | T16 | Pilot testing with other modellers | Just before the release. | You | Before release | Waiting on you |
 | T17 | An accessibility check with a screen reader | Beyond the basics of D240. | Both | After release | Optional |
@@ -119,7 +119,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T20 | Release v1.0.0 on GitHub with a DOI from Zenodo | Through your account. | Both | At release | To do |
 | T21 | R-universe | You create its small registry repository; the steps are in dev/release-steps.md (D153). Its builds also cover Windows and macOS. | Both | At release | Steps written (1 January 2027); yours to create |
 | T22 | Reports to WARDEN's author and the other packages' authors | Claude drafts, you send (A2, A3; and hesim's partitioned survival vignette, whose medical costs take the states in alphabetical order, D333). Drafted on 31 December 2026: eight reports in dev/reports/ (WARDEN, dampack, rdecision, voi, flexsurv, heemod, hesim, the book's chemotherapy code), each checked against the notes; nothing sent. | Both | At release | Drafted; yours to send |
-| T23 | The check of the live site | `check_pexeasy_live.js docs` at each publication; every check by hand at a release (D157). | Claude | Each publication | To do |
+| T23 | The check of the live site | `check_pexeasy_live.js`: the website's workflow checks the built site before each publication (D157); against the live address on 1 January 2027, after round 24: passed in Chromium (the app starts, the HIV example's ICERs, no errors). Every check by hand at a release. | Claude | Each publication | Passed (1 January 2027); again at the release |
 | T24 | Visitor counts (G3) | Cloudflare Web Analytics counts the visits (D161, 23 December 2026); the plan for GoatCounter was dropped then. | You | Done | Done |
 | T25 | GitHub's "forked from WARDEN" label removed | GitHub lists the repository as no fork (checked on 1 January 2027). | You | Done | Done |
 | T26 | An email to NICE's Decision Support Unit about the utility norms | D226: permission to include its EQ-5D-3L and 5L norms, whose spreadsheets state no licence. Drafted on 1 January 2027 (dev/reports/nice-dsu.md), to go with the reports of T22. | You | With the mails | Drafted; yours to send |

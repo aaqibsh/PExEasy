@@ -201,9 +201,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
 
 - The example `markov_sim` counts backward (11.13, 11.15; D45).
 - WARDEN's own functions used directly in R: `draw_tte()`'s normal draws and
-  the directions of `beta_tx` are WARDEN's design (D114, D170);
-  `rpoisgamma()` and `draw_tte()` give R's own messages for text; draws'
-  parameters are checked for the first patient only (D126).
+  the directions of `beta_tx` are WARDEN's design (D114, D170); draws'
+  parameters are checked for the first patient only (D126), text in
+  `rpoisgamma()`'s and `draw_tte()`'s arguments stopping in plain words
+  (D415).
 - Mori for the parallel engine was evaluated and not used (D332).
 - Found while building stage 4c, for the testing pass ([progress.md](progress.md)):
   a test of `pex_sd_run()` whose tolerance is below Runge-Kutta's error.
