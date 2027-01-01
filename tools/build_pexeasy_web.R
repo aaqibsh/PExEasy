@@ -140,12 +140,22 @@ if (file.exists(sw)) {
   # browser check in three engines (D417). PExEasy needs no isolation (webR
   # then talks to its workers by messages, as Shinylive does by default), so
   # the answers are kept as the server sends them, and the requests to other
-  # sites and for part of a file go past the cache.
+  # sites and for part of a file go past the cache. An answer is given as soon
+  # as it comes and cached meanwhile, rather than once the whole file is
+  # cached: the worker takes over the first page as it starts, and Shinylive
+  # reloads that page, which cut off its large files' answers still being
+  # cached (Firefox reports each as an error of the worker); a file that
+  # cannot be cached is still answered.
   set_line("^(\\s*)if \\(useCaching\\) \\{$",
            paste0("\\1if (useCaching && url.origin === self.location.origin && ",
                   "!request.headers.has(\"range\")) {"))
   set_line("^(\\s*)const networkResponse = addCoiHeaders\\(await fetch\\(request\\)\\);$",
            "\\1const networkResponse = await fetch(request);")
+  set_line("^(\\s*)const cache = await caches\\.open\\(version \\+ cacheName\\);$",
+           "\\1const copy = networkResponse.clone();")
+  set_line("^(\\s*)await cache\\.put\\(request, networkResponse\\.clone\\(\\)\\);$",
+           paste0("\\1event.waitUntil(caches.open(version + cacheName)",
+                  ".then((cache) => cache.put(request, copy)).catch(() => undefined));"))
   # Files that the app does not fetch on a visit, and those of the first
   # page, which loads before this worker controls it, are cached too: every
   # file of the build (but the editor page and backups), four at a time,
