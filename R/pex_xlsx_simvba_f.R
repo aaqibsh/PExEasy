@@ -869,8 +869,9 @@ Private Sub PexTotals(ByVal off As Long, ByVal n As Long)
                 rate = gDrq
                 lr = lq
             End If
-            If gDrN > 0 And rate <> 0 Then
-                ' Rates that change after some years (D413).
+            If gDrN > 0 Then
+                ' Rates that change after some years (D413), a first rate of 0
+                ' included (D417).
                 If gOutAccrual(k) = 1 Then
                     If PEX_BACKWARD Then d = v * Exp(-PexDiscLog(t1, gOutKind(k))) _
                         Else d = v * Exp(-PexDiscLog(t0, gOutKind(k)))
@@ -906,7 +907,7 @@ Private Sub PexTotals(ByVal off As Long, ByVal n As Long)
                 gTot(5) = gTot(5) + u
             End If
         Next k
-        If gDrN > 0 And gDrq <> 0 Then
+        If gDrN > 0 Then
             gTot(3) = gTot(3) + PexDiscArea(t1, 2) - PexDiscArea(t0, 2)
         Else
             gTot(3) = gTot(3) + PexOngoing(gDrq, lq, t0, t1, 1)

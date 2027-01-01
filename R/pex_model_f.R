@@ -1609,37 +1609,36 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   patients of a strategy are processed in time order. A resource of kind
 #'   `"stock"` (survey C41) is a level the patients share, such as a tank, a
 #'   waiting list or a budget, fed by an inflow and drained by an outflow in
-#'   proportion to it (dx/dt = inflow - outflow x, exactly): `expression`
-#'   gives its level at the start and `schedule` its flow, "inflow; outflow"
-#'   per year (blank: none); `stock_level(s)` reads it in any formula, and in
-#'   reactions `stock_add(s, amount)` adds to it and `stock_flow(s, inflow,
+#'   proportion to it (dx/dt = inflow - outflow x, exactly): `expression` gives
+#'   its level at the start and `schedule` its flow, "inflow; outflow" per year
+#'   (blank: none), on a clock in years; in reactions to events `stock_level(s)`
+#'   reads it, `stock_add(s, amount)` adds to it and `stock_flow(s, inflow,
 #'   outflow)` changes its flow from then on, each giving the new level, and
-#'   `time_to_stock(s, level)` gives the years until the flow alone takes it
-#'   to `level` (`Inf` if never), for an event. A resource of kind
-#'   `"batches"` (survey C31) gathers patients into batches that start when
-#'   full: `expression` gives the patients in each batch, a whole number of at
-#'   least 1; a reaction's action `"join"`, with the batch as its target and
-#'   an event as its `expression`, adds the patient, and when the batch holds
-#'   its size each of its patients has that event at once, in the order they
-#'   joined, and the batch is empty again (each goes on by itself from there).
-#'   A resource of kind
-#'   `"sessions"` (item 222) holds group sessions at set times: `expression`
-#'   gives the places in each session, a whole number of at least 1, and
-#'   `schedule` the time between sessions and optionally the first session's
-#'   time, such as `"0.25"` or `"0.25; 0.1"` (in years, or the simulation's
-#'   unit of time); in a reaction, `book_session(g)` books the patient a
-#'   place in the first session at or after the current time that has one
-#'   free, and returns that session's time, for an event of the session, so
-#'   that the patients of a session are seen together. It needs
-#'   `constrained`. `seize(r, priority)` gives the patient a priority in the
-#'   queue, a whole number, lower numbers first (1 before 2). A resource of
-#'   units with `preempt` ticked (item 246) is pre-emptive: a patient who
-#'   asks for a unit when none is free takes one from the patient using it
-#'   with the lowest priority, if lower than the patient's own; that patient
-#'   waits at the front of its priority and, given a unit, goes on for the
-#'   time it still needed. The event whose reactions release the resource
-#'   (one event) is the end of a use, and it must be set ahead when the unit
-#'   is taken. It needs `constrained`.
+#'   `time_to_stock(s, level)` gives the years until the flow alone takes it to
+#'   `level` (`Inf` if never), for an event. A resource of kind `"batches"`
+#'   (survey C31) gathers patients into batches that start when full:
+#'   `expression` gives the patients in each batch, a whole number of at least
+#'   1; a reaction's action `"join"`, with the batch as its target and an event
+#'   as its `expression`, adds the patient, and when the batch holds its size
+#'   each of its patients has that event at once, in the order they joined, and
+#'   the batch is empty again (each goes on by itself from there). A resource of
+#'   kind `"sessions"` (item 222) holds group sessions at set times:
+#'   `expression` gives the places in each session, a whole number of at least
+#'   1, and `schedule` the time between sessions and optionally the first
+#'   session's time, such as `"0.25"` or `"0.25; 0.1"` (in years, or the
+#'   simulation's unit of time); in a reaction, `book_session(g)` books the
+#'   patient a place in the first session at or after the current time that has
+#'   one free, and returns that session's time, for an event of the session, so
+#'   that the patients of a session are seen together. It needs `constrained`.
+#'   `seize(r, priority)` gives the patient a priority in the queue, a whole
+#'   number, lower numbers first (1 before 2). A resource of units with
+#'   `preempt` ticked (item 246) is pre-emptive: a patient who asks for a unit
+#'   when none is free takes one from the patient using it with the lowest
+#'   priority, if lower than the patient's own; that patient waits at the front
+#'   of its priority and, given a unit, goes on for the time it still needed.
+#'   The event whose reactions release the resource (one event) is the end of a
+#'   use, and it must be set ahead when the unit is taken. It needs
+#'   `constrained`.
 #' @param nodes For a decision tree, a data frame of its nodes, in the order
 #'   the tree shows them: `name` (unique, at most 60 characters),
 #'   `description` and `parent` (the node it branches from; empty for the

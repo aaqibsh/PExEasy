@@ -4,8 +4,8 @@
 # changes on the engine's clock (`breaks`) and the rate of each period
 # (`rates`, the first until the first change, per unit of the clock). The
 # engine's own functions discount at one rate; these take the steps, and
-# without steps, or for the undiscounted values (a rate of 0), they are the
-# engine's own.
+# without steps they are the engine's own. A first rate of 0 still takes the
+# later ones (D417); the undiscounted values call the engine's own.
 
 # The logarithm of the discount factor at time t: the first rate before the
 # first change (and before 0), then each rate for the time spent in its
@@ -56,14 +56,14 @@
 
 # A value counted at an event (the engine's disc_instant_v()).
 .pex_disc_instant <- function(lcldr, lclcurtime, lclval, steps = NULL) {
-  if (is.null(steps) || lcldr == 0) return(disc_instant_v(lcldr, lclcurtime, lclval))
+  if (is.null(steps)) return(disc_instant_v(lcldr, lclcurtime, lclval))
   lclval * exp(-.pex_disc_log(lclcurtime, steps))
 }
 
 # A value counted over time, from lclprvtime to lclcurtime (the engine's
 # disc_ongoing_v()).
 .pex_disc_ongoing <- function(lcldr, lclprvtime, lclcurtime, lclval, steps = NULL) {
-  if (is.null(steps) || lcldr == 0) {
+  if (is.null(steps)) {
     return(disc_ongoing_v(lcldr, lclprvtime, lclcurtime, lclval))
   }
   lclval * (.pex_disc_area(lclcurtime, steps) - .pex_disc_area(lclprvtime, steps))
@@ -74,7 +74,7 @@
 # it discounts them, the j-th at lclprvtime plus j - 1 cycles.
 .pex_disc_cycle <- function(lcldr, lclprvtime, cyclelength, lclcurtime, lclval, starttime,
                             max_cycles = NULL, steps = NULL) {
-  if (is.null(steps) || lcldr == 0) {
+  if (is.null(steps)) {
     return(disc_cycle_v(lcldr, lclprvtime, cyclelength, lclcurtime, lclval, starttime,
                         max_cycles))
   }

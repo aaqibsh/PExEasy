@@ -320,36 +320,35 @@ the setting \code{constrained} of \code{\link[=pex_settings]{pex_settings()}}, w
 patients of a strategy are processed in time order. A resource of kind
 \code{"stock"} (survey C41) is a level the patients share, such as a tank, a
 waiting list or a budget, fed by an inflow and drained by an outflow in
-proportion to it (dx/dt = inflow - outflow x, exactly): \code{expression}
-gives its level at the start and \code{schedule} its flow, "inflow; outflow"
-per year (blank: none); \code{stock_level(s)} reads it in any formula, and in
-reactions \code{stock_add(s, amount)} adds to it and \code{stock_flow(s, inflow, outflow)} changes its flow from then on, each giving the new level, and
-\code{time_to_stock(s, level)} gives the years until the flow alone takes it
-to \code{level} (\code{Inf} if never), for an event. A resource of kind
-\code{"batches"} (survey C31) gathers patients into batches that start when
-full: \code{expression} gives the patients in each batch, a whole number of at
-least 1; a reaction's action \code{"join"}, with the batch as its target and
-an event as its \code{expression}, adds the patient, and when the batch holds
-its size each of its patients has that event at once, in the order they
-joined, and the batch is empty again (each goes on by itself from there).
-A resource of kind
-\code{"sessions"} (item 222) holds group sessions at set times: \code{expression}
-gives the places in each session, a whole number of at least 1, and
-\code{schedule} the time between sessions and optionally the first session's
-time, such as \code{"0.25"} or \code{"0.25; 0.1"} (in years, or the simulation's
-unit of time); in a reaction, \code{book_session(g)} books the patient a
-place in the first session at or after the current time that has one
-free, and returns that session's time, for an event of the session, so
-that the patients of a session are seen together. It needs
-\code{constrained}. \code{seize(r, priority)} gives the patient a priority in the
-queue, a whole number, lower numbers first (1 before 2). A resource of
-units with \code{preempt} ticked (item 246) is pre-emptive: a patient who
-asks for a unit when none is free takes one from the patient using it
-with the lowest priority, if lower than the patient's own; that patient
-waits at the front of its priority and, given a unit, goes on for the
-time it still needed. The event whose reactions release the resource
-(one event) is the end of a use, and it must be set ahead when the unit
-is taken. It needs \code{constrained}.}
+proportion to it (dx/dt = inflow - outflow x, exactly): \code{expression} gives
+its level at the start and \code{schedule} its flow, "inflow; outflow" per year
+(blank: none), on a clock in years; in reactions to events \code{stock_level(s)}
+reads it, \code{stock_add(s, amount)} adds to it and \code{stock_flow(s, inflow, outflow)} changes its flow from then on, each giving the new level, and
+\code{time_to_stock(s, level)} gives the years until the flow alone takes it to
+\code{level} (\code{Inf} if never), for an event. A resource of kind \code{"batches"}
+(survey C31) gathers patients into batches that start when full:
+\code{expression} gives the patients in each batch, a whole number of at least
+1; a reaction's action \code{"join"}, with the batch as its target and an event
+as its \code{expression}, adds the patient, and when the batch holds its size
+each of its patients has that event at once, in the order they joined, and
+the batch is empty again (each goes on by itself from there). A resource of
+kind \code{"sessions"} (item 222) holds group sessions at set times:
+\code{expression} gives the places in each session, a whole number of at least
+1, and \code{schedule} the time between sessions and optionally the first
+session's time, such as \code{"0.25"} or \code{"0.25; 0.1"} (in years, or the
+simulation's unit of time); in a reaction, \code{book_session(g)} books the
+patient a place in the first session at or after the current time that has
+one free, and returns that session's time, for an event of the session, so
+that the patients of a session are seen together. It needs \code{constrained}.
+\code{seize(r, priority)} gives the patient a priority in the queue, a whole
+number, lower numbers first (1 before 2). A resource of units with
+\code{preempt} ticked (item 246) is pre-emptive: a patient who asks for a unit
+when none is free takes one from the patient using it with the lowest
+priority, if lower than the patient's own; that patient waits at the front
+of its priority and, given a unit, goes on for the time it still needed.
+The event whose reactions release the resource (one event) is the end of a
+use, and it must be set ahead when the unit is taken. It needs
+\code{constrained}.}
 
 \item{initial_shares}{Data frame with \code{strategy}, \code{state}, \code{expression}:
 for a Markov model, the share of the cohort that starts in each state in

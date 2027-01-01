@@ -276,7 +276,11 @@ pex_simulation_step <- function(run, events = NULL, until = NULL, patient = NULL
       s <- run$state
       p <- s$last$patient
       env <- if (run$shared) s$patient_arm_environments[[p]] else s$input_list_arm
-      vals <- list(time = s$last$time, patient = p)
+      # The time as model formulas see it: since the patient's arrival, where
+      # patients arrive over time (D330, D417).
+      arrival <- if (!is.null(env)) get0("arrival", envir = as.environment(env), inherits = FALSE)
+      at_time <- s$last$time - if (is.numeric(arrival) && length(arrival) == 1L) arrival else 0
+      vals <- list(time = at_time, patient = p)
       for (nm in names_used) {
         if (is.null(env) || !exists(nm, envir = as.environment(env), inherits = FALSE)) {
           return(FALSE)

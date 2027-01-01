@@ -160,3 +160,23 @@ test_that("a saved run is plain data and a damaged file is refused", {
   expect_identical(.pex_plain_decode(.pex_plain_encode(c(a = 1.5, b = NA, c = Inf)), "f"),
                    c(a = 1.5, b = NA, c = Inf))
 })
+
+test_that("a start before the arrival is refused, and breakpoints see the time since it (D417)", {
+  m <- pex_model(
+    type = "des", strategies = c("A", "B"),
+    settings = pex_settings(patients = 2, simulation_seed = 5, arrival = "5"),
+    items = data.frame(name = c("cc", "q", "seen"), level = "patient_strategy",
+                       expression = c("0", "1", "-1"), output = c(FALSE, FALSE, TRUE)),
+    events = data.frame(name = c("st", "visit", "death")),
+    outcomes = data.frame(variable = c("cc", "q"), kind = c("cost", "qaly"),
+                          accrual = c("ongoing", "ongoing")),
+    reactions = data.frame(event = c("", "", "", "visit", "death"),
+                           action = c("schedule", "schedule", "schedule", "set", "end"),
+                           target = c("st", "visit", "death", "seen", ""),
+                           expression = c("0", "0.5", "10", "time", "")))
+  run <- pex_simulation_start(m)
+  pex_simulation_step(run, at = "visit", when = "time < 1")
+  expect_identical(run$state$last$event, "visit")
+  m$reactions$expression[1] <- "-1"
+  expect_error(pex_run(m), "before the patient's arrival")
+})

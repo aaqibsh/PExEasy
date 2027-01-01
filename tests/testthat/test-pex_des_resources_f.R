@@ -70,3 +70,35 @@ test_that("a resource's units change at set times without taking units in use (D
   u$resources$schedule <- ""
   expect_error(pex_run(.pex_as_model(u)), "the model is not constrained")
 })
+
+test_that("stocks want a clock in years and reactions, and batches drop who ended waiting (D417)", {
+  m <- pex_model(
+    type = "des", strategies = c("A", "B"),
+    settings = pex_settings(patients = 3, simulation_seed = 3, constrained = TRUE,
+                            arrival = "patient - 1", discount_costs = 0, discount_effects = 0),
+    parameters = data.frame(name = "size_a", value = 2),
+    items = data.frame(name = c("t_start", "cost", "q"), level = "patient_strategy",
+                       expression = c("-1", "0", "1"), output = c(TRUE, FALSE, FALSE)),
+    events = data.frame(name = c("arrive", "group", "death")),
+    outcomes = data.frame(variable = c("cost", "q"), kind = c("cost", "qaly"),
+                          accrual = c("instant", "ongoing")),
+    resources = data.frame(name = "batch", kind = "batches", expression = "size_a"),
+    reactions = data.frame(event = c("", "", "arrive", "group", "death"),
+                           action = c("schedule", "schedule", "join", "set", "end"),
+                           target = c("arrive", "death", "batch", "t_start", ""),
+                           expression = c("0", "ifelse(patient == 1, 0.5, 20)", "group", "time",
+                                          "")))
+  h <- pex_run(m)$histories
+  expect_equal(h$time[h$strategy == "A" & h$event == "group"], c(2, 2))
+  s <- pex_example("ssd_sim")
+  s$settings$constrained <- TRUE
+  s$resources <- .pex_df(data.frame(name = "doses", kind = "stock", expression = "10",
+                                    schedule = "0; 0.1"), "resources")
+  s$items <- rbind(s$items, .pex_df(data.frame(name = "lev", level = "patient",
+                                               expression = "stock_level(doses)"), "items"))
+  expect_match(paste(format(pex_validate(s)), collapse = " "),
+               "stock_level() can only be used in reactions to events", fixed = TRUE)
+  s$items <- s$items[s$items$name != "lev", ]
+  s$settings$time_unit <- "months"
+  expect_match(paste(format(pex_validate(s)), collapse = " "), "units or stocks", fixed = TRUE)
+})

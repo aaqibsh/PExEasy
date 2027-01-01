@@ -71,9 +71,11 @@
     if (!identical(model$type, "des")) {
       log$add("error", "Settings", "time_unit", "The unit of time is for simulations; a ",
               "cohort model's cycles take their length in years (cycle_unit shows it).")
-    } else if (any(model$resources$kind == "units")) {
+    } else if (any(model$resources$kind %in% c("units", "stock"))) {
+      # A stock's flow is per year and time_to_stock() gives years (D408, D417).
       log$add("error", "Settings", "time_unit", "A clock in ", unit, " is not for models ",
-              "with resources of units, whose statistics are kept in years: use years.")
+              "with resources of units or stocks, whose statistics and flows are kept in ",
+              "years: use years.")
     }
   }
   if (cohort && (!ok_num(s$cycle_length) || s$cycle_length <= 0)) {
