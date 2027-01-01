@@ -329,7 +329,10 @@
 #'   `rescale_competing()`, its share over the period `from`.
 #' @param ... For `competing_prob()`, the probabilities of the other ways
 #'   out alone; for `rescale_competing()`, their shares over the period
-#'   `from`. In any order.
+#'   `from`. In any order. For `pick_value()`, the values to pick from.
+#' @param i For `pick_value()`, the position of the value to pick: a whole
+#'   number of at least 1 (past the last value, the last one), or a vector of
+#'   them, such as the cycle of each row.
 #' @param odds Non-negative odds (`Inf` gives 1).
 #' @param time Length of the period the probability or rate refers to.
 #' @param from,to Length of the original and the target period.
@@ -894,7 +897,12 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #' @param meanlog,sdlog Mean and standard deviation (above 0) of the logarithm
 #'   of the time.
 #' @param mu,sigma,Q Location, scale (above 0) and shape of the generalised
-#'   gamma.
+#'   gamma and the generalised F.
+#' @param P The generalised F's second shape (above 0).
+#' @param p,period For `tp_weibull_prob()`, the probability of the event
+#'   (above 0 and below 1) over a period of `period` years (above 0).
+#' @param shape1,scale1,shape2,scale2 The shapes and scales (above 0) of the
+#'   poly-Weibull's two Weibull hazards.
 #' @param gamma Coefficients of a spline curve, `gamma0`, `gamma1` (above 0)
 #'   and one more per internal knot: a vector, or a matrix with one row per
 #'   value of `time`.

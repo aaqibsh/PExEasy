@@ -40,13 +40,28 @@
                         `aria-label` = paste("Download the plot as", label))
   }
   shiny::div(class = "pex-plot-downloads", "Download the plot:", link("png", "PNG"),
-             if (isTRUE(capabilities("cairo"))) link("svg", "SVG"), link("pdf", "PDF"))
+             if (.pex_cairo()) link("svg", "SVG"), link("pdf", "PDF"))
+}
+
+# Whether R's cairo graphics, which svg() and cairo_pdf() need, loads: R has
+# it built in on every system, but on macOS it loads only with XQuartz
+# installed, where capabilities("cairo") is TRUE all the same. Worked out once
+# a session.
+.pex_cairo_state <- new.env(parent = emptyenv())
+.pex_cairo <- function() {
+  if (is.null(.pex_cairo_state$loads)) {
+    .pex_cairo_state$loads <- isTRUE(capabilities("cairo")) &&
+      nzchar(suppressWarnings(tryCatch(grDevices::grSoftVersion()[["cairo"]],
+                                       error = \(e) "")))
+  }
+  .pex_cairo_state$loads
 }
 
 # Draws a plot (`draw`) into `file` as PNG at 300 dots per inch, SVG or PDF,
 # at `width` x `height` pixels of the screen (96 per inch), so that it looks as
 # it does in the app (D257). A plot that cannot be drawn gives its reason on
-# the page.
+# the page. Without cairo graphics (.pex_cairo()), a PDF is R's pdf() and SVG,
+# whose link the app then leaves out, is refused.
 .pex_plot_file <- function(draw, file, ext, width, height) {
   run <- function() {
     tryCatch(draw(), error = function(e) {
@@ -58,9 +73,14 @@
     return(shiny::plotPNG(run, filename = file, width = width * 300 / 96,
                           height = height * 300 / 96, res = 300))
   }
+  cairo <- .pex_cairo()
+  if (ext == "svg" && !cairo) {
+    stop("SVG files need R's cairo graphics, which do not load on this computer (on macOS, ",
+         "XQuartz installs them); PNG and PDF files work.", call. = FALSE)
+  }
   if (ext == "svg") {
     grDevices::svg(file, width = width / 96, height = height / 96)
-  } else if (isTRUE(capabilities("cairo"))) {
+  } else if (cairo) {
     grDevices::cairo_pdf(file, width = width / 96, height = height / 96)
   } else {
     grDevices::pdf(file, width = width / 96, height = height / 96)

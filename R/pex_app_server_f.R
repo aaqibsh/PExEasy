@@ -820,6 +820,26 @@
       })
       if (!is.null(new)) set_model(new)
     }
+    # Analysis settings (D83): each change of their inputs is stored at once,
+    # without an undo step. An input that reports a value the app put there
+    # (is_echo()), or shows the saved value, is not stored again.
+    store_analysis <- function(field, value) {
+      a <- shiny::isolate(analysis())
+      a[field] <- list(value)
+      a <- tryCatch(do.call(pex_analysis_settings, a), error = function(e) NULL)
+      if (!is.null(a)) analysis(a)
+    }
+    # A threshold set in the app that the acceptability curves stop short of
+    # raises their highest threshold (.pex_curves_max()); a model opened
+    # keeps its own.
+    cover_threshold <- function() {
+      a <- shiny::isolate(analysis())
+      hi <- .pex_curves_max(shiny::isolate(model())$settings$wtp, a$wtp_max)
+      if (identical(hi, a$wtp_max)) return(invisible())
+      store_analysis("wtp_max", hi)
+      expect_echo("psa_wtp_max", hi)
+      shiny::updateNumericInput(session, "psa_wtp_max", value = hi)
+    }
     # Each observer of a settings input first drops the reports of values
     # the app put there (is_echo()).
     shiny::observeEvent(input$set_name, {

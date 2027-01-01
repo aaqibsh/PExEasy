@@ -814,20 +814,20 @@ pex_fit_distribution <- function(x, distributions = c("normal", "lognormal", "ga
       },
       gamma = {
         if (any(x <= 0)) return(none("needs values above 0"))
-        # The shape's profile likelihood, the rate shape / mean at each shape.
+        # The shape solves the likelihood's equation log(a) - digamma(a) =
+        # log(mean(x)) - mean(log(x)), which is above 0 for values that differ,
+        # found as a root to full precision (the maximum of the profile
+        # likelihood, flat there, only to about 1e-8); the rate is shape / mean.
         m <- base::mean(x)
-        slx <- sum(log(x))
-        prof <- function(ls) {
-          a <- exp(ls)
-          r <- a / m
-          n * (a * log(r) - lgamma(a)) + (a - 1) * slx - r * n * m
-        }
-        start <- log(m^2 / stats::var(x))
-        opt <- stats::optimize(prof, c(start - 8, start + 8), maximum = TRUE, tol = 1e-10)
-        a <- exp(opt$maximum)
+        s <- log(m) - base::mean(log(x))
+        if (!(s > 0)) return(none("needs values that differ more"))
+        a <- exp(stats::uniroot(\(la) la - digamma(exp(la)) - s,
+                                log(m^2 / stats::var(x)) + c(-1, 1), extendInt = "downX",
+                                tol = 1e-13)$root)
         r <- a / m
         list(distribution = d, parameters = paste0("shape = ", fmt(a), ", rate = ", fmt(r)),
-             log_likelihood = opt$objective, k = 2, ks = ks(\(q) stats::pgamma(q, a, r)),
+             log_likelihood = sum(stats::dgamma(x, a, r, log = TRUE)), k = 2,
+             ks = ks(\(q) stats::pgamma(q, a, r)),
              mean = a / r, sd = sqrt(a) / r,
              formula = paste0("rgamma(1, ", fmt(a), ", ", fmt(r), ")"), note = "",
              args = list(a, r))

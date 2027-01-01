@@ -128,6 +128,21 @@
 #'   only: the years each person is followed, a number above 0; 1 by default.
 #' @param rate For `"trial_survival"` only: the event rate per year in the
 #'   comparator's group, a number above 0.
+#' @param method How the EVSI is estimated (item 142): `"regression"` (Strong
+#'   and others' nonparametric regression, the default), `"importance"`
+#'   (Menzies' importance sampling, each dataset's net benefits the PSA's
+#'   weighted by the study's likelihood), `"gaussian"` (Jalal and
+#'   Alarid-Escudero's Gaussian approximation, the regression read at each
+#'   sample shrunk towards the mean) or `"moment_matching"` (Heath, Manolopoulou
+#'   and Baio's, which runs the model again for prior draws of each dataset,
+#'   so it needs the PSA of a cohort model from [pex_run_psa()]). Only the
+#'   regression takes `se = TRUE` and a design of one's own; the Gaussian
+#'   approximation takes the designs of one parameter.
+#' @param n_datasets For `"importance"` only: the number of the PSA's first
+#'   samples whose studies are simulated, a whole number of at least 1.
+#' @param q,n_inner For `"moment_matching"` only: the number of datasets,
+#'   spread evenly over the first parameter's samples, and the number of prior
+#'   draws of every parameter run for each, whole numbers of at least 1.
 #' @inheritParams pex_evpi
 #'
 #' @return A data frame with `n` (the distinct numbers of people, in

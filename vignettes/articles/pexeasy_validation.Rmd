@@ -1172,7 +1172,9 @@ cons_more <- cons_rows[!grepl("base case", cons_rows$model), ]
 show(cons_rows[grepl("base case", cons_rows$model), ], "WARDEN")
 ```
 
-So do the `r nrow(cons_more)` numbers of the model not constrained, with
+So do the `r nrow(cons_more)` numbers of the model not constrained (in
+PExEasy, where resources need a constrained model, the model with a bed for
+each patient, so that no one waits), with
 1,000 beds, which never run out, in the article's one-way analysis of 100
 patients with WARDEN's default discount rates of 3%, and in its "simple
 PSA", 10 runs of 100 patients with 65 beds and the inputs fixed, which

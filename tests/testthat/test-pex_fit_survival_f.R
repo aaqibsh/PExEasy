@@ -980,8 +980,9 @@ test_that("pex_fit_survival fits relative survival as flexsurv's bhazard (D302)"
   skip_if_not_installed("flexsurvcure")
   cure <- pex_fit_survival(df, "time", "event", "rs", distributions = "weibull",
                            background = "bh", cure = "mixture")
-  fc <- flexsurvcure::flexsurvcure(survival::Surv(time, event) ~ 1, data = df,
-                                   dist = "weibull", mixture = TRUE, bhazard = bh)
+  flexsurvcure <- getExportedValue("flexsurvcure", "flexsurvcure")
+  fc <- flexsurvcure(survival::Surv(time, event) ~ 1, data = df, dist = "weibull",
+                     mixture = TRUE, bhazard = bh)
   expect_equal(attr(cure, "table")$log_likelihood, fc$loglik, tolerance = 1e-4)
 })
 
@@ -1160,20 +1161,20 @@ test_that("cure fractions take other links and covariates as flexsurvcure's (E16
   tt <- ifelse(cured, Inf, rweibull(n, 1.3, 2 * ifelse(arm == "B", 1.4, 1)))
   cens <- runif(n, 3, 10)
   d <- data.frame(time = pmin(tt, cens), event = as.integer(tt <= cens), x = x, arm = arm)
+  flexsurvcure <- getExportedValue("flexsurvcure", "flexsurvcure")
   for (link in c("logistic", "probit")) {
     px <- pex_fit_survival(d, "time", "event", "os", group = "arm", distributions = "weibull",
                            cure = "mixture", cure_covariates = "x", link = link)$weibull
-    fc <- flexsurvcure::flexsurvcure(survival::Surv(time, event) ~ arm + x, data = d,
-                                     dist = "weibull", link = link, anc = list(scale = ~arm),
-                                     mixture = TRUE)
+    fc <- flexsurvcure(survival::Surv(time, event) ~ arm + x, data = d, dist = "weibull",
+                       link = link, anc = list(scale = ~arm), mixture = TRUE)
     expect_equal(px$statistics$log_likelihood, fc$loglik, tolerance = 1e-6)
   }
   expect_equal(px$parameters$name[1L], "os_probit_theta")
   expect_equal(px$parameters$value[1L], unname(fc$res.t["theta", "est"]), tolerance = 1e-4)
   px <- pex_fit_survival(d, "time", "event", "os", group = "arm", distributions = "weibull",
                          cure = "non_mixture", cure_covariates = "x")$weibull
-  fc <- flexsurvcure::flexsurvcure(survival::Surv(time, event) ~ arm + x, data = d,
-                                   dist = "weibull", anc = list(scale = ~arm), mixture = FALSE)
+  fc <- flexsurvcure(survival::Surv(time, event) ~ arm + x, data = d, dist = "weibull",
+                     anc = list(scale = ~arm), mixture = FALSE)
   expect_equal(px$statistics$log_likelihood, fc$loglik, tolerance = 1e-6)
   expect_error(pex_fit_survival(d, "time", "event", "os", link = "probit"), "choose a cure model")
   expect_error(pex_fit_survival(d, "time", "event", "os", cure_covariates = "x"),

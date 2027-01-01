@@ -40,8 +40,12 @@
 }
 
 # An R value as data for JSON: list(t = type, v = values, d = dim, n = names,
-# dn = dimnames, c = class, a = other atomic attributes). Numbers are text
-# with 17 significant digits, which reads back as the same number.
+# dn = dimnames, c = class, a = other atomic attributes). Numbers are text in
+# C's hexadecimal notation (sprintf("%a")), which as.numeric() reads back as
+# the same number on every system: decimal text with 17 significant digits
+# does not on those where R reads it without a long double of more
+# precision, such as macOS on Apple's processors. Files whose numbers are
+# decimal text, written before, read as before.
 .pex_results_encode <- function(x, depth = 0L) {
   if (depth > 20L) stop("The results are nested too deeply to keep.", call. = FALSE)
   # Functions, environments and other objects are not data: left out, with
@@ -71,7 +75,7 @@
     })
     list(t = "list", v = items, n = names(x))
   } else if (is.double(x) || is.integer(x)) {
-    v <- if (is.integer(x)) as.character(x) else sprintf("%.17g", x)
+    v <- if (is.integer(x)) as.character(x) else sprintf("%a", x)
     v[is.na(x)] <- "NA"
     list(t = if (is.integer(x)) "int" else "num", v = v, n = names(x))
   } else if (is.logical(x)) {
@@ -161,7 +165,7 @@
   if (length(results) == 0L) return(NULL)
   part <- c(list(fingerprint = .pex_model_fingerprint(model), version = .pex_version()),
             lapply(results, .pex_results_encode))
-  size <- tryCatch(object.size(part), error = \(e) Inf)
+  size <- tryCatch(utils::object.size(part), error = \(e) Inf)
   if (size > .pex_results_max_bytes) return(NULL)
   part
 }

@@ -1516,7 +1516,10 @@ checks$warden_colon <- rbind(
 # analysis with 100 patients, 1,000 beds and run_sim()'s discount rates of
 # 3%, and its "simple PSA": 10 runs of 100 patients with 65 beds and the
 # inputs fixed, which pex_replicate() repeats. The article's code is the
-# tests' helper pex_constrained_vignette().
+# tests' helper pex_constrained_vignette(). A model that is not constrained
+# refuses resources (D392), so the article's run not constrained is compared
+# with the constrained model given a bed for each patient, for which no one
+# waits: the same runs, the same numbers.
 pex_constrained_vignette <- read_helper("pex_constrained_vignette")
 cons_source <- function(n) {
   paste0("WARDEN's article example_ssd_constrained, its own code, ",
@@ -1551,7 +1554,7 @@ queue_rows <- function(label, res, ref) {
 cons_base <- pex_run(cons)
 cons_base_ref <- pex_constrained_vignette(cons_n, cons_beds_n)[[1]][[1]]
 cons_open <- cons
-cons_open$settings$constrained <- FALSE
+cons_open$resources$expression[cons_beds] <- as.character(cons_n)
 cons_open_res <- pex_run(cons_open)$summary
 cons_open_ref <- pex_constrained_vignette(cons_n, cons_beds_n, constrained = FALSE)[[1]][[1]]
 cons_roomy <- cons
@@ -1576,8 +1579,8 @@ checks$warden_constrained <- rbind(
   ssd_rows("example_ssd_constrained, base case", cons_base$summary$strategy, cons_base$summary,
            cons_base_ref, ssd_all, cons_source(cons_n)),
   queue_rows("example_ssd_constrained, base case", cons_base, cons_base_ref),
-  ssd_rows("example_ssd_constrained, not constrained", cons_open_res$strategy, cons_open_res,
-           cons_open_ref, ssd_all, cons_source(cons_n)),
+  ssd_rows("example_ssd_constrained, a bed for each patient, against not constrained",
+           cons_open_res$strategy, cons_open_res, cons_open_ref, ssd_all, cons_source(cons_n)),
   ssd_rows("example_ssd_constrained, 1,000 beds", cons_roomy_res$strategy, cons_roomy_res,
            cons_roomy_ref, ssd_all, cons_source(cons_n)),
   do.call(rbind, lapply(seq_along(cons_dsa_ref), function(k) {

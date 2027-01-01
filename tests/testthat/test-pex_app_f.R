@@ -11,7 +11,7 @@ test_that("pexeasy_app builds a shiny app object", {
 test_that("the page gives each element its own id and the server makes each output once", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
-  html <- as.character(htmltools::renderTags(.pex_ui())$html)
+  html <- as.character(.pex_ui())
   ids <- regmatches(html, gregexpr('\\sid="[^"]+"', html))[[1L]]
   expect_identical(unique(ids[duplicated(ids)]), character(0))
   files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$", full.names = TRUE)
@@ -3570,7 +3570,7 @@ test_that("every plot can be downloaded as PNG, SVG or PDF (D257)", {
   expect_match(ui, "cv_plot_png", fixed = TRUE)
   expect_match(ui, "cv_plot_pdf", fixed = TRUE)
   draw <- function() plot(1:10)
-  for (ext in c("png", "pdf", if (capabilities("cairo")) "svg")) {
+  for (ext in c("png", "pdf", if (.pex_cairo()) "svg")) {
     file <- tempfile(fileext = paste0(".", ext))
     .pex_plot_file(draw, file, ext, 600, 400)
     expect_gt(file.size(file), 500)
@@ -3578,6 +3578,16 @@ test_that("every plot can be downloaded as PNG, SVG or PDF (D257)", {
   png_file <- tempfile(fileext = ".png")
   .pex_plot_file(function() stop("Run the PSA first."), png_file, "png", 600, 400)
   expect_gt(file.size(png_file), 500)
+  # Where cairo graphics do not load (macOS without XQuartz, D417): R's pdf(),
+  # and no SVG.
+  loads <- .pex_cairo_state$loads
+  on.exit(.pex_cairo_state$loads <- loads)
+  .pex_cairo_state$loads <- FALSE
+  pdf_file <- tempfile(fileext = ".pdf")
+  .pex_plot_file(draw, pdf_file, "pdf", 600, 400)
+  expect_identical(readBin(pdf_file, "raw", 4L), charToRaw("%PDF"))
+  expect_error(.pex_plot_file(draw, tempfile(fileext = ".svg"), "svg", 600, 400), "XQuartz")
+  expect_no_match(as.character(.pex_plot_output("cv_plot", 300)), "cv_plot_svg")
 })
 
 test_that("glossary terms have sources and \"i\" buttons show them (D309)", {

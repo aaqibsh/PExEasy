@@ -426,7 +426,7 @@ test_that("the recording keeps each draw's part, R's states before draws and see
   old_kind <- RNGkind()
   old_seed <- get0(".Random.seed", envir = globalenv())
   on.exit({
-    RNGkind(old_kind[1L], old_kind[2L], old_kind[3L])
+    do.call(RNGkind, as.list(old_kind))
     if (is.null(old_seed)) rm(".Random.seed", envir = globalenv()) else
       assign(".Random.seed", old_seed, envir = globalenv())
   })

@@ -26,7 +26,7 @@ test_that("the web version runs simulations once its engine is installed", {
 test_that("the web version offers its engine, and the computer when it cannot install it", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
-  skip_if(requireNamespace("webr", quietly = TRUE))
+  skip_if(nzchar(system.file(package = "webr")))
   old <- options(pexeasy.web = TRUE, pexeasy.web_engine = NULL)
   on.exit(options(old))
   m <- pex_example("ssd_sim")

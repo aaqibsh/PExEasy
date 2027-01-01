@@ -1129,7 +1129,21 @@ cohort models and trees identical, the 21 simulations identical or within
 had changed, or the tests' own mistakes from before their first run, each
 listed below. Found for the code review (step 5): the report's and
 methods' words for resources in a model that is not constrained are
-unreachable since D392.
+unreachable since D392. The second run: all files passed in both locales,
+once the eight (UTF-8) and four (C) files fixed after it had run again.
+
+The testing pass, step 2 (1 January 2027, D417): R CMD check by the
+workflows on Linux (R release, R-devel, R 4.5), Windows and macOS. The
+tests passed on Linux release, R 4.5 and Windows (15,341 and 15,323
+expectations); each system gave three warnings (twelve arguments without
+help, a link made of brackets, tests naming packages not listed) and a note
+(object.size(), cover_threshold(), two local functions named one), and
+R-devel a note on native routines; macOS had six failures and R-devel two,
+six faults in all (D417 lists them), all fixed. Here: R CMD check without
+the tests gives one note, the installed size (libraries not stripped); the
+changed test files pass. The cross-check stopped at the beds model not
+constrained (D392); it compares the article's run with a bed for each
+patient, whose numbers are identical.
 
 ## Changed tests (for the user's later review)
 
@@ -1292,6 +1306,34 @@ the expected result, or the test's own mistake from before its first run
 - test-pex_tree_f.R, "a linked node takes the branches of its template, kept
   in step", again: the hospital cost has a row for each strategy, so the local
   value is the first strategy's.
+- test-pex_app_f.R, "the page gives each element its own id and the server
+  makes each output once": the page's HTML by as.character(), the same text as
+  htmltools' renderTags(), so the tests name no package the DESCRIPTION does
+  not list (R CMD check; step 2, D417).
+- test-pex_fit_survival_f.R, "pex_fit_survival fits relative survival as
+  flexsurv's bhazard (D302)" and "cure fractions take other links and
+  covariates as flexsurvcure's (E16)": flexsurvcure's function reached by
+  getExportedValue() (R CMD check; step 2).
+- test-pex_network_f.R, "learning scores as bnlearn does": bnlearn's
+  functions reached by getExportedValue() (R CMD check; step 2).
+- test-pex_app_engine_f.R, "the web version offers its engine, and the
+  computer when it cannot install it": webR's package looked for by its
+  folder, not by requireNamespace() (R CMD check; step 2).
+- test-pex_xlsx_f.R, "pex_write_xlsx() writes the inputs, results and analyses
+  of a model": the workbook's number compared as the text the file holds, as
+  R's as.numeric() does not read 17 digits back exactly on macOS on Apple's
+  processors (step 2).
+- test-pex_xlsx_live_policy_f.R, "a policy learned by simulation is learned
+  again by the macro PEX_RunRL (D384, 10b)": the critical value is R's
+  qchisq(0.95, 1), whose last digit differs between systems, not Linux's
+  written in (step 2).
+- test-pex_xlsx_sim_f.R, "the recording keeps each draw's part, R's states
+  before draws and seeds (D396)": puts back every kind of R's generator, which
+  R 4.7 makes four (step 2).
+- test-pex_app_f.R, "every plot can be downloaded as PNG, SVG or PDF (D257)":
+  SVG is tried where .pex_cairo() says cairo graphics load, as the app now
+  decides, in place of capabilities("cairo"), which is TRUE on macOS without
+  XQuartz; new expectations for the downloads without cairo (step 2).
 
 Every other EQ-5D value set (1 January 2027, D416; the owner's word of that
 day changes the expected result): tests/testthat/test-pex_utility_norms_f.R,
