@@ -64,7 +64,7 @@ test_that("a simulation discounts at rates that change after some years (D413)",
   expect_equal(pex_run(flat)$summary[, cols], pex_run(one)$summary[, cols], tolerance = 1e-12)
 })
 
-test_that("a first rate of 0 takes the later rates, and years on another clock hold their cycles (D417)", {
+test_that("a first rate of 0 takes later rates, and years on other clocks hold their cycles (D417)", {
   m <- pex_example("ssd_sim")
   m$settings$patients <- 50L
   m$settings$discount_after <- 1
