@@ -124,7 +124,9 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
   answer "a and later", D418; R 4.7's fixed rbinom() in the macro after the
   release, L55). Step 5, the code and security reviews (T6): six reviews,
   about 55 findings, each fixed with a test (pull requests 68 and the
-  next); then T7, the test gaps, and T10, the files opened in LibreOffice.
+  next); T7, the test gaps, and T10, the files opened in LibreOffice, done.
+  Claude's part of the testing pass is done; the owner's checks remain
+  (T11 to T14, T16, T18).
   The owner, 31 December: the Lab of
   Pharmacoeconomics may be renamed (dev/side-homepage-handoff.md); the
   credit note stays as it is until the owner confirms.
@@ -236,10 +238,10 @@ https://pexeasy.ipen.page, runs main; Claude's working branch is
 
 ## Tests not written yet
 
-- `run_sim_parallel()`'s PSA edge cases.
-- The app's DSA and PSA buttons and plots, checked only by browser
-  walkthroughs; `shiny::testServer()` covers most other flows.
 - The web version: `tools/check_pexeasy_web.R` covers the start, three
   examples, two DSAs, the PSA, report, methods, files, a link, the curve
   card, the digitiser, samples, a PSA from files, a simulation's files and
-  the About card; the JavaScript files have no unit tests.
+  the About card; of the JavaScript, only the grid's reading of numbers has
+  a unit test (run in Node against R's, T7), the rest being tested in the
+  browser checks. (`run_sim_parallel()`'s edge cases and the app's DSA and
+  PSA buttons have tests since T7, D417.)

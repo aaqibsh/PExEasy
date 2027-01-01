@@ -3630,6 +3630,38 @@ test_that("the headroom says when the model has changed since, and goes with ano
   })
 })
 
+test_that("the grid reads a cell's number as R does, with a point or a comma (T7)", {
+  node <- Sys.which("node")
+  skip_if(!nzchar(node), "Node.js is not installed")
+  js <- readLines(system.file("pexeasy", "www", "pex-grid.js", package = "PExEasy"))
+  # The grid's own definitions, taken from its file: the pattern, asDot() and
+  # trimR(), each to the closing brace at its indentation.
+  take <- function(start) {
+    i <- grep(start, js, fixed = TRUE)[1L]
+    j <- if (endsWith(js[i], ";")) i else i - 1L + which(js[i:length(js)] == "  }")[1L]
+    js[i:j]
+  }
+  script <- tempfile(fileext = ".js")
+  on.exit(unlink(script))
+  writeLines(c("var DECIMAL = process.argv[2];", take("var NUMBER = "),
+               take("function asDot(t) {"), take("function trimR(t) {"),
+               "var x = JSON.parse(require('fs').readFileSync(0, 'utf8'));",
+               "console.log(JSON.stringify(x.map(function (raw) {",
+               "  var t = trimR(raw), d = asDot(t);",
+               "  return t === '' ? 'empty' : NUMBER.test(d) && isFinite(Number(d)) ?",
+               "    String(Number(d)) : 'bad';", "})));"), script)
+  cells <- c("0.05", "1500", "3e-05", " 7 ", "+.5", "-2", "1,5", "-2,25", "1.500", "1,500",
+             "12.345,6", "1.5", "1.234.567", "1,2,3", "1e999", "0x1A", "abc", "", "5.", ".5e2")
+  for (mark in c(".", ",")) {
+    out <- jsonlite::fromJSON(system2(node, c(script, shQuote(mark)), stdout = TRUE,
+                                      input = jsonlite::toJSON(cells)))
+    r <- .pex_as_number(.pex_decimal_text(trimws(cells), mark))
+    expect_identical(out == "bad", !is.finite(r) & nzchar(trimws(cells)), info = mark)
+    ok <- !out %in% c("bad", "empty")
+    expect_equal(as.numeric(out[ok]), r[ok], info = mark)
+  }
+})
+
 test_that("the converter calls only a conversion it offers (D417)", {
   skip_if_not_installed("shiny")
   shiny::testServer(.pex_server(pex_example("hiv")), {

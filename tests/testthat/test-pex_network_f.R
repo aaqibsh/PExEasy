@@ -131,3 +131,32 @@ test_that("network rows that overlap without one inside the other are refused (D
   expect_equal(pex_network_query(net, evidence = list(A = "a1", B = "b1"), nodes = "C")$posterior,
                c(0.8, 0.2))
 })
+
+test_that("a noisy-OR node's chance is one less the product of the causes' misses (T7)", {
+  cpt <- pex_network_example("diagnosis")$cpt$Disease
+  for (smoker in c("no", "yes")) for (old in c("no", "yes")) {
+    miss <- 0.98 * (if (smoker == "yes") 0.85 else 1) * (if (old == "yes") 0.92 else 1)
+    expect_equal(cpt["present", smoker, old], 1 - miss)
+    expect_equal(cpt["absent", smoker, old], miss)
+  }
+})
+
+test_that("a noisy-MAX node multiplies the leak's and the causes' cumulative chances (T7)", {
+  net <- pex_network(
+    nodes = data.frame(name = c("A", "B", "Y"),
+                       states = c("no, yes", "low, mid, high", "none, mild, severe"),
+                       parents = c("", "", "A, B"), model = c("table", "table", "noisy_max")),
+    probabilities = data.frame(
+      node = c("A", "A", "B", "B", "B", rep("Y", 12)),
+      parents = c(rep("", 8), rep(c("A = yes", "B = mid", "B = high"), each = 3)),
+      state = c("no", "yes", "low", "mid", "high", rep(c("none", "mild", "severe"), 4)),
+      probability = c(0.7, 0.3, 0.5, 0.3, 0.2, 0.9, 0.08, 0.02, 0.6, 0.3, 0.1, 0.8, 0.15, 0.05,
+                      0.5, 0.3, 0.2)))
+  leak <- cumsum(c(0.9, 0.08, 0.02))
+  a <- list(no = c(1, 1, 1), yes = cumsum(c(0.6, 0.3, 0.1)))
+  b <- list(low = c(1, 1, 1), mid = cumsum(c(0.8, 0.15, 0.05)), high = cumsum(c(0.5, 0.3, 0.2)))
+  for (i in names(a)) for (j in names(b)) {
+    expect_equal(unname(net$cpt$Y[, i, j]), diff(c(0, leak * a[[i]] * b[[j]])))
+  }
+  expect_equal(net$cpt$Y["none", "yes", "high"], 0.9 * 0.6 * 0.5)
+})
