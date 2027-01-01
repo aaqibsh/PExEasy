@@ -133,6 +133,19 @@ if (file.exists(sw)) {
   set_line(paste0("^(\\s*)if \\(request\\.url\\.startsWith\\(baseUrl \\+ \"/shinylive/\"\\) \\|\\| ",
                   "request\\.url === baseUrl \\+ \"/favicon\\.ico\"\\) \\{$"),
            "\\1if (request.url.startsWith(baseUrl + \"/\") && networkResponse.ok) {")
+  # Shinylive's caching adds the headers of cross-origin isolation to every
+  # answer it fetches, the page's too but not the app's frame, which Safari
+  # then refuses to show, and its answers to other sites' requests and to
+  # requests for part of a file fail (Firefox reports the error): found by the
+  # browser check in three engines (D417). PExEasy needs no isolation (webR
+  # then talks to its workers by messages, as Shinylive does by default), so
+  # the answers are kept as the server sends them, and the requests to other
+  # sites and for part of a file go past the cache.
+  set_line("^(\\s*)if \\(useCaching\\) \\{$",
+           paste0("\\1if (useCaching && url.origin === self.location.origin && ",
+                  "!request.headers.has(\"range\")) {"))
+  set_line("^(\\s*)const networkResponse = addCoiHeaders\\(await fetch\\(request\\)\\);$",
+           "\\1const networkResponse = await fetch(request);")
   # Files that the app does not fetch on a visit, and those of the first
   # page, which loads before this worker controls it, are cached too: every
   # file of the build (but the editor page and backups), four at a time,
