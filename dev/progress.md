@@ -1065,6 +1065,14 @@ seven earlier cases. Tests: test-pex_des_discount_f.R (18 expectations),
 run once. Changed tests: test-pex_engine_f.R's "discount rates that change
 after some years" (a simulation is now accepted, D413).
 
+Round 22, L39, plan and done (D414): India's EQ-5D-5L set first, then each
+country's set of additive form, from the eq5d package's table (version
+0.17.1, MIT) by tools/build_eq5d_sets.R into R/pex_eq5d_sets_f.R, as India's
+paper is closed; pex_eq5d_value_sets() lists them; the app offers them.
+Checked against 273 published values (one rounding tie), PExEasy's own UK
+and England sets, and India's paper. Tests: test-pex_utility_norms_f.R (8
+expectations) and test-pex_app_f.R (2), run once. Changed tests: none.
+
 ## Changed tests (for the user's later review)
 
 Tests changed under the standing permission of 24 December 2026 (a

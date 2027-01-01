@@ -151,3 +151,19 @@ test_that("pex_eq5d_map() has the UK's columns of the DSU's tables built in (D40
   expect_equal(pex_eq5d_map(st5[i], ages, ifelse(maps$table5[["_male"]][i] == 1, "m", "f"),
                             from = "5L"), maps$table5[["_EUUKcopula"]][i])
 })
+
+test_that("pex_eq5d() has 42 more countries' EQ-5D-5L value sets, India's first (D414)", {
+  sets <- pex_eq5d_value_sets()
+  expect_identical(nrow(sets), 45L)
+  expect_false(anyDuplicated(sets$name) > 0L)
+  # Values the papers give: India's 12121 (eq5d's test, from Jyani et al.) and the
+  # worst states of India, the United States, Germany, the Netherlands and China.
+  expect_equal(round(pex_eq5d(c("12121", "55555"), "india_5l"), 3), c(0.897, -0.923))
+  worst <- stats::setNames(round(sets$worst, 3), sets$name)
+  expect_equal(unname(worst[c("usa_5l", "germany_5l", "netherlands_5l", "china_5l")]),
+               c(-0.573, -0.661, -0.446, -0.391))
+  expect_equal(pex_eq5d("11111", "india_5l"), 1)
+  expect_equal(pex_eq5d("12345", "germany_5l"), pex_eq5d("12345", .pex_eq5d_sets_5l$germany_5l))
+  expect_error(pex_eq5d("12345", "canada_5l"), "pex_eq5d_value_sets")
+  expect_identical(.pex_eq5d_set_choices()[["India, EQ-5D-5L"]], "india_5l")
+})

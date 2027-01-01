@@ -1116,11 +1116,13 @@
 **`R/pex_utility_norms_f.R`** — Utilities of the general population by age and sex (D226)
 - `pex_utility_norms()` [L77–118] *(exported)*: data frame `age` (from `start_age` to 100), `utility`: `"uk_5l"` (HSE 2017-18, UK 5L value set of 2026), `"uk_3l"` (HSE 2014), `"ara_brazier"` (formula); ages below 16 at 16's value; `"both"` weighted by a constant `male_share`
 - `pex_add_utility_norms()` [L122–139] *(exported)*: adds or replaces the model's lookup table `name`
-- `pex_eq5d()` [L344–378] *(exported)*: Utilities of EQ-5D states from an additive value set; `.pex_eq5d_sets` holds the UK 3L and England 5L (D287)
+- `pex_eq5d()` [L348–382] *(exported)*: Utilities of EQ-5D states from an additive value set; `.pex_eq5d_sets` holds the UK 3L and England 5L (D287)
 - `.pex_norms_choices` [L142]: the app's choices of sources; `.pex_ara_brazier` [L172]: Ara and Brazier's model 1 coefficients; `.pex_norms_uk` [L179]: each year of age's mean EQ-5D, 16 to 100, by source and sex
-- `pex_eq5d_map()` [L457–540]: Map EQ-5D-3L answers to EQ-5D-5L values, or back, by the NICE DSU's mapping
-- `.pex_eq5d_map_table()` [L556–587]: The NICE DSU's mapping table for answers of L levels and the value sets of `country`: each row's state (five digits), age band (1 to 5, the order of its labels, as the DSU's commands number them), ..
-- `.pex_eq5d_map_index()` [L544–546]: The position of each state (a matrix of five levels from 1 to L), age band (1 to 5) and sex (male 1 or 0) among the 10 L^5 of a mapping table
+- `pex_eq5d_map()` [L498–581]: Map EQ-5D-3L answers to EQ-5D-5L values, or back, by the NICE DSU's mapping
+- `.pex_eq5d_map_table()` [L597–628]: The NICE DSU's mapping table for answers of L levels and the value sets of `country`: each row's state (five digits), age band (1 to 5, the order of its labels, as the DSU's commands number them), ..
+- `.pex_eq5d_map_index()` [L585–587]: The position of each state (a matrix of five levels from 1 to L), age band (1 to 5) and sex (male 1 or 0) among the 10 L^5 of a mapping table
+- `pex_eq5d_value_sets()` [L406–419]: The EQ-5D value sets built into pex_eq5d()
+- `.pex_eq5d_set_choices()` [L632–637]: The app's choices of value set (D414): the UK's and England's, then each country's EQ-5D-5L set by country
 
 **`R/pex_verify_f.R`** — Black-box checks of a model (D224)
 - `pex_verify()` [L60–403] *(exported)* / `print.pex_verify()` [L408–418]: the model run again with utilities 1, costs 0 and no discounting (fail if QALYs differ from life years, costs from 0, discounted from undiscounted), then QALYs above life years, cohort alive at the end (> 1%), life expectancy above the life table's, identical strategies, effects at their null values (`effects`), PSA draws' means vs values, a PSA's means vs the base case; pass / check / fail / not run; trees skip the checks of time, simulations get only the draws
@@ -1778,7 +1780,7 @@
 - `.pex_server_tools()` [L9–1114]: The analysis settings, exercises, the new-model dialogue, the builders, pasted matrices, opened files, converters and the other tools of the Build pages
 
 **`R/pex_app_ui_build_f.R`** — The app's page: the Build pages (D388)
-- `.pex_ui_build()` [L6–1232]: The Build pages: the model's steps 1 to 8
+- `.pex_ui_build()` [L6–1229]: The Build pages: the model's steps 1 to 8
 
 **`R/pex_app_ui_results_f.R`** — The app's page: the Results tab (D388)
 - `.pex_ui_results()` [L7–600]: The Results tab: the base case's results and their cards

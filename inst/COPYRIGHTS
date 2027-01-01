@@ -273,6 +273,35 @@ by others, so that the app also runs in a web browser:
   509-518 (<https://doi.org/10.1111/j.1524-4733.2010.00700.x>). Changes:
   ages 16 to 100 only.
 
+- R/pex_eq5d_sets_f.R, read by pex_eq5d() and pex_eq5d_value_sets(): the
+  EQ-5D-5L value sets of 42 countries (1 January 2027, D414), taken by
+  tools/build_eq5d_sets.R from the table of published value sets of the
+  eq5d package, version 0.17.1 (https://CRAN.R-project.org/package=eq5d),
+  their signs turned to decrements. Each set is its paper's (the DOIs are in
+  R/pex_eq5d_sets_f.R and pex_eq5d_value_sets()); the EuroQol Group holds
+  that its value sets are free to use (D394). The eq5d package's licence:
+
+  MIT License
+  Copyright (c) 2019 Fraser Morton
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the
+  "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies of the Software, and to permit
+  persons to whom the Software is furnished to do so, subject to the
+  following conditions:
+
+  The above copyright notice and this permission notice shall be included
+  in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+  OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+  NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+  DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+  OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+  USE OR OTHER DEALINGS IN THE SOFTWARE.
 - inst/pexeasy/eq5d_map_uk.rds, read by pex_eq5d_map(): the United
   Kingdom's columns of the two lookup tables (EQ5Dmap_table3.csv and
   EQ5Dmap_table5.csv) of the NICE Decision Support Unit's R commands for
