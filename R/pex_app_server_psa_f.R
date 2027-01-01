@@ -146,7 +146,8 @@
                     target > 0) target
       list(n = round(n), cores = cores, seed = seed, sampling = sampling, target = target)
     }
-    run_psa_here <- function(m, s, scenario) {
+    # `version`: the results' version of the model run, that of the click.
+    run_psa_here <- function(m, s, scenario, version = results_version()) {
       out <- tryCatch(
         shiny::withProgress(message = "Running the PSA", value = 0, {
           pex_run_psa(m, n_sim = s$n, seed = s$seed,
@@ -156,7 +157,7 @@
                       target_se = s$target, max_sim = max(s$n, 20000L))
         }),
         error = analysis_error)
-      if (!is.null(out)) psa_res(list(res = out, version = results_version()))
+      if (!is.null(out)) psa_res(list(res = out, version = version))
     }
     # A simulation's PSA on the website in several browser workers (D331):
     # each a webR of its own with the engine, given some of the samples, which
@@ -167,7 +168,6 @@
     # (`seconds`, when known), as starting the workers takes a few, or once a
     # run of them has failed in this visit.
     pool_failed <- shiny::reactiveVal(FALSE)
-    psa_pool_job <- shiny::reactiveVal(NULL)
     pool_workers <- function(n, seconds = NULL) {
       size <- input$pex_pool_size
       if (!web || pool_failed() || !isTRUE(engine_loaded()) || is.null(engine_info()) ||
@@ -227,7 +227,7 @@
       why <- sub("^Error in `[^`]*`: ", "", r$error)
       shiny::showNotification(paste0("The browser's workers could not run the PSA (", why,
                                      "), so it runs in one."), type = "warning", duration = 10)
-      run_psa_here(job$m, job$s, job$scenario)
+      run_psa_here(job$m, job$s, job$scenario, job$version)
     })
     # The inputs the PSA can sample alone (item 124), offered as the model's
     # parameters with a distribution change; those chosen are kept.
@@ -358,7 +358,6 @@
     }
     psa_runs_outputs("psa_all", psa_all_res, "scenario", "Press Run every scenario.")
     # The scenarios averaged as model structures (D297).
-    struct_res <- shiny::reactiveVal(NULL)
     shiny::observeEvent(input$struct_run, {
       r <- psa_all_res()
       if (is.null(r)) {
@@ -374,15 +373,18 @@
       }
       out <- tryCatch(pex_structural_psa(r$res, weights),
                       error = \(e) sub("^pex_structural_psa\\(\\): ", "", conditionMessage(e)))
-      struct_res(out)
+      # With the version of the scenarios' PSA it averages (D417).
+      struct_res(list(version = r$version, res = out))
     })
     output$struct_result <- shiny::renderUI({
-      s <- struct_res()
+      kept <- struct_res()
+      s <- kept$res
       if (is.null(s)) return(NULL)
       if (is.character(s)) return(shiny::p(class = "text-danger", s))
       sm <- summary(s)$results
       value <- attr(s, "structure_value")
       shiny::tagList(
+        stale_note(kept),
         shiny::renderTable(data.frame(Structure = attr(s, "structures")$structure,
                                       Weight = .pex_fmt(attr(s, "structures")$weight, 3)),
                            align = "lr"),

@@ -3565,6 +3565,71 @@ test_that("a pasted matrix's names are guessed and mapped to the model's paramet
 })
 
 
+test_that("changes made outside the tables send the tables again (D417)", {
+  skip_if_not_installed("shiny")
+  # Otherwise the browser's old rows, still of the current version, undo them
+  # at the next edit of a table.
+  shiny::testServer(.pex_server(pex_example("sick_sicker")), {
+    session$flushReact()
+    session$setInputs(tr_strategy = model()$strategies$name[1])
+    v <- versions[["transitions"]]
+    session$setInputs(diagram_click = list(kind = "edge", from = "Healthy", to = "Sick", at = 1))
+    session$setInputs(dg_expr = "0.5", dg_all = FALSE, dg_save = 1)
+    expect_false(identical(versions[["transitions"]], v))
+  })
+  shiny::testServer(.pex_server(pex_example("tkr")), {
+    session$flushReact()
+    v <- versions[["entry_values"]]
+    session$setInputs(pt_param = "c_CAS", pt_discount = 20, pt_apply = 1)
+    expect_false(identical(versions[["entry_values"]], v))
+  })
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(ver_name = "V1", ver_save = 1)
+    m <- model()
+    m$parameters$value[m$parameters$name == "c_lami"] <- 9999
+    set_model(m)
+    show_model()
+    v <- versions[["parameters"]]
+    session$setInputs(ver_pick = "V1", ver_restore = 1)
+    expect_false(identical(versions[["parameters"]], v))
+    expect_false(9999 %in% model()$parameters$value)
+  })
+})
+
+test_that("a file that leaves confidential values out keeps no results made with them (D417)", {
+  skip_if_not_installed("shiny")
+  m0 <- pex_example("hiv")
+  m0$parameters$confidential <- m0$parameters$name == "c_lami"
+  shiny::testServer(.pex_server(m0), {
+    session$flushReact()
+    session$setInputs(psa_n = 50, psa_seed = 1, run_psa = 1)
+    session$setInputs(hide_confidential = TRUE, keep_results = TRUE)
+    txt <- paste(readLines(output$dl_json, warn = FALSE), collapse = "\n")
+    expect_true(is.na(pex_from_json(txt)$parameters$value[m0$parameters$confidential]))
+    expect_null(.pex_session_from_json(txt)$results)
+    session$setInputs(hide_confidential = FALSE)
+    txt <- paste(readLines(output$dl_json, warn = FALSE), collapse = "\n")
+    expect_false(is.null(.pex_session_from_json(txt)$results$psa))
+  })
+})
+
+test_that("the headroom says when the model has changed since, and goes with another model (D417)", {
+  skip_if_not_installed("shiny")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(hr_param = "c_lami", hr_best = "", hr_wtp = "20000", hr_run = 1)
+    expect_no_match(output$hr_result$html, "The model has changed")
+    m <- model()
+    m$parameters$value[m$parameters$name == "c_zido"] <- 3000
+    set_model(m)
+    session$flushReact()
+    expect_match(output$hr_result$html, "The model has changed since this analysis was run")
+    load_model(pex_example("thr"))
+    expect_null(hr_res())
+  })
+})
+
 test_that("every plot can be downloaded as PNG, SVG or PDF (D257)", {
   ui <- as.character(.pex_plot_output("cv_plot", 300, readout = TRUE))
   expect_match(ui, "cv_plot_png", fixed = TRUE)
@@ -3720,6 +3785,9 @@ test_that("the Access to care page computes access and chooses a site (item 145)
     expect_match(output$acc_info, "mean travel time")
     session$setInputs(acc_p = 1, acc_objective = "time", acc_locate = 1)
     expect_match(output$acc_sites, "Sites to open: Site")
+    # The sites' sentence keeps the minutes they were chosen with (D417).
+    session$setInputs(acc_threshold = 90)
+    expect_match(output$acc_sites, "within 30 minutes")
   })
 })
 

@@ -521,6 +521,7 @@
       if (is.character(m)) return(dg_error(m))
       shiny::removeModal()
       set_model(m)
+      show_model()
     }
     shiny::observeEvent(input$dg_save, set_edge(input$dg_expr))
     shiny::observeEvent(input$dg_remove, set_edge("0"))
@@ -542,6 +543,7 @@
       if (is.character(m)) return(dg_error(m))
       shiny::removeModal()
       set_model(m)
+      show_model()
     })
     output$tree_diagram <- shiny::renderUI({
       .pex_diagram_html(pex_diagram_svg(model(), input$tree_strategy,
@@ -813,6 +815,7 @@
       if (!identical(m$type, "des")) return()
       m$timed_changes <- rbind(m$timed_changes, run$changes)
       set_model(m)
+      show_model()
       shiny::showNotification(paste0("The run's changes are now the model's changes at set ",
                                      "times; run the model to see them in every strategy."),
                               type = "message")
@@ -1148,7 +1151,6 @@
     })
     # Headroom (D265): best values written as "name = value" pairs; the result
     # goes with the model's results version, for the report (fresh()).
-    hr_res <- shiny::reactiveVal(NULL)
     shiny::observeEvent(input$hr_run, {
       pairs <- trimws(strsplit(input$hr_best %||% "", ",", fixed = TRUE)[[1L]])
       pairs <- pairs[nzchar(pairs)]
@@ -1178,11 +1180,11 @@
       if (is.character(h)) return(shiny::p(class = "text-danger", h))
       sig6 <- \(v) ifelse(is.na(v), "", format(signif(v, 6), big.mark = ",", scientific = FALSE,
                                            trim = TRUE))
-      shiny::HTML(.pex_html_table(
+      shiny::tagList(stale_note(hr_res()), shiny::HTML(.pex_html_table(
         data.frame(`Per QALY` = sig6(h$wtp), `Value-based price` = sig6(h$value_based_price),
                    Headroom = sig6(h$headroom), `QALYs gained` = sig6(h$qaly_gain),
                    `QALYs gained at best` = sig6(h$qaly_gain_best), check.names = FALSE),
-        "rrrrr"))
+        "rrrrr")))
     })
     risk_profile <- shiny::reactive({
       res <- need_results()

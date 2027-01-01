@@ -31,9 +31,13 @@
     # (D83, D77), and says when it holds patient data; links leave them out.
     # The saved file's text, and a note when it holds page 6a's patient data.
     file_text <- function(m) {
+      # Results made with confidential values would show them (their own copy
+      # of the model, a PSA's samples), so a file that leaves those values out
+      # leaves the results out too (D417).
+      hiding <- isTRUE(input$hide_confidential) && any(m$parameters$confidential %in% TRUE)
       app <- list(inputs = .pex_input_values(input, .pex_session_inputs),
                   survival = fit_page$session_part(),
-                  results = if (!isFALSE(input$keep_results)) kept_results_part(m))
+                  results = if (!isFALSE(input$keep_results) && !hiding) kept_results_part(m))
       app <- app[!vapply(app, is.null, logical(1))]
       d <- app$survival$file
       if (!is.null(d)) {
@@ -160,6 +164,7 @@
         return()
       }
       set_model(m)
+      show_model()
     })
     output$review_title <- shiny::renderText({
       n <- model()$review_notes
@@ -513,6 +518,7 @@
                                                  conditionMessage(e)))
       if (is.character(joined)) return(front_note(shiny::p(class = "text-danger", joined)))
       set_full_model(joined)
+      show_model()
       front_note(shiny::p(paste0("The tree is in front: ", length(ends), " end nodes lead to ",
                                  length(unique(leaves)), " states. The starting shares are ",
                                  "the chances of reaching them.")))
@@ -539,6 +545,7 @@
       attr(merged, "conflicts") <- NULL
       n <- nrow(pex_changes(mine, merged))
       set_full_model(merged)
+      show_model()
       mrg_note(shiny::tagList(
         shiny::p(paste0(n, if (n == 1L) " change" else " changes", " from their copy; ",
                         nrow(cf), if (nrow(cf) == 1L) " conflict" else " conflicts",
@@ -685,7 +692,7 @@
       attr(out, "imported") <- NULL
       shiny::removeModal()
       set_model(out)
-      for (sec in c("parameters", "calculations", "tables")) push_grid(sec)
+      show_model()
       shiny::showNotification(paste0("Imported ", n[["parameters"]], " parameters, ",
                                      n[["calculations"]], " calculations and ", n[["tables"]],
                                      " tables."), type = "message")
@@ -903,6 +910,7 @@
       v <- kept_versions()[[input$ver_pick %||% ""]]
       if (is.null(v)) return(shiny::showNotification("Keep a version first.", type = "warning"))
       set_model(v)
+      show_model()
       shiny::showNotification(paste0("Back to '", input$ver_pick, "'; Undo returns."),
                               type = "message")
     })

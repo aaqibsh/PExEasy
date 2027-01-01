@@ -397,9 +397,12 @@
     fixed <- tryCatch(open_rows(fac), error = function(e) clean(conditionMessage(e)))
     if (is.character(fixed)) return(note(fixed))
     w <- if ("people" %in% names(a$people)) as.numeric(a$people$people) else NULL
+    # The threshold the sites are chosen with, which their sentence gives
+    # whatever the box says later (D417).
+    minutes <- input$acc_threshold %||% 30
     loc <- tryCatch(pex_locate_facilities(a$times, demand = w, p = input$acc_p %||% 1,
                                           objective = input$acc_objective %||% "time",
-                                          threshold = input$acc_threshold %||% 30,
+                                          threshold = minutes,
                                           open = if (length(fixed) < nrow(fac)) fixed),
                     error = function(e) clean(conditionMessage(e)))
     if (is.character(loc)) return(note(loc))
@@ -411,7 +414,7 @@
     output$acc_sites <- shiny::renderPrint({
       cat("Sites to open:", paste(loc$sites, collapse = ", "), "\n")
       cat(sprintf("Mean travel time %.1f minutes; %.1f%% within %g minutes%s\n",
-                  loc$mean_minutes, 100 * loc$covered, input$acc_threshold %||% 30,
+                  loc$mean_minutes, 100 * loc$covered, minutes,
                   if (loc$exact) " (every set of sites tried)" else
                     " (improved by swaps; not every set tried)"))
     })

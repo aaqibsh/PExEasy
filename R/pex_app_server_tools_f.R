@@ -360,8 +360,7 @@
       if (is.null(m)) return()
       shiny::removeModal()
       set_model(m)
-      push_grid("parameters")
-      push_grid("correlations")
+      show_model()
     })
     # A saved model, or NULL after saying why the file could not be read.
     read_model_file <- function(path) {
@@ -670,10 +669,7 @@
         return()
       }
       set_model(m)
-      for (sec in c("parameters", "calculations", "tables", "cost_categories",
-                    "initial_shares", "start_values")) {
-        push_grid(sec)
-      }
+      show_model()
       jt_note("Done: see the starting shares and the values at the start.")
     })
     output$jt_note <- shiny::renderUI({
@@ -698,7 +694,7 @@
         return()
       }
       set_model(m)
-      for (sec in c("natural_outcomes", "state_values")) push_grid(sec)
+      show_model()
       daly_note("Added: the results' outcomes give the cost of each DALY averted.")
     })
     output$daly_note <- shiny::renderUI({
@@ -727,7 +723,7 @@
         return()
       }
       set_model(m)
-      for (sec in c("parameters", "calculations", "state_values")) push_grid(sec)
+      show_model()
       pt_note("Set: see the new parameters and the rewritten formulas.")
     })
     output$pt_note <- shiny::renderUI({
@@ -762,7 +758,7 @@
       }
       attr(m, "breakdown") <- NULL
       set_model(m)
-      push_grid("state_values")
+      show_model()
       ru_note(paste0("Set from ", nrow(res), " rows."))
     })
     output$ru_note <- shiny::renderUI({
@@ -814,7 +810,7 @@
         m$parameters$value[k] <- x$cost_per_cycle
       }
       set_model(.pex_as_model(m))
-      push_grid("parameters")
+      show_model()
     })
     # The input map (D271): the inputs to choose from follow the model.
     shiny::observe({
@@ -1083,14 +1079,7 @@
         return()
       }
       set_model(.pex_copy_strategy(m, from, name))
-      push_grid("strategies")
-      push_grid("observed")
-      push_grid("budget")
-      push_grid("price_changes")
-      push_grid("budget_scenarios")
-      push_grid("budget_prevalent")
-      push_grid("calibration_targets")
-      update_strategy_inputs()
+      show_model()
       shiny::updateTextInput(session, "copy_name", value = "")
     })
 })

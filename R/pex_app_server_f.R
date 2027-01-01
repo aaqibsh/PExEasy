@@ -200,6 +200,11 @@
     # The last calibration, with the model's targets and parameters to
     # calibrate as they were when it ran (see cal_current()).
     cal_res <- shiny::reactiveVal(NULL)
+    # The website's PSA running in browser workers (D331), and the structural
+    # PSA and the headroom, results too, all dropped when another model opens.
+    psa_pool_job <- shiny::reactiveVal(NULL)
+    struct_res <- shiny::reactiveVal(NULL)
+    hr_res <- shiny::reactiveVal(NULL)
     # For each grid, the names of its rows by the ids the browser knows them
     # by, and the number of the last rows the server sent it (see push_grid()).
     ids <- new.env(parent = emptyenv())
@@ -306,7 +311,8 @@
             "Sealed, so not changed: ", paste(utils::head(broken, 3L), collapse = "; "),
             ". To change it, unseal it first (Build > 8. Check, Sealed parts)."),
             type = "error", duration = 10)
-          for (sec in grid_sections) push_grid(sec)
+          # The tables and the settings' boxes show the model again (D417).
+          show_model()
           return(invisible(FALSE))
         }
         history <<- c(utils::tail(history, .pex_max_undo - 1L), list(current))
@@ -604,6 +610,9 @@
       sim_res(NULL)
       rep_res(NULL)
       cal_res(NULL)
+      psa_pool_job(NULL)
+      struct_res(NULL)
+      hr_res(NULL)
       show_model(opening = TRUE)
       if (is.list(app$inputs)) restore_inputs(app$inputs)
       restore_results(app$results, m)
