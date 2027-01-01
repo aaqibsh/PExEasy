@@ -807,3 +807,13 @@ test_that("the methods give a tree's small QALYs enough decimals", {
   md <- pex_methods(pex_example("migraine_tree"))
   for (x in c("0.00114", "0.00055", "gives 0.00059 more QALYs")) expect_match(md, x, fixed = TRUE)
 })
+
+test_that("pex_methods() says at which thresholds the EVPPI was estimated again (D246)", {
+  m <- pex_example("hiv")
+  psa <- pex_run_psa(m, n_sim = 300, seed = 1)
+  curve <- pex_evppi_curve(psa, wtp = c(0, 5000, 10000), parameters = "rr_comb")
+  txt <- pex_methods(m, psa = psa, evppi_curve = curve)
+  expect_match(txt, "The EVPPI was also estimated at 3 thresholds from", fixed = TRUE)
+  expect_match(txt, "pex_evppi_curve()", fixed = TRUE)
+  expect_no_match(pex_methods(m, psa = psa), "also estimated at", fixed = TRUE)
+})

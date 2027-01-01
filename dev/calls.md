@@ -141,3 +141,26 @@ bullet.
 The next testing pass then runs the suite in both locales, `R CMD
 check`, the full cross-check, the web check in three browsers and a review
 of everything changed since 11.9.
+
+## The open points of D234 to D253 (1 January 2027)
+
+These decisions came after this page was written and kept their
+**[discuss]** bullets, the points a reasonable team could weigh otherwise.
+Listed here so that the review (T13) has them in one place; none changes
+direction. After 30 December 2026 (D385), calls that set the direction or
+show a limit go to the owner before they are built, so later decisions have
+no such bullets.
+
+| Decision | Call |
+|---|---|
+| D234 A source for each parameter | Keep all: one free-text column; parameters only; the templates and the builder's answers without sources, so that the checklist asks for the user's own. |
+| D235 Everything in the report, methods, workbook and script | Keep (1) to (3): the distributional analysis's inputs are not saved with the model, so the script writes them as a template. (4) Done since (`pex_voi_by()`, D295). |
+| D236 A Kaplan-Meier curve with a tail fitted to the later data | Keep all: the tail's clock restarts at the join, the usual piecewise approach. |
+| D237 The builder's life table | Keep all. |
+| D240 Accessibility basics | Keep (1) and (3). (2) A full audit with a screen reader is T17, after the release. |
+| D241 Quality of life against the population norms | Keep (1) and (3). (2) Changed since: the norms of 8 more countries (D281). |
+| D246 The EVPPI over a range of thresholds | Keep (1): the regressions fitted again at each threshold. (2) Done in round 25: the app, the report and the methods. |
+| D247 Other designs of a study's EVSI | Keep (1) and (2). (3) Moot: other languages were cancelled. |
+| D249 Discount rates that change after some years | Keep (1) and (3). (2) Changed since: simulations take them (D413). (4) Changed since: several steps (D261). |
+| D253 An average of fitted survival curves | Keep all; an average can also be a Kaplan-Meier curve's tail (D415). |
+

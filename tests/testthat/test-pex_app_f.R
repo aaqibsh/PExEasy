@@ -277,6 +277,26 @@ test_that("server applies edits of parameter groups and keeps the PSA", {
   })
 })
 
+test_that("the EVPPI card estimates the EVPPI across thresholds for the report (D246)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("evppi_curve_run", "psa_evppi_curve") %in% unlist(.pex_ui())))
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(psa_n = 100, psa_seed = 1, run_psa = 1)
+    session$setInputs(psa_wtp_max = 20000, evppi_curve_n = 3, evppi_curve_run = 1)
+    curve <- evppi_curve_res()
+    expect_s3_class(curve, "pex_evppi_curve")
+    expect_equal(sort(unique(curve$wtp)), c(0, 10000, 20000))
+    expect_setequal(unique(curve$parameter), psa_evppi()$parameter)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, "Value of information by parameter across thresholds", fixed = TRUE)
+    session$setInputs(psa_seed = 2, run_psa = 2)
+    expect_null(evppi_curve_res())
+  })
+})
+
 test_that("server keeps the EVPPI of a PSA run before a parameter was renamed", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
@@ -3757,5 +3777,14 @@ test_that("the EQ-5D tool offers every built-in value set, India's among them (D
   shiny::testServer(.pex_server(pex_example("hiv")), {
     session$setInputs(eq_states = "12121 55555", eq_set = "india_5l")
     expect_match(output$eq_result$html, "12121: 0.897; 55555: -0.923", fixed = TRUE)
+  })
+})
+
+test_that("the EQ-5D tool offers other countries' EQ-5D-3L sets (D416)", {
+  skip_if_not_installed("shiny")
+  expect_match(as.character(.pex_ui()), "value=\"usa_3l\"", fixed = TRUE)
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$setInputs(eq_states = "22112 33333", eq_set = "usa_3l")
+    expect_match(output$eq_result$html, "22112: 0.759; 33333: -0.109", fixed = TRUE)
   })
 })

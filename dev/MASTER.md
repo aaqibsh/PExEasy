@@ -22,7 +22,9 @@ testing pass starts only on your call, once the work before it is done (31 Decem
 Last change, 1 January 2027: everything that can be done before the testing pass, at your word of that day:
 simulations' discount rates that change after some years (L8, D413), the EQ-5D-5L value sets of 42 more countries,
 India's among them (L39, D414), three small limits (L15, L17, L18, D415), and the release's readiness (T24 and T25
-found done, T26 drafted with the mails, T21's steps, the paper's draft, the survey's twelve new features). Before,
+found done, T26 drafted with the mails, T21's steps, the paper's draft, the survey's twelve new features); then,
+found when you asked which calls need you, round 25: every other EQ-5D value set of the published tables (D416),
+the EVPPI across thresholds in the app, report and methods (D246), and stale records corrected. Before,
 31 December 2026: what is done moved out of section 1, which now lists only what
 is open (the choices you answered and the features built before the testing pass are in
 section 6, the gaps they closed under "Gaps closed"); round 9, the EQ-5D-3L to 5L mapping
@@ -105,7 +107,7 @@ Work that checks the tool or puts it out, not new features. Who: Claude, you, or
 | T10 | The workbook and the Word files opened in LibreOffice |  | Claude | Before release | To do |
 | T11 | One workbook opened in Excel and one report in Word | Claude has neither. The live workbook matters most, as the pages lead with it: a Markov example (change an input, then F9 on Live DSA and Live PSA) and a simulation's .xlsm (allow macros, run the macro); a file Excel offers to repair is Claude's to fix. | You | Before release | Waiting on you |
 | T12 | Your trial of the preview | After the testing pass. | You | Before release | Waiting on you |
-| T13 | The changed tests and Claude's calls reviewed | `dev/progress.md` "Changed tests" (39) and `dev/calls.md`. | You | Before release | Waiting on you |
+| T13 | The changed tests and Claude's calls reviewed | `dev/progress.md` "Changed tests" (40) and `dev/calls.md`. | You | Before release | Waiting on you |
 | T14 | The site tried on a phone | The About page then says whether a computer works better. | You | At release | Waiting on you |
 | T16 | Pilot testing with other modellers | Just before the release. | You | Before release | Waiting on you |
 | T17 | An accessibility check with a screen reader | Beyond the basics of D240. | Both | After release | Optional |
@@ -187,7 +189,7 @@ and 3; closed gaps are under Done.
 
 | # | Gap or limit | What it means | Kind | What we do |
 |---|---|---|---|---|
-| L39 | EQ-5D value sets | `pex_eq5d()` has the UK 3L, the UK 5L of 2026 (D394), England 5L and the 5L sets of 42 more countries, India's among them (D414), which `pex_eq5d_value_sets()` lists with their papers; other forms and 3L sets are given as lists; `pex_eq5d_map()` maps between the 3L and 5L (D401). | Done | Done (round 22, D414) |
+| L39 | EQ-5D value sets | `pex_eq5d()` has the UK 3L, the UK 5L of 2026 (D394), England 5L and the 5L sets of 42 more countries, India's among them (D414), then every other set of the published tables: the 5L sets of Canada, Singapore and South Korea and three other versions, and the 3L sets of 31 countries by time trade-off and 11 by a visual analogue scale, 95 in all (round 25, D416), which `pex_eq5d_value_sets()` lists with their papers; `pex_eq5d_map()` maps between the 3L and 5L (D401). | Done | Done (rounds 22 and 25, D414, D416) |
 | L46 | No unit costs by country shipped | `pex_unit_costs()` and `pex_add_unit_costs()` bring a user's table of unit costs to one price year and currency and record sources and licences; PExEasy ships no national lists. | Partial | Keep: no national lists shipped, as their licences and yearly updates would put stale or unlicensed figures into models (D317; your choice, 31 December 2026) |
 
 ### The simulation engine (WARDEN's code)

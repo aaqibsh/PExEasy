@@ -808,6 +808,32 @@
     output$evppi_table <- shiny::renderTable(
       .pex_evppi_table(voi_evppi()),
       align = function() if (is.null(psa_evppi()[["se"]])) "llr" else "llrr")
+    # The EVPPI across thresholds (D246), per person for the PSA as it ran and
+    # the parameters and groups above: computed on the button, cleared by a
+    # new PSA, shown for the population of the values of information.
+    evppi_curve_res <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(psa_res(), evppi_curve_res(NULL), ignoreNULL = FALSE)
+    shiny::observeEvent(input$evppi_curve_run, {
+      p <- psa()
+      n <- input$evppi_curve_n
+      n <- if (is.numeric(n) && length(n) == 1L && is.finite(n)) min(max(round(n), 3), 41) else 11
+      wtp <- seq(0, max(wtp_grid()), length.out = n)
+      evppi_curve_res(tryCatch(
+        shiny::withProgress(pex_evppi_curve(p, wtp, evppi_targets()$targets),
+                            message = "Estimating the EVPPI at each threshold"),
+        error = function(e) sub("^pex_evppi(_curve)?\\(\\): ", "", conditionMessage(e))))
+    })
+    output$evppi_curve_note <- shiny::renderUI({
+      x <- evppi_curve_res()
+      if (is.character(x)) shiny::p(class = "text-danger", x)
+    })
+    .pex_readout_plot(input, output, "psa_evppi_curve", function() {
+      x <- evppi_curve_res()
+      shiny::validate(shiny::need(inherits(x, "pex_evppi_curve"),
+                                  "Press Show the EVPPI across thresholds."))
+      pex_plot_evppi_curve(.pex_voi_population(x, "evppi", voi_population()),
+                           currency = psa()$model$settings$currency)
+    })
     # The value of a study (D106). The parameters offered follow the PSA and
     # the design; a choice still offered is kept.
     shown_evsi_choices <- NULL

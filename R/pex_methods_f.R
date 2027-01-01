@@ -81,6 +81,8 @@
 #'   [pex_price_curve()], [pex_headroom()] and [pex_implementation()] for
 #'   this model: how the prices, the headroom and the value of implementation
 #'   were worked out.
+#' @param evppi_curve Optional result of [pex_evppi_curve()] estimated from
+#'   `psa` (D246): the thresholds at which the EVPPI was estimated again.
 #'
 #' @return The text, invisibly when it is written to a file; for a Word
 #'   document, its bytes (a raw vector), invisibly.
@@ -105,7 +107,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
                         calibration = NULL, evsi = NULL, enbs = NULL, evppi_se = FALSE,
                         oneway = NULL, verify = NULL, psa_scenarios = NULL,
                         psa_subgroups = NULL, dcea = NULL, price_curve = NULL,
-                        headroom = NULL, implementation = NULL) {
+                        headroom = NULL, implementation = NULL, evppi_curve = NULL) {
   model <- .pex_read_model(model, "pex_methods")
   .pex_check_population(population, "pex_methods")
   if (!isTRUE(evppi_se) && !isFALSE(evppi_se)) {
@@ -114,7 +116,8 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
   format <- .pex_doc_format(format, file, c("markdown", "html", "docx"), "markdown",
                             "pex_methods")
   analyses <- .pex_check_analyses(model, "pex_methods", dsa, scenarios, psa, threshold, twoway,
-                                  replicate, subgroups, evsi, enbs, population, oneway = oneway)
+                                  replicate, subgroups, evsi, enbs, population, oneway = oneway,
+                                  evppi_curve = evppi_curve)
   .pex_check_calibration_result(calibration, model, "pex_methods")
   if (!is.null(verify)) .pex_report_verify(verify, model, "pex_methods")
   .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_methods")

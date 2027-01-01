@@ -28,7 +28,8 @@ pex_methods(
   dcea = NULL,
   price_curve = NULL,
   headroom = NULL,
-  implementation = NULL
+  implementation = NULL,
+  evppi_curve = NULL
 )
 }
 \arguments{
@@ -107,6 +108,9 @@ inequality.}
 \code{\link[=pex_price_curve]{pex_price_curve()}}, \code{\link[=pex_headroom]{pex_headroom()}} and \code{\link[=pex_implementation]{pex_implementation()}} for
 this model: how the prices, the headroom and the value of implementation
 were worked out.}
+
+\item{evppi_curve}{Optional result of \code{\link[=pex_evppi_curve]{pex_evppi_curve()}} estimated from
+\code{psa} (D246): the thresholds at which the EVPPI was estimated again.}
 }
 \value{
 The text, invisibly when it is written to a file; for a Word

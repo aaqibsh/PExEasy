@@ -154,7 +154,7 @@ test_that("pex_eq5d_map() has the UK's columns of the DSU's tables built in (D40
 
 test_that("pex_eq5d() has 42 more countries' EQ-5D-5L value sets, India's first (D414)", {
   sets <- pex_eq5d_value_sets()
-  expect_identical(nrow(sets), 45L)
+  expect_identical(nrow(sets), 95L)
   expect_false(anyDuplicated(sets$name) > 0L)
   # Values the papers give: India's 12121 (eq5d's test, from Jyani et al.) and the
   # worst states of India, the United States, Germany, the Netherlands and China.
@@ -164,6 +164,44 @@ test_that("pex_eq5d() has 42 more countries' EQ-5D-5L value sets, India's first 
                c(-0.573, -0.661, -0.446, -0.391))
   expect_equal(pex_eq5d("11111", "india_5l"), 1)
   expect_equal(pex_eq5d("12345", "germany_5l"), pex_eq5d("12345", .pex_eq5d_sets_5l$germany_5l))
-  expect_error(pex_eq5d("12345", "canada_5l"), "pex_eq5d_value_sets")
+  expect_error(pex_eq5d("12345", "atlantis_5l"), "pex_eq5d_value_sets")
   expect_identical(.pex_eq5d_set_choices()[["India, EQ-5D-5L"]], "india_5l")
+})
+
+test_that("pex_eq5d() has the EQ-5D-3L sets and the 5L sets with further terms (D416)", {
+  sets <- pex_eq5d_value_sets()
+  expect_identical(sum(sets$version == "EQ-5D-3L"), 44L)
+  expect_true(all(!is.na(sets$doi) | !is.na(sets$reference)))
+  # Values the papers give (eq5d's tests): the D1 model of the United States,
+  # counts of levels (Argentina, Portugal, Chile), pairs of levels (Sri Lanka),
+  # Australia's model and two states its paper fixed, Germany's multiplied
+  # visual analogue scale set, and the 5L sets of Canada (full health 0.949),
+  # Singapore and South Korea.
+  val <- \(states, set) round(pex_eq5d(states, set), 3)
+  expect_equal(val(c("22112", "33113", "33333"), "usa_3l"), c(0.759, 0.102, -0.109))
+  expect_equal(val("12233", "argentina_3l"), 0.258)
+  expect_equal(val(c("11121", "11312", "22222", "31313"), "portugal_3l"),
+               c(0.694, 0.444, 0.288, -0.274))
+  expect_equal(val(c("12212", "22332"), "chile_3l"), c(0.564, -0.168))
+  expect_equal(val(c("22212", "33333"), "sri_lanka_3l"), c(0.395, -0.711))
+  expect_equal(val(c("22232", "12233", "33333"), "australia_3l"), c(0.141, 0.101, -0.217))
+  expect_equal(val(c("32111", "32232", "33333"), "germany_3l_vas"), c(0.294, 0.099, 0.021))
+  expect_equal(val("21231", "netherlands_2006_3l"), 0.298)
+  expect_equal(val("11221", "europe_3l_vas"), 0.753)
+  expect_equal(val(c("11111", "23145", "55555"), "canada_5l"), c(0.949, 0.275, -0.148))
+  expect_equal(val(c("22222", "55555"), "singapore_5l"), c(0.685, -0.851))
+  expect_equal(val(c("12345", "55555"), "south_korea_5l"), c(0.44, -0.066))
+  expect_equal(val("12345", "sweden_2020_5l"), 0.497)
+  expect_identical(.pex_eq5d_set_choices()[["United States, EQ-5D-3L"]], "usa_3l")
+  expect_identical(.pex_eq5d_set_choices()[["Europe (VAS), EQ-5D-3L"]], "europe_3l_vas")
+  custom <- list(levels = 3L, decrements = matrix(0.1, 5, 2), constant = 0, worst = 0,
+                 terms = c(D1 = 0.05, MO3SC3 = -0.02), states = c("33333" = -0.5))
+  expect_equal(pex_eq5d(c("21111", "22111", "33111", "33333"), custom), c(0.9, 0.75, 0.77, -0.5))
+  times <- list(levels = 3L, decrements = matrix(0.5, 5, 2), constant = 0.2, worst = 0,
+                multiplicative = TRUE, start = 0.9)
+  expect_equal(pex_eq5d(c("11111", "21111", "22111"), times), c(0.9, 0.36, 0.18))
+  expect_error(pex_eq5d("21111", modifyList(custom, list(terms = c(Q1 = 0.1)))), "D1, I3square")
+  expect_error(pex_eq5d("21111", modifyList(custom, list(terms = 0.1))), "D1, I3square")
+  expect_error(pex_eq5d("21111", modifyList(custom, list(states = c(worst = 0)))), "five-digit")
+  expect_error(pex_eq5d("21111", modifyList(times, list(terms = c(D1 = 0.1)))), "no further terms")
 })

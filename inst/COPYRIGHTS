@@ -274,10 +274,15 @@ by others, so that the app also runs in a web browser:
   ages 16 to 100 only.
 
 - R/pex_eq5d_sets_f.R, read by pex_eq5d() and pex_eq5d_value_sets(): the
-  EQ-5D-5L value sets of 42 countries (1 January 2027, D414), taken by
-  tools/build_eq5d_sets.R from the table of published value sets of the
-  eq5d package, version 0.17.1 (https://CRAN.R-project.org/package=eq5d),
-  their signs turned to decrements. Each set is its paper's (the DOIs are in
+  EQ-5D-5L value sets of 42 countries (1 January 2027, D414) and then every
+  other set of the package's tables, the EQ-5D-5L sets with further terms
+  and the EQ-5D-3L time trade-off and visual analogue scale sets (D416),
+  taken by tools/build_eq5d_sets.R from the tables of published value sets
+  of the eq5d package, version 0.17.1
+  (https://CRAN.R-project.org/package=eq5d), their signs turned to
+  decrements; the further terms in pex_eq5d() follow the definitions of the
+  package's eq5d3l() and eq5d5l(), and Australia's 22 fixed states are the
+  package's. Each set is its paper's (the DOIs, or the book or report, are in
   R/pex_eq5d_sets_f.R and pex_eq5d_value_sets()); the EuroQol Group holds
   that its value sets are free to use (D394). The eq5d package's licence:
 

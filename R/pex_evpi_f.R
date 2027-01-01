@@ -209,7 +209,14 @@ pex_population <- function(per_year, years, discount = 0.035, continuous = FALSE
 .pex_voi_population <- function(x, column, population) {
   x[[column]] <- x[[column]] * population
   if (!is.null(x[["se"]])) x[["se"]] <- x[["se"]] * population
-  if (!is.null(attr(x, "evpi"))) attr(x, "evpi") <- attr(x, "evpi") * population
+  # An EVPPI curve's EVPI is a table of thresholds (D246).
+  evpi <- attr(x, "evpi")
+  if (is.data.frame(evpi)) {
+    evpi$evpi <- evpi$evpi * population
+    attr(x, "evpi") <- evpi
+  } else if (!is.null(evpi)) {
+    attr(x, "evpi") <- evpi * population
+  }
   if (!is.null(attr(x, "evppi"))) attr(x, "evppi") <- attr(x, "evppi") * population
   attr(x, "population") <- population
   x

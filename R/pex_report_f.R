@@ -85,6 +85,9 @@
 #'   this model: the prices of a strategy and its probability of being
 #'   cost-effective at each, its value-based price and headroom, and the
 #'   value of implementation.
+#' @param evppi_curve Optional result of [pex_evppi_curve()] estimated from
+#'   `psa` (D246): the EVPPI of each parameter or group at each threshold of a
+#'   range, drawn after the EVPPI at the model's threshold.
 #'
 #' The full report ends with the CHEERS 2022 checklist of [pex_cheers()].
 #'
@@ -106,7 +109,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
                        evsi = NULL, enbs = NULL, evppi_se = FALSE, short = FALSE,
                        oneway = NULL, format = NULL, verify = NULL, psa_scenarios = NULL,
                        psa_subgroups = NULL, dcea = NULL, price_curve = NULL,
-                       headroom = NULL, implementation = NULL) {
+                       headroom = NULL, implementation = NULL, evppi_curve = NULL) {
   model <- .pex_read_model(model, "pex_report")
   format <- .pex_doc_format(format, file, c("html", "docx"), "html", "pex_report")
   .pex_need("jsonlite", "pex_report")
@@ -118,7 +121,8 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     stop("pex_report(): 'short' must be TRUE or FALSE.", call. = FALSE)
   }
   analyses <- .pex_check_analyses(model, "pex_report", dsa, scenarios, psa, threshold, twoway,
-                                  replicate, subgroups, evsi, enbs, population, oneway = oneway)
+                                  replicate, subgroups, evsi, enbs, population, oneway = oneway,
+                                  evppi_curve = evppi_curve)
   .pex_check_calibration_result(calibration, model, "pex_report")
   verify_html <- if (!is.null(verify)) .pex_report_verify(verify, model, "pex_report")
   .pex_check_psa_runs(psa_scenarios, psa_subgroups, model, "pex_report")
@@ -147,7 +151,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others, model),
     if (!is.null(psa)) {
       .pex_report_psa(psa, model, others, wtp, population, analyses$evsi, analyses$enbs,
-                      evppi_se)
+                      evppi_se, analyses$evppi_curve)
     },
     if (!is.null(subgroups)) .pex_report_subgroups(subgroups, others),
     if (!is.null(psa_scenarios)) .pex_report_psa_runs(psa_scenarios, "scenario", wtp),
@@ -351,10 +355,11 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
 # the model. A threshold, two-way or optimal-strategy analysis may be one
 # result or a list of them; they come back as lists, as do the values of studies (`evsi`), checked
 # to be of the PSA, and their net benefits (`enbs`), checked to be of the PSA
-# and for the `population` of the values of information.
+# and for the `population` of the values of information; an EVPPI curve is
+# checked to be of the PSA.
 .pex_check_analyses <- function(model, fn, dsa, scenarios, psa, threshold, twoway,
                                 replicate = NULL, subgroups = NULL, evsi = NULL, enbs = NULL,
-                                population = 1, oneway = NULL) {
+                                population = 1, oneway = NULL, evppi_curve = NULL) {
   single <- list(dsa = dsa, scenarios = scenarios, psa = psa, replicate = replicate,
                  subgroups = subgroups)
   for (arg in names(single)) {
@@ -390,7 +395,35 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     lists[[arg]] <- x
   }
   c(single, lists, list(evsi = .pex_check_evsi(evsi, psa, fn),
-                        enbs = .pex_check_enbs(enbs, psa, population, fn)))
+                        enbs = .pex_check_enbs(enbs, psa, population, fn),
+                        evppi_curve = .pex_check_evppi_curve(evppi_curve, psa, fn)))
+}
+
+# An EVPPI curve given to pex_report() or pex_methods() (`fn`), D246: a result
+# of pex_evppi_curve() estimated from `psa`, checked by its EVPI at each
+# threshold (as an EVSI is), for a population above 0.
+.pex_check_evppi_curve <- function(curve, psa, fn) {
+  if (is.null(curve)) return(NULL)
+  evpi <- attr(curve, "evpi")
+  if (!inherits(curve, "pex_evppi_curve") || !is.data.frame(evpi) ||
+      !all(c("wtp", "evpi") %in% names(evpi))) {
+    stop(fn, "(): 'evppi_curve' must be the result of pex_evppi_curve().", call. = FALSE)
+  }
+  if (is.null(psa)) {
+    stop(fn, "(): 'evppi_curve' needs the PSA it was estimated from, given as 'psa'.",
+         call. = FALSE)
+  }
+  population <- attr(curve, "population")
+  if (!isTRUE(population > 0)) {
+    stop(fn, "(): 'evppi_curve' was estimated for a population of 0, which keeps no values ",
+         "per person; estimate it again with population = 1.", call. = FALSE)
+  }
+  own <- pex_evpi(psa, evpi$wtp)$evpi
+  if (!all(abs(evpi$evpi / population - own) <= 1e-9 * pmax(1, abs(own)))) {
+    stop(fn, "(): 'evppi_curve' was estimated from another PSA; estimate it again from this ",
+         "one.", call. = FALSE)
+  }
+  curve
 }
 
 # Whether `x` is a result of pex_evsi(): sizes of at least 1 with finite

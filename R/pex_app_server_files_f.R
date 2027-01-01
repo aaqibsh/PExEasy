@@ -263,6 +263,11 @@
     # is current.
     current_evsi <- \() if (!is.null(fresh(psa_res()))) evsi_current()
     current_enbs <- \() if (!is.null(fresh(psa_res()))) enbs_state()$res
+    # The EVPPI across thresholds (D246) goes with its PSA too.
+    current_evppi_curve <- function() {
+      x <- evppi_curve_res()
+      if (!is.null(fresh(psa_res())) && inherits(x, "pex_evppi_curve")) x
+    }
     # A calibration goes in while it is current (cal_current()).
     current_calibration <- function() if (isTRUE(cal_current())) cal_res()$res
     # Prices go with their PSA while it is current, the headroom with the
@@ -415,7 +420,8 @@
                          psa_scenarios = fresh(psa_all_res()),
                          psa_subgroups = fresh(psa_sub_res()), dcea = fresh(dcea_res()),
                          price_curve = current_price(), headroom = current_headroom(),
-                         implementation = current_implementation()),
+                         implementation = current_implementation(),
+                         evppi_curve = current_evppi_curve()),
               message = paste("Writing the", what)),
             error = function(e) failed_download(file, what, e, format))
         })
@@ -446,7 +452,8 @@
                           psa_scenarios = fresh(psa_all_res()),
                           psa_subgroups = fresh(psa_sub_res()), dcea = fresh(dcea_res()),
                           price_curve = current_price(), headroom = current_headroom(),
-                          implementation = current_implementation()),
+                          implementation = current_implementation(),
+                          evppi_curve = current_evppi_curve()),
               message = "Writing the methods"),
             error = function(e) failed_download(file, "methods", e, format))
         })
